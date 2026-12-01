@@ -1,0 +1,255 @@
+//! ViVi 4 風インライン CSV/TSV グリッド描画（罫線・ゼブラ背景・数値右寄せ・上部ルーラー）モジュール。
+
+use eframe::egui;
+use egui::{Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2};
+use unicode_width::UnicodeWidthChar;
+use vivivi_modes::csv::{CsvColumnLayout, CsvMode};
+
+use crate::theme::GuiPalette;
+
+/// CSV グリッド表示用のカラーセット（テーマ明暗に応じて自動導出）。
+#[derive(Debug, Clone, Copy)]
+pub(super) struct CsvGridColors {
+    /// 奇数行（1, 3, 5... 行目）のゼブラ背景色
+    pub zebra_odd: Color32,
+    /// 偶数行（2, 4, 6... 行目）のゼブラ背景色
+    pub zebra_even: Color32,
+    /// セル縦横グリッド罫線色
+    pub grid_line: Color32,
+    /// 上部ルーラー背景色
+    pub ruler_bg: Color32,
+    /// 上部ルーラー文字・目盛り色
+    pub ruler_fg: Color32,
+    /// 上部ルーラー下端境界線色
+    pub ruler_border: Color32,
+}
+
+impl CsvGridColors {
+    /// 現在の [`GuiPalette`] からライト／ダーク両対応の CSV グリッド配色を生成します。
+    pub(super) fn from_palette(pal: &GuiPalette) -> Self {
+        if !pal.is_dark {
+            // ViVi 4 ライト配色（薄黄ゼブラ＋爽やかな水色グリッド線）
+            Self {
+                zebra_odd: Color32::from_rgb(255, 255, 218),
+                zebra_even: pal.bg_editor,
+                grid_line: Color32::from_rgb(96, 176, 232),
+                ruler_bg: Color32::from_rgb(224, 224, 224),
+                ruler_fg: Color32::from_rgb(38, 38, 38),
+                ruler_border: Color32::from_rgb(130, 130, 130),
+            }
+        } else {
+            // ダークテーマ調和配色（控えめな暖色ゼブラ＋落ち着いたシアン罫線）
+            Self {
+                zebra_odd: GuiPalette::blend(pal.bg_editor, pal.accent_yellow, 0.06),
+                zebra_even: pal.bg_editor,
+                grid_line: GuiPalette::blend(pal.bg_editor, pal.accent_cyan, 0.38),
+                ruler_bg: pal.bg_panel,
+                ruler_fg: pal.fg_dimmed,
+                ruler_border: pal.border,
+            }
+        }
+    }
+}
+
+/// CSV モード時のウィンドウ上部桁ルーラー（`----+----1----+----2...`）を描画します。
+#[allow(clippy::too_many_arguments)]
+pub(super) fn draw_csv_ruler(
+    painter: &egui::Painter,
+    win_rect: Rect,
+    gutter_right_x: f32,
+    text_start_x: f32,
+    ruler_height: f32,
+    char_width: f32,
+    scroll_col: usize,
+    font_id: &FontId,
+    colors: &CsvGridColors,
+) {
+    let ruler_rect = Rect::from_min_size(win_rect.min, Vec2::new(win_rect.width(), ruler_height));
+    painter.rect_filled(ruler_rect, 0.0, colors.ruler_bg);
+
+    // ガターと本文領域の境界縦線
+    painter.line_segment(
+        [
+            Pos2::new(gutter_right_x, ruler_rect.min.y),
+            Pos2::new(gutter_right_x, ruler_rect.max.y),
+        ],
+        Stroke::new(1.0_f32, colors.ruler_border),
+    );
+
+    let visible_cols = ((win_rect.right() - text_start_x) / char_width)
+        .ceil()
+        .max(0.0) as usize
+        + 1;
+    let mut ruler_text = String::with_capacity(visible_cols);
+    for offset in 0..visible_cols {
+        let col_1based = scroll_col + offset + 1;
+        let ch = if col_1based.is_multiple_of(10) {
+            char::from_digit(((col_1based / 10) % 10) as u32, 10).unwrap_or('0')
+        } else if col_1based.is_multiple_of(5) {
+            '+'
+        } else {
+            '-'
+        };
+        ruler_text.push(ch);
+    }
+
+    painter.text(
+        Pos2::new(text_start_x, ruler_rect.min.y),
+        Align2::LEFT_TOP,
+        ruler_text,
+        font_id.clone(),
+        colors.ruler_fg,
+    );
+
+    // ルーラー下端の境界線
+    painter.line_segment(
+        [
+            Pos2::new(ruler_rect.min.x, ruler_rect.max.y),
+            Pos2::new(ruler_rect.max.x, ruler_rect.max.y),
+        ],
+        Stroke::new(1.0_f32, colors.ruler_border),
+    );
+}
+
+/// CSV グリッド表示の1行分（ゼブラ背景・数値右寄せ／文字列左寄せセル・縦横グリッド線）を描画します。
+#[allow(clippy::too_many_arguments)]
+pub(super) fn draw_csv_grid_row<F>(
+    painter: &egui::Painter,
+    csv_mode: &CsvMode,
+    column_layouts: &[CsvColumnLayout],
+    raw_line: &str,
+    line_idx: usize,
+    row_y: f32,
+    gutter_right_x: f32,
+    text_start_x: f32,
+    win_right_x: f32,
+    char_width: f32,
+    line_height: f32,
+    scroll_col: usize,
+    is_line_selected: bool,
+    mut mark_search_matches: F,
+    font_id: &FontId,
+    pal: &GuiPalette,
+    colors: &CsvGridColors,
+) where
+    F: FnMut(&str, &mut [bool]),
+{
+    let row_rect = Rect::from_min_size(
+        Pos2::new(gutter_right_x, row_y),
+        Vec2::new((win_right_x - gutter_right_x).max(0.0), line_height),
+    );
+
+    // 1. ゼブラストライプ背景（奇数行・偶数行の交互塗り分け）
+    let row_bg = if is_line_selected {
+        pal.bg_selection
+    } else if line_idx.is_multiple_of(2) {
+        colors.zebra_odd
+    } else {
+        colors.zebra_even
+    };
+    painter.rect_filled(row_rect, 0.0, row_bg);
+
+    // 2. 各セルのテキスト描画（数値は右寄せ、文字列は左寄せ）
+    let cells = csv_mode.grid_cells_for_line(raw_line);
+    let max_vis_cols = ((win_right_x - text_start_x) / char_width).ceil().max(0.0) as usize + 2;
+
+    for cell in &cells {
+        let cell_end_col = cell.start_col + cell.total_width;
+        if cell_end_col <= scroll_col {
+            continue;
+        }
+        if cell.start_col >= scroll_col + max_vis_cols {
+            break;
+        }
+
+        // 左1桁の余白を確保し、数値セルはコンテンツ領域内で右寄せ
+        let draw_start_col = if cell.is_numeric {
+            cell.start_col + 1 + cell.content_width.saturating_sub(cell.text_width)
+        } else {
+            cell.start_col + 1
+        };
+
+        // セル内検索一致ハイライトの事前判定
+        let cell_chars: Vec<char> = cell.text.chars().collect();
+        let mut matched_flags = vec![false; cell_chars.len()];
+        mark_search_matches(cell.text, &mut matched_flags);
+
+        let mut cur_col = draw_start_col;
+        let mut batch: Option<(String, f32)> = None;
+        let flush_batch = |b: &mut Option<(String, f32)>| {
+            if let Some((text, bx)) = b.take() {
+                painter.text(
+                    Pos2::new(bx, row_y),
+                    Align2::LEFT_TOP,
+                    text,
+                    font_id.clone(),
+                    pal.fg_text,
+                );
+            }
+        };
+
+        for (ci, &ch) in cell_chars.iter().enumerate() {
+            let cw = UnicodeWidthChar::width(ch).unwrap_or(1).max(1);
+            if cur_col >= scroll_col && cur_col < scroll_col + max_vis_cols {
+                let x = text_start_x + ((cur_col - scroll_col) as f32) * char_width;
+                if *matched_flags.get(ci).unwrap_or(&false) {
+                    let c = pal.accent_yellow;
+                    let hl_rect = Rect::from_min_size(
+                        Pos2::new(x, row_y),
+                        Vec2::new((cw as f32) * char_width, line_height),
+                    );
+                    painter.rect_filled(
+                        hl_rect,
+                        0.0,
+                        Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 90),
+                    );
+                }
+
+                if cw == 1 {
+                    if let Some((ref mut text, _)) = batch {
+                        text.push(ch);
+                    } else {
+                        batch = Some((String::from(ch), x));
+                    }
+                } else {
+                    flush_batch(&mut batch);
+                    if ch != ' ' {
+                        painter.text(
+                            Pos2::new(x, row_y),
+                            Align2::LEFT_TOP,
+                            ch.encode_utf8(&mut [0u8; 4]),
+                            font_id.clone(),
+                            pal.fg_text,
+                        );
+                    }
+                }
+            } else {
+                flush_batch(&mut batch);
+            }
+            cur_col += cw;
+        }
+        flush_batch(&mut batch);
+    }
+
+    // 3. 縦グリッド線の描画（全列共通の境界位置に1px線を引く）
+    let grid_stroke = Stroke::new(1.0_f32, colors.grid_line);
+    for layout in column_layouts {
+        let border_col = layout.start_col + layout.total_width;
+        if border_col >= scroll_col && border_col <= scroll_col + max_vis_cols {
+            let x = text_start_x + ((border_col - scroll_col) as f32) * char_width;
+            painter.line_segment(
+                [Pos2::new(x, row_y), Pos2::new(x, row_y + line_height)],
+                grid_stroke,
+            );
+        }
+    }
+
+    // 4. 行下端の横グリッド線を描画
+    painter.line_segment(
+        [
+            Pos2::new(gutter_right_x, row_y + line_height),
+            Pos2::new(win_right_x, row_y + line_height),
+        ],
+        grid_stroke,
+    );
+}

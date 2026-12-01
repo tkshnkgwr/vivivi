@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [0.9.26-beta] - 2026-12-01
+
+### Added / Changed / Fixed
+- **ViVi 4-Style Inline CSV/TSV Table Grid View in GUI (`vivivi-gui`, `vivivi-modes`, `vivivi-app`)**:
+  - Added grid column layout helpers (`column_layouts`, `grid_cells_for_line`) and numeric cell detection (`is_numeric_cell`) to `vivivi-modes::csv`.
+  - Added `csv_grid.rs` to the GUI editor canvas to render a top column ruler, alternating zebra row backgrounds (theme-aware light/dark palettes), horizontal and vertical cell grid lines (hiding raw commas), and right-aligned numeric / left-aligned text cells on inactive rows while keeping raw-text editing on the active cursor line.
+  - Fixed delimiter selection and automatic column-width recalculation on file open, `:csv` / `:tsv` toggle, and buffer edits (`refresh_csv_widths` / `sync_csv_widths_if_dirty`).
+
+---
+
 ## [0.9.25-beta] - 2026-11-27
 
 ### Added / Changed / Fixed

@@ -307,6 +307,166 @@ impl CsvMode {
             None
         }
     }
+
+    /// 計算済み列幅からグリッド描画用の列レイアウト一覧を生成します。
+    ///
+    /// 各列はコンテンツ最大幅に左右各1桁の余白（計 `+2` 桁）を加えた幅を持ち、
+    /// ルーラー目盛りや縦罫線の描画座標計算に利用できます。
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vivivi_modes::csv::CsvMode;
+    ///
+    /// let mut csv = CsvMode::default();
+    /// csv.calculate_widths(vec!["1,Alice", "100,Bob"]);
+    /// let layouts = csv.column_layouts();
+    /// assert_eq!(layouts.len(), 2);
+    /// assert_eq!(layouts[0].start_col, 0);
+    /// assert_eq!(layouts[0].content_width, 3);
+    /// assert_eq!(layouts[0].total_width, 5);
+    /// assert_eq!(layouts[1].start_col, 5);
+    /// ```
+    pub fn column_layouts(&self) -> Vec<CsvColumnLayout> {
+        let mut layouts = Vec::with_capacity(self.column_widths.len());
+        let mut cur_col = 0usize;
+        for &w in &self.column_widths {
+            let content_width = w.max(self.options.min_col_width);
+            let total_width = content_width + 2;
+            layouts.push(CsvColumnLayout {
+                start_col: cur_col,
+                content_width,
+                total_width,
+            });
+            cur_col += total_width;
+        }
+        layouts
+    }
+
+    /// 指定行をグリッド描画用のセル配列へ変換します。
+    ///
+    /// 計算済みの [`Self::column_widths`] を基準に各セルの開始表示桁・幅・数値右寄せ判定を付与します。
+    /// 行内の列数が `column_widths` を超える場合も安全に後続列を配置します。
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vivivi_modes::csv::CsvMode;
+    ///
+    /// let mut csv = CsvMode::default();
+    /// csv.calculate_widths(vec!["id,name", "42,Alice"]);
+    /// let grid = csv.grid_cells_for_line("42,Alice");
+    /// assert_eq!(grid.len(), 2);
+    /// assert!(grid[0].is_numeric);
+    /// assert!(!grid[1].is_numeric);
+    /// ```
+    pub fn grid_cells_for_line<'a>(&self, line: &'a str) -> Vec<CsvGridCell<'a>> {
+        let delim = self.options.delimiter.as_char();
+        let cells = Self::parse_csv_cells(line, delim);
+        let mut result = Vec::with_capacity(cells.len());
+        let mut cur_col = 0usize;
+
+        for (col_idx, cell) in cells.into_iter().enumerate() {
+            let text = if self.options.hide_quotes_in_view {
+                cell.content
+            } else {
+                cell.raw
+            };
+            let text_width = UnicodeWidthStr::width(text);
+            let content_width = self
+                .column_widths
+                .get(col_idx)
+                .copied()
+                .unwrap_or(text_width)
+                .max(self.options.min_col_width)
+                .max(text_width);
+            let total_width = content_width + 2;
+            let is_numeric = is_numeric_cell(text);
+
+            result.push(CsvGridCell {
+                text,
+                text_width,
+                start_col: cur_col,
+                content_width,
+                total_width,
+                is_numeric,
+            });
+            cur_col += total_width;
+        }
+
+        result
+    }
+}
+
+/// セル文字列が数値として右寄せ表示すべき値かどうかを判定します。
+///
+/// 前後の空白を除いた文字列が符号付き整数または小数（例: `0`, `0040`, `-12.5`, `+3.14`）
+/// に該当する場合に `true` を返します。空文字列や英字・記号混在文字列は `false` です。
+///
+/// # Examples
+///
+/// ```
+/// use vivivi_modes::csv::is_numeric_cell;
+///
+/// assert!(is_numeric_cell("79293"));
+/// assert!(is_numeric_cell(" 0040 "));
+/// assert!(is_numeric_cell("-12.34"));
+/// assert!(!is_numeric_cell(""));
+/// assert!(!is_numeric_cell("2X3.5SQ"));
+/// assert!(!is_numeric_cell("503-868~869"));
+/// ```
+pub fn is_numeric_cell(s: &str) -> bool {
+    let trimmed = s.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let body = trimmed
+        .strip_prefix('+')
+        .or_else(|| trimmed.strip_prefix('-'))
+        .unwrap_or(trimmed);
+    if body.is_empty() {
+        return false;
+    }
+    let mut has_digit = false;
+    let mut has_dot = false;
+    for ch in body.chars() {
+        if ch.is_ascii_digit() {
+            has_digit = true;
+        } else if ch == '.' && !has_dot {
+            has_dot = true;
+        } else {
+            return false;
+        }
+    }
+    has_digit
+}
+
+/// CSV グリッド表示における1列分のレイアウト情報。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CsvColumnLayout {
+    /// 列の開始表示桁（0-based、半角文字幅単位）
+    pub start_col: usize,
+    /// セル内コンテンツの最大表示幅（半角文字幅単位）
+    pub content_width: usize,
+    /// 左右余白を含むセル全体の表示幅（半角文字幅単位）
+    pub total_width: usize,
+}
+
+/// CSV グリッド描画用の1セル分の配置情報。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CsvGridCell<'a> {
+    /// 描画対象テキスト（クォート非表示オプション反映済み）
+    pub text: &'a str,
+    /// `text` の表示幅（全角2・半角1）
+    pub text_width: usize,
+    /// セルの開始表示桁（0-based、半角文字幅単位）
+    pub start_col: usize,
+    /// 列のコンテンツ最大表示幅（半角文字幅単位）
+    pub content_width: usize,
+    /// 左右余白を含むセル全体の表示幅（半角文字幅単位）
+    pub total_width: usize,
+    /// 数値セル（右寄せ対象）かどうか
+    pub is_numeric: bool,
 }
 
 /// CSVセルの情報構造体。

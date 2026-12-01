@@ -4,6 +4,16 @@
 
 ---
 
+## [0.9.26-beta] - 2026-12-01
+
+### Added / Changed / Fixed
+- **GUI インライン CSV/TSV モードの ViVi 4 風表形式グリッド表示（案A）(`vivivi-gui`, `vivivi-modes`, `vivivi-app`)**:
+  - `vivivi-modes::csv` にグリッド列レイアウト計算（`column_layouts` / `grid_cells_for_line`）および数値セル判定（`is_numeric_cell`）を追加。
+  - GUI エディタキャンバスに専用モジュール（`csv_grid.rs`）を導入し、CSV/TSV モード有効時に上部桁ルーラー、交互行ゼブラ背景（ライト／ダークテーマ自動適応）、縦横グリッド罫線（カンマ非表示）、数値セル右寄せ・文字列左寄せを描画（カーソル行は既存どおり生テキストで編集可能）。
+  - ファイルオープン時・`:csv` / `:tsv` トグル時・バッファ編集時に列幅および区切り文字を自動再計算するよう修正（`refresh_csv_widths` / `sync_csv_widths_if_dirty`）。
+
+---
+
 ## [0.9.25-beta] - 2026-11-27
 
 ### Added / Changed / Fixed

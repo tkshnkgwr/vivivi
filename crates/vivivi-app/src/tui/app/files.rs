@@ -182,12 +182,24 @@ impl App {
         let lines: Vec<String> = self.buffer.all_lines();
         self.change_tracker = ChangeTracker::new(&lines);
 
-        let is_csv = path
+        let csv_ext = path
             .extension()
             .and_then(|ext| ext.to_str())
-            .map(|ext| matches!(ext.to_lowercase().as_str(), "csv" | "tsv"))
-            .unwrap_or(false);
+            .map(|ext| ext.to_ascii_lowercase());
+        let is_csv = matches!(csv_ext.as_deref(), Some("csv" | "tsv"));
         self.is_csv_active = is_csv;
+        self.csv_mode.options.delimiter = if csv_ext.as_deref() == Some("tsv") {
+            vivivi_modes::Delimiter::Tab
+        } else {
+            vivivi_modes::Delimiter::Comma
+        };
+        if is_csv {
+            self.csv_mode
+                .calculate_widths(lines.iter().map(|s| s.as_str()));
+            self.csv_widths_revision = Some(self.buffer.revision());
+        } else {
+            self.csv_widths_revision = None;
+        }
 
         self.syntax_lang = SyntaxLang::from_path(&path);
         self.vi.current_file_path = path.to_string_lossy().to_string();

@@ -8,6 +8,7 @@ use vivivi_modes::{LineChangeState, TokenType};
 use vivivi_vi::ViMode;
 
 use super::super::ViviviGuiApp;
+use super::csv_grid::{CsvGridColors, draw_csv_grid_row, draw_csv_ruler};
 use super::helpers::{
     advance_wrap_cursor, char_display_width, compute_line_syntax_key, count_line_visual_rows,
     draw_keisen_glyph, resolve_wrapped_char_col,
@@ -300,9 +301,15 @@ impl ViviviGuiApp {
             2.0
         };
         let gutter_px = gutter_cols * char_width;
+        let csv_active = self.core.is_csv_active;
+        let ruler_height = if csv_active { line_height } else { 0.0 };
         let text_start_x = win_rect.min.x + padding + gutter_px;
-        let text_start_y = win_rect.min.y + padding;
-        let wrap_cols = if self.core.wrap {
+        let text_start_y = if csv_active {
+            win_rect.min.y + ruler_height
+        } else {
+            win_rect.min.y + padding
+        };
+        let wrap_cols = if self.core.wrap && !csv_active {
             let text_area_w = (win_rect.right() - text_start_x - padding).max(char_width * 2.0);
             Some((text_area_w / char_width).floor().max(2.0) as usize)
         } else {
@@ -339,9 +346,13 @@ impl ViviviGuiApp {
         painter.rect_filled(win_rect, 0.0, pal.bg_editor);
 
         // ガター（行番号 ＆ 変更マーカー領域）の背景と境界線
+        let gutter_top_y = win_rect.min.y + ruler_height;
         let gutter_rect = Rect::from_min_size(
-            win_rect.min,
-            Vec2::new(padding + gutter_px - 4.0, win_rect.height()),
+            Pos2::new(win_rect.min.x, gutter_top_y),
+            Vec2::new(
+                padding + gutter_px - 4.0,
+                (win_rect.height() - ruler_height).max(0.0),
+            ),
         );
         painter.rect_filled(gutter_rect, 0.0, pal.bg_gutter);
         painter.line_segment(
@@ -349,7 +360,25 @@ impl ViviviGuiApp {
             Stroke::new(1.0_f32, pal.bg_statusline),
         );
 
-        let visible_lines = ((win_rect.height() - padding * 2.0) / line_height)
+        let csv_colors = CsvGridColors::from_palette(pal);
+        let csv_column_layouts = if csv_active {
+            draw_csv_ruler(
+                &painter,
+                win_rect,
+                gutter_rect.right(),
+                text_start_x,
+                ruler_height,
+                char_width,
+                scroll.1,
+                font_id,
+                &csv_colors,
+            );
+            self.core.csv_mode.column_layouts()
+        } else {
+            Vec::new()
+        };
+
+        let visible_lines = ((win_rect.bottom() - text_start_y - padding) / line_height)
             .floor()
             .max(1.0) as usize;
         let tab_width = self.core.tab_width.max(1);
@@ -425,18 +454,60 @@ impl ViviviGuiApp {
                 );
                 painter.rect_filled(marker_rect, 1.0, mc);
             }
-            let display_line = if self.core.is_csv_active {
-                self.core.csv_mode.format_line(&raw_line, is_current_line)
-            } else {
-                raw_line
-            };
-
             let fold_placeholder = self
                 .core
                 .vi
                 .fold_manager
-                .get_fold_placeholder(line_idx + 1, &display_line);
+                .get_fold_placeholder(line_idx + 1, &raw_line);
             let is_fold_start = fold_placeholder.is_some();
+
+            // 案A: CSV モード時の非アクティブ行は ViVi 4 風グリッド表として描画
+            if csv_active && !is_current_line && !is_fold_start {
+                let is_line_selected = is_active_window
+                    && self.core.cursor.anchor.is_some_and(|anchor| {
+                        let min_l = anchor.line.min(cur.line);
+                        let max_l = anchor.line.max(cur.line);
+                        line_idx >= min_l && line_idx <= max_l
+                    });
+                draw_csv_grid_row(
+                    &painter,
+                    &self.core.csv_mode,
+                    &csv_column_layouts,
+                    &raw_line,
+                    line_idx,
+                    row_y,
+                    gutter_rect.right(),
+                    text_start_x,
+                    win_rect.right(),
+                    char_width,
+                    line_height,
+                    scroll.1,
+                    is_line_selected,
+                    |text, flags| {
+                        if let Some(ref re) = active_search_re {
+                            for m in re.find_iter(text) {
+                                let s = text[..m.start()].chars().count();
+                                let e = text[..m.end()].chars().count();
+                                for flag in flags.iter_mut().take(e).skip(s) {
+                                    *flag = true;
+                                }
+                            }
+                        }
+                    },
+                    font_id,
+                    pal,
+                    &csv_colors,
+                );
+                vis_row += 1;
+                line_idx += 1;
+                continue;
+            }
+
+            let display_line = if csv_active {
+                self.core.csv_mode.format_line(&raw_line, is_current_line)
+            } else {
+                raw_line
+            };
 
             let (processed_line, inv_info) = if let Some(ph) = fold_placeholder {
                 (ph, None)
@@ -797,6 +868,16 @@ impl ViviviGuiApp {
                         line_height,
                     ));
                 }
+            }
+
+            if csv_active && is_current_line {
+                painter.line_segment(
+                    [
+                        Pos2::new(gutter_rect.right(), row_y + line_height),
+                        Pos2::new(win_rect.right(), row_y + line_height),
+                    ],
+                    Stroke::new(1.0_f32, csv_colors.grid_line),
+                );
             }
 
             vis_row += (sub_row + 1).max(line_sub_rows);

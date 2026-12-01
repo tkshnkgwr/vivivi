@@ -268,9 +268,28 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
     match trimmed {
         // --- インラインCSV/TSVモードトグル (:csv, :tsv) ---
         "csv" | "tsv" => {
-            app.is_csv_active = !app.is_csv_active;
+            let target_delim = if trimmed == "tsv" {
+                vivivi_modes::Delimiter::Tab
+            } else {
+                vivivi_modes::Delimiter::Comma
+            };
+            if app.is_csv_active && app.csv_mode.options.delimiter != target_delim {
+                app.csv_mode.options.delimiter = target_delim;
+                app.refresh_csv_widths();
+            } else {
+                app.is_csv_active = !app.is_csv_active;
+                if app.is_csv_active {
+                    app.csv_mode.options.delimiter = target_delim;
+                    app.refresh_csv_widths();
+                }
+            }
             let status = if app.is_csv_active {
-                "CSV モード: 有効 [CSV] (カンマ/タブ列自動整列)"
+                match app.csv_mode.options.delimiter {
+                    vivivi_modes::Delimiter::Comma => {
+                        "CSV モード: 有効 [CSV] (カンマ区切り表形式表示)"
+                    }
+                    vivivi_modes::Delimiter::Tab => "TSV モード: 有効 [CSV] (タブ区切り表形式表示)",
+                }
             } else {
                 "CSV モード: 無効 (通常テキスト表示)"
             };

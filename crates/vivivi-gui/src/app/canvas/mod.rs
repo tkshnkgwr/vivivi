@@ -1,5 +1,6 @@
 //! 中央エディタ分割ビュー・`ui.painter()` 等幅グリッド描画・IME 座標通知・ミニマップ描画モジュール。
 
+mod csv_grid;
 mod cursor;
 mod editor_pane;
 mod helpers;
@@ -29,6 +30,7 @@ impl ViviviGuiApp {
         self.process_egui_events_without_wheel(&events, current_modifiers);
         self.handle_drag_and_drop_files(&dropped_files);
         self.core.sync_treesitter_if_dirty();
+        self.core.sync_csv_widths_if_dirty();
 
         egui::CentralPanel::default()
             .frame(Frame::NONE.fill(pal.bg_editor))
@@ -114,7 +116,13 @@ impl ViviviGuiApp {
                         2.0
                     };
                     let gutter_px = gutter_cols * char_width;
-                    let view_height = ((active_lrect.height as f32 - padding * 2.0) / line_height)
+                    let ruler_h = if self.core.is_csv_active {
+                        line_height
+                    } else {
+                        0.0
+                    };
+                    let view_height = ((active_lrect.height as f32 - padding * 2.0 - ruler_h)
+                        / line_height)
                         .floor()
                         .max(1.0) as usize;
                     let view_width = ((active_lrect.width as f32 - gutter_px - padding * 2.0)

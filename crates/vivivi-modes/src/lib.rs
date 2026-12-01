@@ -53,7 +53,9 @@ pub use abbrev::AbbrevManager;
 pub use align::align_lines;
 pub use calc::{BoxCalculationResult, calculate_box_lines, calculate_box_selection};
 pub use conv::{ConversionType, convert_text};
-pub use csv::{CsvCell, CsvMode, CsvOptions, Delimiter};
+pub use csv::{
+    CsvCell, CsvColumnLayout, CsvGridCell, CsvMode, CsvOptions, Delimiter, is_numeric_cell,
+};
 pub use dabbrev::DabbrevSession;
 pub use diff::{
     DiffLine, DiffType, SideBySideLine, apply_unified_patch, create_side_by_side,

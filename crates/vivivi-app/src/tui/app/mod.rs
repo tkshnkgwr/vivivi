@@ -61,6 +61,8 @@ pub struct App {
     pub keisen_mode: KeisenMode,
     /// CSV整列ビューが有効かどうか
     pub is_csv_active: bool,
+    /// CSV列幅計算済みのバッファリビジョン
+    pub csv_widths_revision: Option<u64>,
     /// 文字エンコーディング（UTF-8, Shift_JIS, EUC-JP等）
     pub encoding: CharEncoding,
     /// 改行コード種別（LF, CRLF, CR）
@@ -275,14 +277,22 @@ impl App {
             }
         }
         let mut csv_mode = CsvMode::default();
-        let is_csv = file_path.as_ref().is_some_and(|p| {
+        let csv_ext = file_path.as_ref().and_then(|p| {
             p.extension()
-                .is_some_and(|ext| ext == "csv" || ext == "tsv")
+                .and_then(|ext| ext.to_str())
+                .map(|s| s.to_ascii_lowercase())
         });
-        if is_csv {
-            let lines: Vec<&str> = initial_text.lines().collect();
-            csv_mode.calculate_widths(lines);
+        let is_csv = matches!(csv_ext.as_deref(), Some("csv" | "tsv"));
+        if csv_ext.as_deref() == Some("tsv") {
+            csv_mode.options.delimiter = vivivi_modes::Delimiter::Tab;
         }
+        let csv_widths_revision = if is_csv {
+            let all_lines = buffer.all_lines();
+            csv_mode.calculate_widths(all_lines.iter().map(|s| s.as_str()));
+            Some(buffer.revision())
+        } else {
+            None
+        };
 
         let syntax_lang = file_path
             .as_ref()
@@ -443,6 +453,7 @@ impl App {
             csv_mode,
             keisen_mode: KeisenMode::new(),
             is_csv_active: is_csv,
+            csv_widths_revision,
             encoding,
             newline,
             syntax_lang,
@@ -706,8 +717,8 @@ impl App {
             self.scroll.0 = cur.line - view_height + 1;
         }
 
-        // 水平スクロール（nowrap時のみ適用、wrap時は常に0）
-        if self.wrap {
+        // 水平スクロール（nowrap または CSV モード時に適用、通常の wrap 時は常に0）
+        if self.wrap && !self.is_csv_active {
             self.scroll.1 = 0;
         } else {
             let cur_visual_col = self.visual_col_at(cur.line, cur.col);
@@ -722,6 +733,25 @@ impl App {
         if let Some(win) = self.windows.get_mut(self.active_window) {
             win.cursor = self.cursor.clone();
             win.scroll = self.scroll;
+        }
+    }
+
+    /// 現在のバッファ全行から CSV/TSV の各列最大幅を再計算します。
+    pub fn refresh_csv_widths(&mut self) {
+        let lines = self.buffer.all_lines();
+        self.csv_mode
+            .calculate_widths(lines.iter().map(|s| s.as_str()));
+        self.csv_widths_revision = Some(self.buffer.revision());
+    }
+
+    /// CSV モード有効時にバッファが変更されていれば列幅キャッシュを最新化します。
+    pub fn sync_csv_widths_if_dirty(&mut self) {
+        if !self.is_csv_active {
+            return;
+        }
+        let rev = self.buffer.revision();
+        if self.csv_widths_revision != Some(rev) {
+            self.refresh_csv_widths();
         }
     }
 

@@ -199,6 +199,39 @@ fn test_csv_format_line_and_quote_hiding() {
     assert!(formatted.contains("Alice"));
 }
 
+#[test]
+fn test_csv_grid_layout_and_numeric_alignment() {
+    use vivivi_modes::csv::is_numeric_cell;
+
+    assert!(is_numeric_cell("79293"));
+    assert!(is_numeric_cell("0040"));
+    assert!(is_numeric_cell("-12.5"));
+    assert!(!is_numeric_cell(""));
+    assert!(!is_numeric_cell("2X3.5SQ"));
+    assert!(!is_numeric_cell("503-868~869"));
+
+    let mut csv = CsvMode::default();
+    let lines = vec!["Q,79293,600V 2PNCT", "UQ,68620,600V EM-LMFC"];
+    csv.calculate_widths(lines);
+
+    let layouts = csv.column_layouts();
+    assert_eq!(layouts.len(), 3);
+    assert_eq!(layouts[0].start_col, 0);
+    assert_eq!(layouts[0].content_width, 3);
+    assert_eq!(layouts[0].total_width, 5);
+    assert_eq!(layouts[1].start_col, 5);
+    assert_eq!(layouts[1].content_width, 5);
+    assert_eq!(layouts[1].total_width, 7);
+
+    let cells = csv.grid_cells_for_line("Q,79293,600V 2PNCT");
+    assert_eq!(cells.len(), 3);
+    assert!(!cells[0].is_numeric);
+    assert!(cells[1].is_numeric);
+    assert!(!cells[2].is_numeric);
+    assert_eq!(cells[1].start_col, 5);
+    assert_eq!(cells[1].text, "79293");
+}
+
 // ==========================================
 // 5. Zen-Coding (HTML展開)
 // ==========================================
