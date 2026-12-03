@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.0.0] - 2026-12-03
+
+### 🎉 Official Stable Release (v1.0.0)
+- **Graduation from Beta to Official Stable Release (`v1.0.0`)**:
+  - Marks general availability with full integration of OpenViVi / ViVi 3 & 4 core capabilities (GapBuffer, persistent Undo, Keisen protected box-drawing, GUI table-grid CSV/TSV, Migemo Japanese search, BOX calculation, Hex binary editor, 2-pane filer, `vivicrsh.out` aggregate crash dump, Read-Only mode, top column ruler) and modern extensions (18-language Tree-sitter AST, LSP client, Lv.2 LargeFile mode, TUI/GUI Markdown preview, and `moult-update` self-update).
+- **GitHub Actions Automated Release Pipeline (`.github/workflows/release.yml`)**:
+  - Triggered on `v*` tag pushes (or manual `workflow_dispatch`), runs `cargo fmt --check`, `cargo clippy -- -D warnings`, and full workspace tests, builds release binaries (`vivivi.exe` & `vivivi-gui.exe`), packages `vivivi-<ver>-windows-x86_64.zip` with offline help and `.sha256` checksum, and publishes directly to GitHub Releases.
+  - Seamlessly integrates with `moult-update` (`:checkupdate` / `:update` / `:restart`) for in-app self-updates.
+
+---
+
 ## [0.9.28-beta] - 2026-12-03
 
 ### Added / Changed / Fixed

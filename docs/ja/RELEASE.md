@@ -23,3 +23,14 @@ cargo build --release --workspace
 # 生成された実行ファイルの確認
 ls target/release/vivivi.exe, target/release/vivivi-gui.exe
 ```
+
+---
+
+## 3. GitHub Actions 自動リリース (`.github/workflows/release.yml`)
+
+`v*` 形式の注釈付きタグ（例: `v1.0.0`）を Push すると、GitHub Actions が自動起動して以下を一括実行します。
+
+1. `cargo fmt --check` / `cargo clippy --workspace --all-targets -- -D warnings` / `cargo test --workspace --all-targets` の検証
+2. Windows x86_64 リリースビルド（`vivivi.exe` / `vivivi-gui.exe`）
+3. ポータブルアーカイブ `vivivi-<version>-windows-x86_64.zip`（`doc/help/`・`README`・`LICENSE` 同梱）および `vivivi-<version>-windows-x86_64.zip.sha256` の生成
+4. GitHub Releases への自動公開（タグ名に `-` を含まない場合は正式版 Latest Release として公開、`moult-update` の `:update` 自己更新と自動連携）

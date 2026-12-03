@@ -4,6 +4,17 @@
 
 ---
 
+## [1.0.0] - 2026-12-03
+
+### 🎉 Official Stable Release (v1.0.0)
+- **β版から正式版（`v1.0.0`）への昇格**:
+  - OpenViVi / ViVi 3・4 の中核機能（GapBuffer、永続 Undo、罫線保護編集、GUI 表形式グリッド付き CSV/TSV、Migemo 日本語検索、BOX 計算、Hex バイナリ編集、2ペインファイラー、`vivicrsh.out` 集約クラッシュダンプ、読み込み専用モード、上部桁ルーラー）およびモダン拡張（Tree-sitter 18 言語、LSP クライアント、Lv.2 大容量軽量モード、TUI/GUI Markdown プレビュー、自己更新 `moult-update`）の統合完了をもって正式版をリリース。
+- **GitHub Actions 自動リリースパイプライン構築 (`.github/workflows/release.yml`)**:
+  - `v*` タグ Push（および手動 `workflow_dispatch`）をトリガーに、フォーマット・Clippy・全テストを実行した上で Windows x86_64 リリースバイナリ（`vivivi.exe` / `vivivi-gui.exe`）とオフラインヘルプを同梱したポータブル zip（`vivivi-<ver>-windows-x86_64.zip`）および SHA-256 チェックサム（`.sha256`）を自動生成し、GitHub Releases へ自動公開。
+  - `moult-update`（`:checkupdate` / `:update` / `:restart`）による自己更新サイクルと完全連携。
+
+---
+
 ## [0.9.28-beta] - 2026-12-03
 
 ### Added / Changed / Fixed

@@ -439,9 +439,9 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
 ---
 
 ## 5. Phase 6: Multi-Platform Expansion & Ecosystem Infrastructure
-- [ ] **[Distribution & CI/CD] GitHub Actions Automated Release Pipeline (`.github/workflows/release.yml`)**
-  - Windows x86_64 portable zip & SHA256 checksum generation triggered on `v*` tags.
-- [ ] **[General Availability Criteria] TUI Edition Official GA Release Sign-off (v1.0.0)**
+- [x] **[Distribution & CI/CD] GitHub Actions Automated Release Pipeline (`.github/workflows/release.yml`)**
+  - Windows x86_64 portable zip (`vivivi.exe`, `vivivi-gui.exe`, `doc/help/`) & SHA256 checksum generation triggered on `v*` tags.
+- [x] **[General Availability Criteria] TUI / GUI Edition Official GA Release Sign-off (v1.0.0)**
 - [ ] **[External Package Managers] Windows Package Managers Support (Scoop / Winget) (Medium priority)**
   - **Scoop**: Create custom bucket (`scoop-bucket`) and `vivivi.json` manifest for portable, non-admin CLI/TUI distribution.
   - **Winget**: Submit package manifest to `microsoft/winget-pkgs` using `wingetcreate` for Windows 11 default package manager integration.

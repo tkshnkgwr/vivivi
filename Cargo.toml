@@ -11,7 +11,7 @@ members = [
 default-members = ["crates/vivivi-app"]
 
 [workspace.package]
-version = "0.9.28-beta"
+version = "1.0.0"
 edition = "2024"
 authors = ["vivivi developers"]
 license = "GPL-3.0-or-later"

@@ -438,9 +438,9 @@
 ---
 
 ## 5. フェーズ 6：マルチプラットフォーム展開 & エコシステム整備
-- [ ] **【配布・CI/CD】 GitHub Actions 自動リリースパイプラインの構築 (`.github/workflows/release.yml`)**
-  - `v*` タグトリガーでの Windows x86_64 ポータブル zip & SHA256 自動添付
-- [ ] **【正式リリース判定】 TUI Edition 正式版 (v1.0.0) のリリース判定**
+- [x] **【配布・CI/CD】 GitHub Actions 自動リリースパイプラインの構築 (`.github/workflows/release.yml`)**
+  - `v*` タグトリガーでの Windows x86_64 ポータブル zip（`vivivi.exe` / `vivivi-gui.exe` / `doc/help/`）& SHA256 自動添付
+- [x] **【正式リリース判定】 TUI / GUI Edition 正式版 (v1.0.0) のリリース判定**
 - [ ] **【外部パッケージマネージャー対応】 Windowsパッケージマネージャー対応 (Scoop / Winget)（優先度：中）**
   - **Scoop**: 自作バケット (`scoop-bucket`) の作成と `vivivi.json` マニフェスト配置（管理者権限不要、CLI/TUIユーザー向け即日導入）
   - **Winget**: `wingetcreate` を用いた `microsoft/winget-pkgs` へのマニフェスト登録・PR送信（Windows 11 標準パッケージマネージャー対応）
