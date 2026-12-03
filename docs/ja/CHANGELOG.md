@@ -4,6 +4,18 @@
 
 ---
 
+## [1.0.1] - 2026-12-03
+
+### Fixed / Added
+- **テキスト変換・行編集 Ex コマンドの範囲選択バグ修正と行範囲プレフィックス対応 (`vivivi-app`)**:
+  - ビジュアル選択（`v` / `V` / `Ctrl-v` / `Ctrl-q` / GUI マウス選択）から `:` でコマンドラインへ遷移した際に選択範囲が失われてバッファ全体へ適用されていた不具合を修正（`App::last_visual_mode` の保持と `get_target_line_range()` 修正）。
+  - 文字変換系（`:zenkaku`, `:hankaku`, `:hiragana`, `:katakana`, `:hankata`, `:zenkata`, `:toupper`, `:tolower`）において、文字選択（`v`）・矩形選択（`Ctrl-v`/`Ctrl-q`）・行選択（`V`）それぞれの選択単位で変換できるよう `convert_text_in_range()` を実装。
+  - Vim 風の行範囲プレフィックス（`:2,5zenkaku`, `:10,20insbeg // `, `:.,$insend ;`, `:'<,'>zenkaku`, `:%zenkaku`, `:2,5align =`, `:2,5renumber` 等）に統一対応。
+  - `:insbeg // ` や `:insbeg - ` のように挿入文字列の末尾に空白を含む場合、`trim()` で末尾空白が欠落していた不具合を修正。
+  - 文字変換および行頭行末挿入・アライン・リナンバに対して読み込み専用モード（Read-Only）保護を追加。
+
+---
+
 ## [1.0.0] - 2026-12-03
 
 ### 🎉 Official Stable Release (v1.0.0)

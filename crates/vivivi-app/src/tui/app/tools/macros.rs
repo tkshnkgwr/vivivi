@@ -20,10 +20,18 @@ impl App {
     /// app.align_selection_or_buffer("=");
     /// ```
     pub fn align_selection_or_buffer(&mut self, target: &str) {
+        self.align_in_line_range(target, None);
+    }
+
+    /// 明示的行範囲（`Some((start, end))`）または選択範囲/全体に対してテキストアラインを実行します。
+    pub fn align_in_line_range(&mut self, target: &str, explicit_range: Option<(usize, usize)>) {
+        if self.guard_read_only() {
+            return;
+        }
         if target.is_empty() || self.buffer.line_count() == 0 {
             return;
         }
-        let (start_line, end_line) = self.get_target_line_range();
+        let (start_line, end_line) = self.resolve_target_line_range(explicit_range);
         let mut lines = Vec::new();
         for l in start_line..=end_line {
             lines.push(self.buffer.line_text(l).unwrap_or_default());
@@ -50,6 +58,7 @@ impl App {
 
         self.vi.set_mode(ViMode::Normal);
         self.cursor.anchor = None;
+        self.last_visual_mode = None;
         self.status_message = Some(format!(
             "テキストアライン実行: '{}' ({}〜{} 行)",
             target,
@@ -76,10 +85,23 @@ impl App {
     /// app.renumber_selection_or_buffer(1, 1);
     /// ```
     pub fn renumber_selection_or_buffer(&mut self, start: usize, step: usize) {
+        self.renumber_in_line_range(start, step, None);
+    }
+
+    /// 明示的行範囲（`Some((start, end))`）または選択範囲/全体に対してリナンバを実行します。
+    pub fn renumber_in_line_range(
+        &mut self,
+        start: usize,
+        step: usize,
+        explicit_range: Option<(usize, usize)>,
+    ) {
+        if self.guard_read_only() {
+            return;
+        }
         if self.buffer.line_count() == 0 {
             return;
         }
-        let (start_line, end_line) = self.get_target_line_range();
+        let (start_line, end_line) = self.resolve_target_line_range(explicit_range);
         let mut lines = Vec::new();
         for l in start_line..=end_line {
             lines.push(self.buffer.line_text(l).unwrap_or_default());
@@ -106,6 +128,7 @@ impl App {
 
         self.vi.set_mode(ViMode::Normal);
         self.cursor.anchor = None;
+        self.last_visual_mode = None;
         self.status_message = Some(format!(
             "リナンバ実行: 開始={}, 増分={} ({}〜{} 行)",
             start,
@@ -142,10 +165,25 @@ impl App {
         keep_indent: bool,
         skip_empty: bool,
     ) {
+        self.insert_beg_end_in_line_range(beg, end, keep_indent, skip_empty, None);
+    }
+
+    /// 明示的行範囲（`Some((start, end))`）または選択範囲/全体に対して行頭行末一括挿入を実行します。
+    pub fn insert_beg_end_in_line_range(
+        &mut self,
+        beg: &str,
+        end: &str,
+        keep_indent: bool,
+        skip_empty: bool,
+        explicit_range: Option<(usize, usize)>,
+    ) {
+        if self.guard_read_only() {
+            return;
+        }
         if self.buffer.line_count() == 0 {
             return;
         }
-        let (start_line, end_line) = self.get_target_line_range();
+        let (start_line, end_line) = self.resolve_target_line_range(explicit_range);
         let mut lines = Vec::new();
         for l in start_line..=end_line {
             lines.push(self.buffer.line_text(l).unwrap_or_default());
@@ -172,6 +210,7 @@ impl App {
 
         self.vi.set_mode(ViMode::Normal);
         self.cursor.anchor = None;
+        self.last_visual_mode = None;
         self.status_message = Some(format!(
             "行頭行末挿入実行: beg='{}', end='{}' ({}〜{} 行)",
             beg,

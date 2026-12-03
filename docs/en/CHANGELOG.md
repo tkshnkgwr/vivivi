@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.0.1] - 2026-12-03
+
+### Fixed / Added
+- **Range Selection Fix & Ex Line-Range Prefix Support for Text Commands (`vivivi-app`)**:
+  - Fixed a bug where entering Command-Line mode (`:`) from Visual selection (`v` / `V` / `Ctrl-v` / `Ctrl-q` / GUI mouse drag) lost the selection state and fell back to the entire buffer (`App::last_visual_mode` tracking and `get_target_line_range()` fix).
+  - Implemented `convert_text_in_range()` for character conversions (`:zenkaku`, `:hankaku`, `:hiragana`, `:katakana`, `:hankata`, `:zenkata`, `:toupper`, `:tolower`), supporting character-wise (`v`), block-wise (`Ctrl-v`/`Ctrl-q`), and line-wise (`V`) visual selections.
+  - Added unified Vim-style Ex line-range prefix parsing (`:2,5zenkaku`, `:10,20insbeg // `, `:.,$insend ;`, `:'<,'>zenkaku`, `:%zenkaku`, `:2,5align =`, `:2,5renumber`, etc.).
+  - Fixed trailing whitespace stripping in `:insbeg` / `:insend` (e.g., `:insbeg // `, `:insbeg - ` now preserves trailing spaces).
+  - Added Read-Only mode protection guards to text conversion, `:insbeg`/`:insend`/`:begend`, `:align`, and `:renumber`.
+
+---
+
 ## [1.0.0] - 2026-12-03
 
 ### 🎉 Official Stable Release (v1.0.0)

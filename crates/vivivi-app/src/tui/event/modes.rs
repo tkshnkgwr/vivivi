@@ -399,6 +399,11 @@ pub(crate) fn handle_command_line_mode(app: &mut App, key: KeyEvent) {
                 // 実行は execute_ex_command で1度だけ行う（多重実行による置換件数0件上書きを防止）
                 let _ = app.vi.feed_char('\n');
                 execute_ex_command(app, &cmd_text);
+                // 選択範囲を使わないコマンド実行後に古いビジュアルアンカーが残らないよう後始末
+                if !app.vi.mode().is_visual() {
+                    app.cursor.anchor = None;
+                    app.last_visual_mode = None;
+                }
             } else {
                 app.feed_vi_char('\n');
             }

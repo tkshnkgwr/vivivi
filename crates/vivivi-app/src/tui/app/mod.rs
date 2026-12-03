@@ -90,6 +90,8 @@ pub struct App {
     pub should_quit: bool,
     /// 最下行ステータスバーに表示する一時通知メッセージ
     pub status_message: Option<String>,
+    /// コマンドライン遷移直前のビジュアルモード種別（選択範囲付き Ex コマンド実行用）
+    pub last_visual_mode: Option<ViMode>,
 
     // --- 画面分割 (Split / Vsplit) ---
     /// 開かれているエディタウィンドウ一覧
@@ -513,6 +515,7 @@ impl App {
             file_path,
             should_quit: false,
             status_message: initial_status_message,
+            last_visual_mode: None,
 
             windows: vec![initial_window],
             active_window: 0,
@@ -682,6 +685,19 @@ impl App {
                 }
                 vivivi_vi::ViCommand::SearchNext | vivivi_vi::ViCommand::SearchPrev => {
                     self.is_search_highlight_visible = true;
+                }
+                vivivi_vi::ViCommand::EnterMode(mode) => {
+                    if *mode == ViMode::CommandLine {
+                        self.last_visual_mode = if prev_mode.is_visual() {
+                            Some(prev_mode)
+                        } else {
+                            None
+                        };
+                    } else if mode.is_visual() {
+                        self.last_visual_mode = Some(*mode);
+                    } else if *mode == ViMode::Normal {
+                        self.last_visual_mode = None;
+                    }
                 }
                 _ => {}
             }

@@ -30,7 +30,7 @@ pub fn execute_ex_command(app: &mut App, cmd: &str) {
     // 1. 各専門サブモジュールにディスパッチ
     if tools::handle_tools_command(app, trimmed)
         || settings::handle_settings_command(app, trimmed)
-        || text::handle_text_command(app, trimmed)
+        || text::handle_text_command(app, trimmed, cmd.trim_start())
     {
         return;
     }

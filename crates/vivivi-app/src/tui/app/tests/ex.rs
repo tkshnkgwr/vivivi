@@ -861,3 +861,130 @@ fn test_ex_sort_command_variants() {
         "header\n20 beta\n3 alpha\n100 gamma\n"
     );
 }
+
+#[test]
+fn test_visual_selection_ex_zenkaku_and_insbeg() {
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+    let send_keys = |app: &mut App, s: &str| {
+        for ch in s.chars() {
+            crate::tui::event::handle_key_event(
+                app,
+                KeyEvent::new(KeyCode::Char(ch), KeyModifiers::empty()),
+            );
+        }
+    };
+    let send_enter = |app: &mut App| {
+        crate::tui::event::handle_key_event(
+            app,
+            KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()),
+        );
+    };
+
+    // 1. 行選択 (V + j) -> :zenkaku -> Enter で選択した1〜2行目のみ全角化されること
+    let mut app = App::new("abc\ndef\nghi", None, CharEncoding::Utf8, NewlineType::Lf);
+    send_keys(&mut app, "Vj:zenkaku");
+    send_enter(&mut app);
+    assert_eq!(app.buffer.to_string(), "ａｂｃ\nｄｅｆ\nghi");
+    assert_eq!(app.cursor.anchor, None);
+    assert_eq!(app.vi.mode(), vivivi_vi::ViMode::Normal);
+
+    // 2. 文字選択 (v + l + l) -> :zenkaku -> Enter で選択した3文字のみ全角化されること
+    let mut app_char = App::new("abcdef", None, CharEncoding::Utf8, NewlineType::Lf);
+    send_keys(&mut app_char, "vll:zenkaku");
+    send_enter(&mut app_char);
+    assert_eq!(app_char.buffer.to_string(), "ａｂｃdef");
+    assert_eq!(app_char.cursor.anchor, None);
+
+    // 3. 矩形選択 (Ctrl-v + j + l) -> :zenkaku -> Enter で矩形範囲のみ全角化されること
+    let mut app_block = App::new(
+        "abcd\nefgh\nijkl",
+        None,
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    crate::tui::event::handle_key_event(
+        &mut app_block,
+        KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL),
+    );
+    send_keys(&mut app_block, "jl:zenkaku");
+    send_enter(&mut app_block);
+    assert_eq!(app_block.buffer.to_string(), "ａｂcd\nｅｆgh\nijkl");
+
+    // 4. 行選択 (j + V + j) -> :insbeg //  -> Enter で2〜3行目のみ行頭挿入されること
+    let mut app_ins = App::new(
+        "first\nsecond\nthird\nfourth",
+        None,
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    send_keys(&mut app_ins, "jVj:insbeg // ");
+    send_enter(&mut app_ins);
+    assert_eq!(
+        app_ins.buffer.to_string(),
+        "first\n// second\n// third\nfourth"
+    );
+}
+
+#[test]
+fn test_ex_line_range_prefix_text_commands() {
+    // 1. :2,3zenkaku（行番号範囲指定）
+    let mut app = App::new(
+        "line1\nline2\nline3\nline4",
+        None,
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    crate::tui::event::execute_ex_command(&mut app, "2,3zenkaku");
+    assert_eq!(
+        app.buffer.to_string(),
+        "line1\nｌｉｎｅ２\nｌｉｎｅ３\nline4"
+    );
+
+    // 2. :2,3insbeg -  および :.,$insend ;
+    let mut app2 = App::new("a\nb\nc\nd", None, CharEncoding::Utf8, NewlineType::Lf);
+    crate::tui::event::execute_ex_command(&mut app2, "2,3insbeg - ");
+    assert_eq!(app2.buffer.to_string(), "a\n- b\n- c\nd");
+    app2.cursor.pos.line = 2; // 3行目 (0-based = 2)
+    crate::tui::event::execute_ex_command(&mut app2, ".,$insend ;");
+    assert_eq!(app2.buffer.to_string(), "a\n- b\n- c;\nd;");
+
+    // 3. 単一行指定 :2toupper および :%tolower
+    let mut app3 = App::new("foo\nbar\nbaz", None, CharEncoding::Utf8, NewlineType::Lf);
+    crate::tui::event::execute_ex_command(&mut app3, "2toupper");
+    assert_eq!(app3.buffer.to_string(), "foo\nBAR\nbaz");
+    crate::tui::event::execute_ex_command(&mut app3, "%tolower");
+    assert_eq!(app3.buffer.to_string(), "foo\nbar\nbaz");
+
+    // 4. :2,3align = および :2,3renumber 10 5
+    let mut app4 = App::new(
+        "skip = 0\na = 1\nbbb = 2\nend = 9",
+        None,
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    crate::tui::event::execute_ex_command(&mut app4, "2,3align =");
+    assert_eq!(app4.buffer.line_text(0).unwrap(), "skip = 0");
+    assert_eq!(app4.buffer.line_text(1).unwrap(), "a   = 1");
+    assert_eq!(app4.buffer.line_text(2).unwrap(), "bbb = 2");
+    assert_eq!(app4.buffer.line_text(3).unwrap(), "end = 9");
+
+    let mut app5 = App::new(
+        "1. keep\n1. first\n1. second\n1. tail",
+        None,
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    crate::tui::event::execute_ex_command(&mut app5, "2,3renumber 10 5");
+    assert_eq!(
+        app5.buffer.to_string(),
+        "1. keep\n10. first\n15. second\n1. tail"
+    );
+
+    // 5. Read-Only モードでは :zenkaku / :insbeg が拒否されること
+    let mut ro_app = App::new("abc\ndef", None, CharEncoding::Utf8, NewlineType::Lf);
+    ro_app.is_read_only = true;
+    crate::tui::event::execute_ex_command(&mut ro_app, "zenkaku");
+    crate::tui::event::execute_ex_command(&mut ro_app, "insbeg // ");
+    assert_eq!(ro_app.buffer.to_string(), "abc\ndef");
+}
