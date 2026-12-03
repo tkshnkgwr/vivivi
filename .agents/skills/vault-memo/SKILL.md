@@ -1,8 +1,8 @@
 ---
 name: vault-memo
 description: >-
-  Use this skill when the user asks to save discussion, design ideas, or technical notes
-  into Obsidian Vault (e.g., "一時メモにして", "Vaultにメモして", "これ一時メモにして", "Vaultにメモ").
+  対話内容・設計アイデア・技術メモをObsidian Vault（01.FleetingNote）へ一時メモとして保存する際に使用するスキル
+  （例:「一時メモにして」「Vaultにメモして」「これ一時メモにして」「Vaultにメモ」）。
 ---
 
 # Vault 一時メモ保存スキル (vault-memo)

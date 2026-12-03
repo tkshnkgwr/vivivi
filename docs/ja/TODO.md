@@ -388,7 +388,14 @@
 - [x] **【ビジュアル・ブランド】 公式アプリアイコン配備とネイティブ埋め込み (Neo-Triple V)**
   - 「ネオ・トリプルV (Dynamic Asymmetric Neon)」デザインの選定とアセット配備（`assets/icons/` 配下に 1024px PNG, 256px PNG, マルチ解像度 ICO, raw RGBA を完備）
   - デスクトップ GUI (`egui::ViewportBuilder::with_icon`) および Windows `.exe` (`winres`) へのネイティブ組み込み
-- [ ] **【独自】** 巨大ファイル（1GB超）の高速表示・編集（Piece Tree / Memory-Mapped File `memmap2`）
+- [ ] **【独自】** 巨大ファイル（1GB超）の高速表示・編集（段階的アプローチ）
+  - [x] **Lv.2（大容量軽量モード）**: 閾値（5MB超 / 5万行超）で MiniMap・Tree-sitter・LSP・アウトライン・ChangeTracker・CSV全行幅再計算・クラッシュダンプ全行コピーを自動抑制し、`[LargeFile]` バッジを表示（`:largemode` / `:large` 手動切替対応）
+  - [ ] **Lv.2.5（閲覧専用・遅延読み込み）**: 数百MB〜1GB超の巨大ログ向け `memmap2` ＋行オフセット索引による Read-Only 高速ビューアモード（既存の編集・Undo基盤へ影響を与えずに即時表示）
+  - [ ] **Lv.3（完全編集対応）**: Piece Tree ＋ `memmap2` による 1GB 超の遅延読み込み・編集・Undo/Redo フル対応
+- [ ] **【共通 (Vim / ViVi)】 読み込み専用（Read-Only）モード（`-R` / `:view` / `:set ro`）**
+  - OS の読み取り専用属性ファイル自動検知、ステータスバーへの `[RO]` 表示、誤編集・通常 `:w` 保護（`:w!` 強制上書き・`:set noro` 解除対応）
+- [ ] **【おまけ・補助表示】 編集中 Markdown ファイルの簡易プレビュー（`:mdpreview` 等）**
+  - ヘルプ用 Markdown プレビュー描画機構を再利用し、印刷プレビュー感覚で編集中の `.md` を清書イメージで確認可能にする（優先度：低）
 - [x] **【モダン拡張】 構文木ハイライト (Tree-sitter 統合)**
   - 多言語のAST（抽象構文木）解析エンジン `tree-sitter` クレートの統合（`vivivi-modes::treesitter::TreeSitterEngine`、対応 18 言語: Rust / C・C++ / Python / JS・TS / JSON / Markdown / SQL / PL・SQL / Java / HTML / Bash / Go / Ruby / TOML / PowerShell / YAML / XML / Batch）
   - ネストされたスコープ・括弧・識別子の正確なハイライト（現状の内蔵トークナイザーの上位互換・多層レイヤリング描画連携）
@@ -458,8 +465,8 @@
   - オブジェクトおよびポインタ（`obj.` / `ptr->`）直後での `Ctrl-L` 補完時、型とスコープを認識してメンバー名を優先補完
 - [x] **【ViVi 3 / ViVi 4】 末尾空白一括削除・行トリミング (`trimming.html` / `:trim`)**
   - ファイル保存時または明示コマンドによる行末不要スペース・全角空白の自動一括除去
-- [ ] **【ViVi 3 / ViVi 4】 クラッシュダンプ集約保存 (`crashFile.html` / `vivicrsh.out` 形式)**
-  - 異常終了時にオープン中の全未保存バッファをヘッダー（`■ パス`）＋インデント形式で単一ファイルにダンプ退避
+- [x] **【ViVi 3 / ViVi 4】 クラッシュダンプ集約保存 (`crashFile.html` / `vivicrsh.out` 形式)**
+  - 異常終了時にオープン中の全未保存バッファをヘッダー（`■ パス`）＋インデント形式で単一ファイルにダンプ退避（`:crashdump` 手動出力対応）
 - [ ] **【ViVi 3 / ViVi 4】 COM オートメーション・IPC 外部プロセス制御 (`automation.html` / `ViVi.Application`)**
   - 外部スクリプト（Python, PowerShell, WSH等）からローカルIPC経由で ViVi のコマンド実行やドキュメントオープンを遠隔操作
 - [ ] **【ViVi 3 / ViVi 4】 ViViScript 組み込み API 互換レイヤー整備 (`ViViScript.txt` / `vvsbltin.txt`)**

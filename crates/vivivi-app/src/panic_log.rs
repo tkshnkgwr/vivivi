@@ -18,6 +18,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// ログディレクトリ内に保持する最新クラッシュログファイル数の上限。
 pub const MAX_RETAINED_LOGS: usize = 20;
 
+/// ViVi 4 互換のクラッシュダンプ集約保存ファイル名（`vivicrsh.out`）。
+pub const CRASH_DUMP_FILENAME: &str = "vivicrsh.out";
+
+/// クラッシュダンプ集約保存（`vivicrsh.out`）へ退避する 1 バッファ分のデータ。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CrashDumpEntry {
+    /// バッファの見出しラベル（ファイルパス、または無名バッファ時は `"[無名]"`）
+    pub label: String,
+    /// 退避対象の未保存バッファ本文
+    pub content: String,
+}
+
 type CleanupFn = Arc<dyn Fn() + Send + Sync + 'static>;
 type OriginalPanicHook = Box<dyn Fn(&PanicHookInfo<'_>) + Send + Sync + 'static>;
 
@@ -30,6 +42,7 @@ struct HookRuntimeConfig {
 static HOOK_INIT: Once = Once::new();
 static ORIGINAL_HOOK: OnceLock<OriginalPanicHook> = OnceLock::new();
 static HOOK_CONFIG: OnceLock<Mutex<HookRuntimeConfig>> = OnceLock::new();
+static CRASH_DUMP_SNAPSHOT: OnceLock<Mutex<Vec<CrashDumpEntry>>> = OnceLock::new();
 
 /// 指定 UNIX 秒から UTC の年月日時分秒（`(year, month, day, hour, min, sec)`）を算出します。
 fn utc_components_from_secs(secs: u64) -> (i64, u32, u32, u64, u64, u64) {
@@ -422,6 +435,14 @@ fn ensure_hook_registered(frontend: &'static str, cleanup: Option<CleanupFn>) {
                 );
             }
 
+            if let Some(dump_path) = flush_crash_dump_snapshot() {
+                let _ = writeln!(
+                    std::io::stderr(),
+                    "[vivivi] 未保存バッファを集約ダンプしました: {}",
+                    dump_path.display()
+                );
+            }
+
             if let Some(original) = ORIGINAL_HOOK.get() {
                 original(panic_info);
             }
@@ -476,4 +497,184 @@ pub fn clear_panic_cleanup() {
         };
         guard.cleanup = None;
     }
+}
+
+/// クラッシュダンプ集約保存ファイル（`vivicrsh.out`）のデフォルト保存先パスを返します。
+///
+/// [`default_log_dir`] 配下の `vivicrsh.out` を返します（ディレクトリ作成は行いません）。
+pub fn default_crash_dump_path() -> PathBuf {
+    default_log_dir().join(CRASH_DUMP_FILENAME)
+}
+
+/// 複数の未保存バッファを ViVi 4 互換の `vivicrsh.out` 形式（`■ パス` ヘッダー＋タブインデント）に整形します。
+///
+/// # 引数
+/// - `entries`: 退避対象の未保存バッファ一覧
+/// - `timestamp_utc`: ダンプヘッダーへ記録する UTC タイムスタンプ文字列
+///
+/// # Examples
+///
+/// ```
+/// use vivivi_app::panic_log::{CrashDumpEntry, format_crash_dump};
+///
+/// let dump = format_crash_dump(
+///     &[CrashDumpEntry {
+///         label: "memo.txt".to_string(),
+///         content: "line1\nline2".to_string(),
+///     }],
+///     "2026-12-03 06:00:00",
+/// );
+/// assert!(dump.contains("■ memo.txt\n\tline1\n\tline2"));
+/// ```
+pub fn format_crash_dump(entries: &[CrashDumpEntry], timestamp_utc: &str) -> String {
+    let mut out = String::new();
+    out.push_str(&format!("# vivivi Crash Dump (UTC: {timestamp_utc})\n"));
+    out.push_str("# 異常終了時の未保存バッファ集約退避ファイル (vivicrsh.out)\n");
+
+    for entry in entries {
+        out.push('\n');
+        let safe_label = entry.label.replace(['\r', '\n'], " ");
+        out.push_str("■ ");
+        out.push_str(&safe_label);
+        out.push('\n');
+
+        if entry.content.is_empty() {
+            out.push_str("\t\n");
+        } else {
+            for line in entry.content.split('\n') {
+                let line = line.strip_suffix('\r').unwrap_or(line);
+                out.push('\t');
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+    }
+
+    out
+}
+
+/// `vivicrsh.out` 形式のクラッシュダンプ文字列を解析し、各バッファのラベルと本文一覧へ復元します。
+///
+/// `■ ` で始まるヘッダー行とそれに続くタブインデント行を 1 エントリとして復元します。
+///
+/// # Examples
+///
+/// ```
+/// use vivivi_app::panic_log::{CrashDumpEntry, format_crash_dump, parse_crash_dump};
+///
+/// let src = vec![CrashDumpEntry {
+///     label: "[無名]".to_string(),
+///     content: "hello\nworld".to_string(),
+/// }];
+/// let dump = format_crash_dump(&src, "2026-12-03 06:00:00");
+/// let parsed = parse_crash_dump(&dump);
+/// assert_eq!(parsed, src);
+/// ```
+pub fn parse_crash_dump(dump_text: &str) -> Vec<CrashDumpEntry> {
+    let mut entries = Vec::new();
+    let mut current_label: Option<String> = None;
+    let mut current_lines: Vec<String> = Vec::new();
+
+    let flush_current =
+        |entries: &mut Vec<CrashDumpEntry>, label: &mut Option<String>, lines: &mut Vec<String>| {
+            if let Some(lbl) = label.take() {
+                entries.push(CrashDumpEntry {
+                    label: lbl,
+                    content: lines.join("\n"),
+                });
+                lines.clear();
+            }
+        };
+
+    for raw_line in dump_text.lines() {
+        let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+        if let Some(rest) = line.strip_prefix("■ ") {
+            flush_current(&mut entries, &mut current_label, &mut current_lines);
+            current_label = Some(rest.to_string());
+        } else if current_label.is_some()
+            && let Some(indented) = line.strip_prefix('\t')
+        {
+            current_lines.push(indented.to_string());
+        }
+    }
+    flush_current(&mut entries, &mut current_label, &mut current_lines);
+
+    entries
+}
+
+/// 未保存バッファ一覧を指定パスへ `vivicrsh.out` 形式で書き出します。
+///
+/// `entries` が空の場合はファイルを作成せず `Ok(None)` を返します。
+///
+/// # Errors
+/// 親ディレクトリの作成またはファイル書き込みに失敗した場合に [`std::io::Error`] を返します。
+pub fn write_crash_dump_to_path(
+    path: &Path,
+    entries: &[CrashDumpEntry],
+) -> std::io::Result<Option<PathBuf>> {
+    if entries.is_empty() {
+        return Ok(None);
+    }
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let (human_ts, _) = compact_timestamp_from_now();
+    let body = format_crash_dump(entries, &human_ts);
+    let mut file = fs::File::create(path)?;
+    file.write_all(body.as_bytes())?;
+    let _ = file.flush();
+    Ok(Some(path.to_path_buf()))
+}
+
+/// パニック時に自動退避する未保存バッファのスナップショットを更新します。
+///
+/// エディタのメインループで変更を検知した際に呼び出すことで、異常終了時に最新の未保存内容を
+/// [`default_crash_dump_path`] へ自動ダンプできます。
+pub fn update_crash_dump_snapshot(entries: Vec<CrashDumpEntry>) {
+    let lock = CRASH_DUMP_SNAPSHOT.get_or_init(|| Mutex::new(Vec::new()));
+    let mut guard = match lock.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *guard = entries;
+}
+
+/// 登録されているクラッシュダンプ用スナップショットをクリアします（正常終了時など）。
+pub fn clear_crash_dump_snapshot() {
+    if let Some(lock) = CRASH_DUMP_SNAPSHOT.get() {
+        let mut guard = match lock.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        guard.clear();
+    }
+}
+
+/// 現在のスナップショットに未保存バッファがあれば `vivicrsh.out` へ退避します。
+///
+/// デフォルト保存先への書き込みに失敗した場合は OS 一時ディレクトリへフォールバックします。
+pub fn flush_crash_dump_snapshot() -> Option<PathBuf> {
+    let entries = {
+        let lock = CRASH_DUMP_SNAPSHOT.get()?;
+        let guard = match lock.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if guard.is_empty() {
+            return None;
+        }
+        guard.clone()
+    };
+
+    let primary = default_crash_dump_path();
+    if let Ok(Some(saved)) = write_crash_dump_to_path(&primary, &entries) {
+        return Some(saved);
+    }
+
+    let fallback = std::env::temp_dir()
+        .join("vivivi_logs")
+        .join(CRASH_DUMP_FILENAME);
+    write_crash_dump_to_path(&fallback, &entries).ok().flatten()
 }

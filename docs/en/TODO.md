@@ -389,7 +389,14 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
 - [x] **[Visual & Brand] Official Application Icon & Native Embedding (Neo-Triple V)**
   - Adoption of "Neo-Triple V (Dynamic Asymmetric Neon)" design and asset generation (1024px PNG, 256px PNG, multi-resolution ICO, and raw RGBA stream under `assets/icons/`).
   - Native embedding into desktop GUI (`egui::ViewportBuilder::with_icon`) and Windows `.exe` binaries (`winres`).
-- [ ] **[Original]** Gigabyte file (1GB+) handling via Piece Tree & Memory-Mapped Files (`memmap2`).
+- [ ] **[Original]** Gigabyte file (1GB+) handling (Phased approach):
+  - [x] **Lv.2 (Large-File Lightweight Mode)**: Automatically throttle MiniMap, Tree-sitter, LSP, Outline, ChangeTracker, full-file CSV width scans, and full-buffer crash dump snapshots above a threshold (5MB / 50k lines) with a `[LargeFile]` status badge (manual toggle via `:largemode` / `:large`).
+  - [ ] **Lv.2.5 (Read-Only Lazy Loading)**: Fast `memmap2` + line-offset index read-only viewer mode for multi-hundred-MB to 1GB+ logs without modifying the core editing/undo buffer.
+  - [ ] **Lv.3 (Full Editing Support)**: Piece Tree + `memmap2` backend for 1GB+ lazy loading with full editing and Undo/Redo.
+- [ ] **[Common (Vim / ViVi)] Read-Only Mode (`-R` / `:view` / `:set ro`)**:
+  - Auto-detect OS read-only file attributes, display `[RO]` indicator in the status bar, and guard against accidental edits/writes (override via `:w!` or `:set noro`).
+- [ ] **[Optional Utility] Quick Markdown Preview for Open `.md` Buffers (`:mdpreview`)**:
+  - Reuse the help viewer's Markdown preview renderer as a lightweight print-preview-style modal for checking formatted `.md` files (Low priority).
 - [x] **[Modern Extension] Tree-sitter Syntax Engine Integration**
   - Integrate AST (Abstract Syntax Tree) parsing engine via `tree-sitter` crate (`vivivi-modes::treesitter::TreeSitterEngine`, supporting 18 languages: Rust, C/C++, Python, JS/TS, JSON, Markdown, SQL, PL/SQL, Java, HTML, Bash, Go, Ruby, TOML, PowerShell, YAML, XML, Batch).
   - Accurate contextual highlighting for nested scopes, blocks, and identifiers (collaborating with builtin tokenizers through layered rendering).
@@ -459,8 +466,8 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
   - Scope and type-aware dynamic member completion triggered immediately after `.` or `->`.
 - [x] **[ViVi 3 / ViVi 4] Trailing Whitespace Trimming (`trimming.html` / `:trim`)**
   - Automated or command-invoked removal of redundant trailing spaces and full-width whitespaces upon file saving or explicit call.
-- [ ] **[ViVi 3 / ViVi 4] Aggregate Crash Dump File (`crashFile.html` / `vivicrsh.out` format)**
-  - Save all open unsaved buffers into a structured fallback crash dump file (`■ <path>` + line indent) upon fatal termination.
+- [x] **[ViVi 3 / ViVi 4] Aggregate Crash Dump File (`crashFile.html` / `vivicrsh.out` format)**
+  - Save all open unsaved buffers into a structured fallback crash dump file (`■ <path>` + line indent) upon fatal termination (also triggerable via `:crashdump`).
 - [ ] **[ViVi 3 / ViVi 4] Automation Server & IPC External Process Control (`automation.html` / `ViVi.Application`)**
   - Expose IPC/automation interface to allow external scripts (Python, PowerShell, etc.) to command editor buffers and actions.
 - [ ] **[ViVi 3 / ViVi 4] ViViScript Built-in API Compatibility Layer (`ViViScript.txt` / `vvsbltin.txt`)**

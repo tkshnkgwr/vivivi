@@ -266,6 +266,38 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
     }
 
     match trimmed {
+        // --- 大容量軽量モード手動トグル (:largemode, :large) ---
+        "largemode" | "large" => {
+            let next = !app.is_large_file_mode;
+            app.set_large_file_mode(next);
+            app.status_message = Some(if next {
+                "[LargeFile] 大容量軽量モード: 有効（MiniMap/Tree-sitter/LSP/変更追跡/アウトライン等を抑制）"
+                    .to_string()
+            } else {
+                "大容量軽量モード: 無効（通常モードへ復帰）".to_string()
+            });
+            true
+        }
+
+        // --- クラッシュダンプ集約保存 (:crashdump) ---
+        "crashdump" => {
+            match app.export_crash_dump(None) {
+                Ok(Some(path)) => {
+                    app.status_message = Some(format!(
+                        "未保存バッファを集約ダンプしました: {}",
+                        path.display()
+                    ));
+                }
+                Ok(None) => {
+                    app.status_message = Some("ダンプ対象の未保存バッファはありません".to_string());
+                }
+                Err(e) => {
+                    app.status_message = Some(format!("クラッシュダンプ保存エラー: {e}"));
+                }
+            }
+            true
+        }
+
         // --- インラインCSV/TSVモードトグル (:csv, :tsv) ---
         "csv" | "tsv" => {
             let target_delim = if trimmed == "tsv" {

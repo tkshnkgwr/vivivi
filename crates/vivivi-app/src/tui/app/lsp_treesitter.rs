@@ -84,6 +84,13 @@ fn decode_percent_uri(input: &str) -> String {
 impl App {
     /// LSP サーバーを開始します。
     pub fn start_lsp(&mut self, custom_cmd: Option<&str>) {
+        if self.is_large_file_mode {
+            self.status_message = Some(
+                "[LargeFile] 大容量軽量モード中のため LSP 全量同期を抑制しています（:largemode で解除可）"
+                    .to_string(),
+            );
+            return;
+        }
         let mut mgr = self.lsp_manager.take().unwrap_or_default();
         let res = if let Some(cmd) = custom_cmd {
             mgr.start_server(cmd, &[])
@@ -132,6 +139,9 @@ impl App {
 
     /// バッファ変更がある場合に LSP へ `textDocument/didChange` を送信して同期します。
     pub fn sync_lsp_if_dirty(&mut self) {
+        if self.is_large_file_mode {
+            return;
+        }
         let current_rev = self.buffer.revision();
         if current_rev == self.lsp_synced_revision {
             return;
@@ -260,6 +270,12 @@ impl App {
 
     /// Tree-sitter 構文木を現在の言語設定および最新バッファ内容で再初期化します。
     pub fn reinit_treesitter(&mut self) {
+        if self.is_large_file_mode {
+            self.treesitter = None;
+            self.treesitter_lang = self.syntax_lang;
+            self.treesitter_revision = self.buffer.revision();
+            return;
+        }
         let mut ts_engine = TreeSitterEngine::new();
         if ts_engine.set_language(self.syntax_lang) {
             let text = self.buffer.to_string();
@@ -274,6 +290,10 @@ impl App {
 
     /// バッファ編集または言語変更があった場合のみ Tree-sitter 構文木を再同期します。
     pub fn sync_treesitter_if_dirty(&mut self) {
+        if self.is_large_file_mode {
+            self.treesitter = None;
+            return;
+        }
         if self.treesitter_lang != self.syntax_lang {
             self.reinit_treesitter();
             return;
@@ -290,6 +310,10 @@ impl App {
 
     /// Tree-sitter 構文木を最新のバッファ内容で更新します。
     pub fn update_treesitter(&mut self) {
+        if self.is_large_file_mode {
+            self.treesitter = None;
+            return;
+        }
         if let Some(ref mut ts) = self.treesitter {
             let text = self.buffer.to_string();
             ts.parse_incremental(&text);

@@ -73,8 +73,9 @@ impl App {
         if let Some(path) = self.file_path.clone() {
             let content = self.buffer.to_string();
 
-            // 既存ファイルとの差分を DiffLog に記録
-            if path.exists()
+            // 既存ファイルとの差分を DiffLog に記録（大容量軽量モード時は I/O・メモリ負荷抑制のためスキップ）
+            if !self.is_large_file_mode
+                && path.exists()
                 && let Ok(old_content) = std::fs::read_to_string(&path)
             {
                 let ts = crate::tui::app::current_datetime_str();
@@ -91,17 +92,21 @@ impl App {
             std::fs::write(&path, bytes)?;
             self.buffer.on_saved();
 
-            // 変更行ガター追跡の保存状態を更新
-            let current_lines: Vec<String> = self.buffer.all_lines();
-            self.change_tracker.on_save(&current_lines);
+            // 変更行ガター追跡の保存状態を更新（大容量モード時は全行複製を回避）
+            if !self.is_large_file_mode {
+                let current_lines: Vec<String> = self.buffer.all_lines();
+                self.change_tracker.on_save(&current_lines);
+            }
 
             // 最近使ったファイルリストに追加・永続化
             self.recent_manager.add_recent(path.clone());
             let recent_file_path = get_recent_file_path();
             let _ = self.recent_manager.save_to_file(&recent_file_path);
 
-            // 永続Undoを保存
-            let _ = self.buffer.save_undofile(&path);
+            // 永続Undoを保存（大容量モード時はスキップ）
+            if !self.is_large_file_mode {
+                let _ = self.buffer.save_undofile(&path);
+            }
 
             // 保存完了に伴いスワップファイルをクリーンアップ
             self.remove_swap_file();
@@ -177,10 +182,28 @@ impl App {
         };
 
         self.buffer = TextBuffer::from_text(&content);
-        let _ = self.buffer.load_undofile(&path);
+        let is_large = Self::is_buffer_large(&self.buffer);
+        self.is_large_file_mode = is_large;
+        if !is_large {
+            let _ = self.buffer.load_undofile(&path);
+        }
 
-        let lines: Vec<String> = self.buffer.all_lines();
-        self.change_tracker = ChangeTracker::new(&lines);
+        if is_large {
+            self.change_tracker = ChangeTracker::new(&[]);
+            self.change_tracker.enabled = false;
+            if let Some(mut mgr) = self.lsp_manager.take() {
+                mgr.stop_server();
+                self.lsp_doc_version = 0;
+                self.lsp_synced_revision = 0;
+                self.lsp_completions.clear();
+            }
+            crate::panic_log::clear_crash_dump_snapshot();
+            self.crash_dump_signature = 0;
+        } else {
+            let lines: Vec<String> = self.buffer.all_lines();
+            self.change_tracker = ChangeTracker::new(&lines);
+            self.change_tracker.enabled = self.config.appearance.gutter_markers;
+        }
 
         let csv_ext = path
             .extension()
@@ -194,9 +217,7 @@ impl App {
             vivivi_modes::Delimiter::Comma
         };
         if is_csv {
-            self.csv_mode
-                .calculate_widths(lines.iter().map(|s| s.as_str()));
-            self.csv_widths_revision = Some(self.buffer.revision());
+            self.refresh_csv_widths();
         } else {
             self.csv_widths_revision = None;
         }
@@ -217,12 +238,22 @@ impl App {
         self.refresh_outline();
         self.current_smart_selection = None;
 
-        self.status_message = Some(format!(
-            "ファイルを開きました [{}/{}]: {:?}",
-            self.encoding.name(),
-            self.newline.name(),
-            self.file_path
-        ));
+        self.status_message = Some(if is_large {
+            format!(
+                "[LargeFile] 大容量軽量モードで開きました [{}/{} / {}行]: {:?}",
+                self.encoding.name(),
+                self.newline.name(),
+                self.buffer.line_count(),
+                self.file_path
+            )
+        } else {
+            format!(
+                "ファイルを開きました [{}/{}]: {:?}",
+                self.encoding.name(),
+                self.newline.name(),
+                self.file_path
+            )
+        });
         Ok(())
     }
 

@@ -445,9 +445,9 @@ pub(crate) fn handle_normal_mode(app: &mut App, key: KeyEvent) {
                 app.feed_vi_char('\x12'); // Redo
                 return;
             }
-            KeyCode::Char('v') => {
+            KeyCode::Char('v') | KeyCode::Char('q') => {
                 app.g_pending = false;
-                app.feed_vi_char('\x16'); // VisualBlock
+                app.feed_vi_char('\x16'); // VisualBlock (Ctrl-V / Windows端末向け互換 Ctrl-Q)
                 return;
             }
             KeyCode::Char('d') => {

@@ -1,11 +1,11 @@
 ---
 name: git-commit
 description: >-
-  Use this skill when the boss (user) explicitly instructs to commit or push changes to Git in the vivivi project.
-  Guides commit preparation, Japanese message formatting, and safe git execution.
+  viviviプロジェクトでボスから明示的にGitコミット・タグ付け・Pushの指示があった際に使用するスキル。
+  事前確認、日本語コミットメッセージ規約、安全なGit実行手順をガイドする。
 ---
 
-# Safe Git Commit & Push Workflow
+# 安全な Git コミット・Push ワークフロー
 
 本スキルは、ボスから明示的に「コミットして」「Pushして」と指示された際にのみ発火し、安全かつ規約に沿って Git コミット・Push を行うための手順書です。
 

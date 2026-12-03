@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [0.9.27-beta] - 2026-12-03
+
+### Added / Changed / Fixed
+- **Lv.2 LargeFile Lightweight Mode (`vivivi-app`, `vivivi-modes`, `vivivi-gui`)**:
+  - Automatically engages above 5 MB or 50,000 lines and displays a `[LargeFile]` badge in TUI and GUI status bars (manual toggle via `:largemode` / `:large`).
+  - Automatically throttles MiniMap scanning/rendering, Tree-sitter full parsing, LSP full sync, ChangeTracker gutter tracking, full-file outline parsing, and full-buffer crash dump snapshots, falling back to lightweight visible-line highlighting.
+  - Switches CSV/TSV width calculation to initial 1,000-line sampling plus incremental updates for edited/visible lines (`update_widths_for_lines`).
+- **Aggregate Crash Dump (`vivicrsh.out` format) (`vivivi-app`, `vivivi-gui`)**:
+  - Automatically dumps all open unsaved tabs into `%USERPROFILE%\.vivivi\logs\vivicrsh.out` using ViVi 4-compatible `■ <path or [無名]>` headers and tab-indented lines on crash (with manual `:crashdump` command and `parse_crash_dump` parser).
+- **Help Viewer Markdown Preview & Raw Toggle (`vivivi-app`, `vivivi-gui`)**:
+  - Added a dependency-free shared Markdown parser (`markdown.rs`) powering formatted preview in both TUI (styled headings, Unicode bordered tables, code frames) and GUI (headings, striped tables, code blocks, toolbar toggle), switchable with raw Markdown via the `m` key.
+- **Visual Block (`Ctrl+V` / `Ctrl+Q`) & TUI Startup Cursor / Bracketed Paste Fixes (`vivivi-gui`, `vivivi-app`)**:
+  - Fixed GUI `Ctrl+V` double-toggle bug when `Event::Paste` and `Event::Key(Ctrl+V)` arrive in the same frame.
+  - Added Vim-compatible `Ctrl+Q` alias for `VisualBlock`, enabled `EnableBracketedPaste` in TUI to prevent unintended command execution on terminal paste, and deferred initial `SetCursorStyle` sync until after the first draw to fix startup I-beam cursor behavior.
+- **Skill Localization & Bilingual Docs Sync (`.agents/skills/`, `docs/`, `doc/help/`)**:
+  - Localized workspace skill descriptions to Japanese and synchronized `ARCHITECTURE.md`, `SPECIFICATION.md`, `USER_GUIDE.md`, `TODO.md`, and `doc/help/`.
+
+---
+
 ## [0.9.26-beta] - 2026-12-01
 
 ### Added / Changed / Fixed

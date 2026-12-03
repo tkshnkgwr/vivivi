@@ -44,6 +44,13 @@ impl App {
     /// app.refresh_outline();
     /// ```
     pub fn refresh_outline(&mut self) {
+        if self.is_large_file_mode {
+            self.outline_items.clear();
+            self.outline_revision = Some(self.buffer.revision());
+            self.outline_lang = self.syntax_lang;
+            self.selected_outline_idx = 0;
+            return;
+        }
         let lines: Vec<String> = self.buffer.all_lines();
         // 無名バッファ等でPlainTextの場合、内容から言語を自動検出してsyntax_langも同期
         if self.file_path.is_none()

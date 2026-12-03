@@ -6,13 +6,13 @@ This document provides a comprehensive operational guide for `vivivi`, covering 
 
 ## 1. Basic Operations & Modes
 
-| Mode Name   | Switch Key           | Cursor Shape  | Responsibilities & Actions                                                           |
-| :---------- | :------------------- | :-----------: | :----------------------------------------------------------------------------------- |
-| **Normal**  | `Escape`             |     Block     | Navigation, deletion, yanking, and command entry                                     |
-| **Insert**  | `i`, `a`, `o`, `O`   |   Bar (\|)    | Regular typing & Tab key insertion (continuous typing merged into single undo)       |
-| **Replace** | `R`                  | Underline (_) | In-place character overwrite (Tab key replaces with tab, returns to Normal on `Esc`) |
-| **Visual**  | `v` / `V` / `Ctrl-v` |     Block     | Character-wise / Line-wise / Rectangular block selection                             |
-| **Command** | `:`                  |     Block     | Save (`:w`), quit (`:q`), substitute (`:s`), ex commands                             |
+| Mode Name   | Switch Key                      | Cursor Shape  | Responsibilities & Actions                                                           |
+| :---------- | :------------------------------ | :-----------: | :----------------------------------------------------------------------------------- |
+| **Normal**  | `Escape`                        |     Block     | Navigation, deletion, yanking, and command entry                                     |
+| **Insert**  | `i`, `a`, `o`, `O`              |   Bar (\|)    | Regular typing & Tab key insertion (continuous typing merged into single undo)       |
+| **Replace** | `R`                             | Underline (_) | In-place character overwrite (Tab key replaces with tab, returns to Normal on `Esc`) |
+| **Visual**  | `v` / `V` / `Ctrl-v` (`Ctrl-q`) |     Block     | Character-wise / Line-wise / Rectangular block selection (`Ctrl-q` alias supported)  |
+| **Command** | `:`                             |     Block     | Save (`:w`), quit (`:q`), substitute (`:s`), ex commands                             |
 
 > [!NOTE]
 > **Dynamic Terminal Cursor Synchronization**: Following Vim/Gvim tradition, the native terminal cursor shape automatically changes (Block, Bar, or Underline) based on the active editing mode. It reliably resets to your terminal's default shape upon exit or abnormal termination.
@@ -41,7 +41,8 @@ Alongside modal Vi commands, familiar Windows shortcut keys operate transparentl
 ## 2. Advanced Modes & Navigation
 
 ### (1) Inline CSV/TSV Mode
-- Dynamically calculates maximum column widths to align comma- or tab-separated tables inline.
+- Toggle via `:csv` / `:tsv` (or automatically on opening `.csv` / `.tsv` files) to dynamically calculate maximum column widths and align tables inline (auto-recalculated on edits and mode switches).
+- **GUI ViVi 4-Style Table Grid View**: Renders a top column ruler synchronized with horizontal scrolling, theme-aware alternating zebra row backgrounds, horizontal/vertical cell grid lines (hiding raw commas), and right-aligned numeric / left-aligned text cells.
 - Enclosing quotes (`"`, `'`) are transparently hidden during viewing, revealing raw text only on the active cursor line for editing.
 
 ### (2) Box-Drawing (Keisen) & Protected Edit
@@ -410,5 +411,19 @@ cargo run -p vivivi-gui -- path/to/file.rs
 - `:checkupdate`: Queries GitHub Releases in the background for newer versions.
 - `:update`: Downloads, verifies SHA-256 checksums, and stages the update archive.
 - `:restart`: Performs an in-place binary swap (synchronizing both GUI and TUI binaries) and restarts immediately.
+
+### (5) LargeFile Lightweight Mode (`:largemode`, `:large`)
+- **Automatic Activation**: Automatically engages when opening files exceeding **5 MB** or **50,000 lines**, displaying a **`[LargeFile]`** badge in both TUI and GUI status bars.
+- **Background Throttling**: Automatically disables MiniMap rendering/scanning, Tree-sitter full parsing, LSP full sync, ChangeTracker gutter diffing, full-file outline scanning, and full-buffer crash dump copying—falling back to lightweight visible-line syntax highlighting.
+- **Incremental CSV Column Widths**: Samples only the first 1,000 lines initially and expands column widths incrementally for edited and visible lines.
+- **Manual Toggle**: Run `:largemode` (or `:large`) at any time to toggle manually.
+
+### (6) Help Viewer Markdown Preview & Raw Toggle
+- Both **TUI and GUI** help viewers (`:help [topic]` / `F1`) render Markdown in rich preview mode (headings, bordered/striped tables, code blocks, bold text, and inline code).
+- Press **`m`** (or use the `📖 プレビュー` / `📝 生Markdown` buttons in the GUI help bar) to toggle between rendered preview and raw Markdown text.
+
+### (7) Aggregate Crash Dump (`vivicrsh.out` / `:crashdump`)
+- On unexpected crashes, all open unsaved tabs are aggregated into `%USERPROFILE%\.vivivi\logs\vivicrsh.out` using the ViVi 4-compatible `■ <path or [無名]>` header plus tab-indented body format.
+- Run `:crashdump` at any time to trigger a manual aggregate dump.
 
 

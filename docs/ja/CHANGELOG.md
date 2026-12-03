@@ -4,6 +4,25 @@
 
 ---
 
+## [0.9.27-beta] - 2026-12-03
+
+### Added / Changed / Fixed
+- **Lv.2 大容量軽量モード（LargeFile Mode）の実装 (`vivivi-app`, `vivivi-modes`, `vivivi-gui`)**:
+  - サイズ 5 MB 超または 50,000 行超のファイルで自動有効化し、ステータスバー（TUI / GUI）に `[LargeFile]` バッジを表示（`:largemode` / `:large` で手動トグル可能）。
+  - MiniMap 描画・全行スキャン、Tree-sitter 構文木パース、LSP 全量同期、ChangeTracker ガター追跡、アウトライン全行解析、クラッシュダンプ全本文コピーを自動抑制し、可視行のみの軽量ハイライトへフォールバック。
+  - CSV/TSV 列幅計算を先頭 1,000 行サンプリング＋編集行・可視行のみの差分拡張（`update_widths_for_lines`）へ切替。
+- **クラッシュダンプ集約保存（`vivicrsh.out` 形式）の実装 (`vivivi-app`, `vivivi-gui`)**:
+  - 異常終了時にオープン中の全未保存タブを ViVi 4 互換の `■ <パスまたは[無名]>` ヘッダー＋タブインデント形式で `%USERPROFILE%\.vivivi\logs\vivicrsh.out` へ自動退避（`:crashdump` 手動実行および復元パーサー `parse_crash_dump` 対応）。
+- **ヘルプビューアの Markdown プレビュー表示 ＆ トグル対応 (`vivivi-app`, `vivivi-gui`)**:
+  - 外部依存ゼロの共通軽量 Markdown パーサー（`markdown.rs`）を新設し、TUI 版（見出し装飾・Unicode 罫線テーブル・コード枠）および GUI 版（見出し・ストライプテーブル・コード背景・切替ボタン）の双方で Markdown プレビューに対応（`m` キーで生 Markdown と即切替）。
+- **矩形ビジュアル選択（`Ctrl+V` / `Ctrl+Q`）および TUI 起動時カーソル形状・ペースト安全性改善 (`vivivi-gui`, `vivivi-app`)**:
+  - GUI 版で Windows 環境の `Event::Paste`＋`Event::Key(Ctrl+V)` 同時受信による `VisualBlock` 二重トグルバグを修正。
+  - Windows 端末での `Ctrl+V` 競合対策として `Ctrl+Q` 矩形選択エイリアスを追加し、TUI 版に `EnableBracketedPaste` 導入と初回描画後 `SetCursorStyle` 送信（起動時 I ビーム残留バグ修正）を実装。
+- **ワークスペーススキル日本語化 ＆ 日英ドキュメント同期 (`.agents/skills/`, `docs/`, `doc/help/`)**:
+  - 全自作スキルの説明文を日本語化し、`ARCHITECTURE.md` / `SPECIFICATION.md` / `USER_GUIDE.md` / `TODO.md` / `doc/help/` を最新実装へ同期。
+
+---
+
 ## [0.9.26-beta] - 2026-12-01
 
 ### Added / Changed / Fixed

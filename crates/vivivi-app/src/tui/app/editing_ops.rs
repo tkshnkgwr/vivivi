@@ -76,7 +76,7 @@ impl App {
     /// 前回の計算時から行数・各行内容に変更がない場合は Diff 計算をスキップし、
     /// 描画フレームレートへの影響をゼロにします。
     pub fn update_change_markers(&mut self) {
-        if !self.change_tracker.enabled {
+        if self.is_large_file_mode || !self.change_tracker.enabled {
             return;
         }
         let lines = self.buffer.all_lines();

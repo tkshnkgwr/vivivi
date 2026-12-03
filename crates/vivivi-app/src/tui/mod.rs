@@ -11,7 +11,7 @@ use std::io::stdout;
 use std::time::Duration;
 
 use crossterm::{
-    event::{self as ct_event, Event as CtEvent},
+    event::{self as ct_event, DisableBracketedPaste, EnableBracketedPaste, Event as CtEvent},
     execute,
     terminal::{
         BeginSynchronizedUpdate, EndSynchronizedUpdate, EnterAlternateScreen, LeaveAlternateScreen,
@@ -19,6 +19,47 @@ use crossterm::{
     },
 };
 use ratatui::{Terminal, backend::CrosstermBackend};
+
+/// 編集モードに対応する端末カーソル形状を返します。
+fn cursor_style_for_mode(mode: vivivi_vi::ViMode) -> crossterm::cursor::SetCursorStyle {
+    match mode {
+        vivivi_vi::ViMode::Insert | vivivi_vi::ViMode::CommandLine => {
+            crossterm::cursor::SetCursorStyle::SteadyBar
+        }
+        vivivi_vi::ViMode::Replace => crossterm::cursor::SetCursorStyle::SteadyUnderScore,
+        _ => crossterm::cursor::SetCursorStyle::SteadyBlock,
+    }
+}
+
+/// TUI 端末からのブラケットペーストイベント（`Event::Paste`）を現在モードに応じて処理します。
+fn handle_tui_paste(app: &mut App, text: &str) {
+    let is_windows_preset = app.config.keymap.preset.eq_ignore_ascii_case("windows");
+    match app.mode() {
+        vivivi_vi::ViMode::Insert => {
+            app.insert_text_at_cursor(text);
+            app.status_message = Some(format!("{} 文字を貼り付けました", text.chars().count()));
+        }
+        vivivi_vi::ViMode::CommandLine => {
+            for ch in text.chars() {
+                if ch != '\r' && ch != '\n' {
+                    app.handle_key(crate::AppKeyEvent::char(ch));
+                }
+            }
+        }
+        _ if is_windows_preset => {
+            app.insert_text_at_cursor(text);
+            app.status_message = Some(format!("{} 文字を貼り付けました", text.chars().count()));
+        }
+        _ => {
+            // Windows Terminal 等の既定設定では Ctrl+V が端末の貼り付けに奪われるため、
+            // ノーマル／ビジュアルモードでの誤暴発を防ぎ、代替の矩形選択キー Ctrl+Q を案内する。
+            app.status_message = Some(
+                "端末の貼り付けを受信しました（矩形選択は Ctrl+Q、または端末の Ctrl+V 貼付設定を解除）"
+                    .to_string(),
+            );
+        }
+    }
+}
 
 /// ターミナル UI（TUI）アプリケーションを実行するメインエントリポイント。
 ///
@@ -47,6 +88,7 @@ pub fn run(mut app: App) -> anyhow::Result<()> {
         let _ = disable_raw_mode();
         let _ = execute!(
             stdout(),
+            DisableBracketedPaste,
             EndSynchronizedUpdate,
             LeaveAlternateScreen,
             crossterm::cursor::SetCursorStyle::DefaultUserShape
@@ -56,28 +98,22 @@ pub fn run(mut app: App) -> anyhow::Result<()> {
     // 2. ターミナルの初期化
     enable_raw_mode()?;
     let mut stdout = stdout();
-    execute!(stdout, EnterAlternateScreen)?;
+    execute!(stdout, EnterAlternateScreen, EnableBracketedPaste)?;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
     // 3. メインイベントループ
     let tick_rate = Duration::from_millis(50);
     let mut last_cursor_mode = None;
+    let mut needs_cursor_style_sync = true;
     let mut needs_redraw = true;
     let mut last_update_status = format!("{:?}", app.update_status());
 
     while !app.should_quit {
-        // モード連動のカーソル形状変更 (Normal/Visual: Block, Insert: Bar, Replace: Underline)
         let current_mode = app.mode();
         if last_cursor_mode != Some(current_mode) {
-            let cursor_style = match current_mode {
-                vivivi_vi::ViMode::Insert => crossterm::cursor::SetCursorStyle::SteadyBar,
-                vivivi_vi::ViMode::Replace => crossterm::cursor::SetCursorStyle::SteadyUnderScore,
-                vivivi_vi::ViMode::CommandLine => crossterm::cursor::SetCursorStyle::SteadyBar,
-                _ => crossterm::cursor::SetCursorStyle::SteadyBlock,
-            };
-            execute!(terminal.backend_mut(), cursor_style)?;
             last_cursor_mode = Some(current_mode);
+            needs_cursor_style_sync = true;
             needs_redraw = true;
         }
 
@@ -103,8 +139,11 @@ pub fn run(mut app: App) -> anyhow::Result<()> {
             needs_redraw = true;
         }
 
-        // バッファ変更時の AST 構文木・アウトライン自動同期
+        // バッファ変更時の AST 構文木・アウトライン・CSV列幅・クラッシュダンプスナップショット自動同期
         app.sync_treesitter_if_dirty();
+        app.sync_csv_widths_if_dirty();
+        app.update_csv_widths_for_visible_range(app.scroll.0, 60);
+        app.sync_crash_dump_snapshot();
         if app.show_outline {
             app.sync_outline_if_dirty();
         }
@@ -123,6 +162,12 @@ pub fn run(mut app: App) -> anyhow::Result<()> {
             needs_redraw = false;
         }
 
+        // モード連動のカーソル形状変更は初回描画・Show 完了後に送信して ConPTY/Windows Terminal での取りこぼしを防止
+        if needs_cursor_style_sync {
+            execute!(terminal.backend_mut(), cursor_style_for_mode(current_mode))?;
+            needs_cursor_style_sync = false;
+        }
+
         // イベント待機 (50ms タイムアウトでポーリングし、連続キー入力は最大 8 件までまとめて消化)
         if ct_event::poll(tick_rate)? {
             let mut processed = 0usize;
@@ -132,7 +177,12 @@ pub fn run(mut app: App) -> anyhow::Result<()> {
                         event::handle_key_event(&mut app, key);
                         needs_redraw = true;
                     }
+                    CtEvent::Paste(text) => {
+                        handle_tui_paste(&mut app, &text);
+                        needs_redraw = true;
+                    }
                     CtEvent::Resize(_, _) | CtEvent::FocusGained => {
+                        needs_cursor_style_sync = true;
                         needs_redraw = true;
                     }
                     _ => {}
@@ -149,12 +199,64 @@ pub fn run(mut app: App) -> anyhow::Result<()> {
     disable_raw_mode()?;
     execute!(
         terminal.backend_mut(),
+        DisableBracketedPaste,
         EndSynchronizedUpdate,
         LeaveAlternateScreen,
         crossterm::cursor::SetCursorStyle::DefaultUserShape
     )?;
     terminal.show_cursor()?;
+    crate::panic_log::clear_crash_dump_snapshot();
     crate::panic_log::clear_panic_cleanup();
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossterm::cursor::SetCursorStyle;
+    use vivivi_core::{CharEncoding, NewlineType};
+    use vivivi_vi::ViMode;
+
+    #[test]
+    fn test_cursor_style_for_mode() {
+        assert!(matches!(
+            cursor_style_for_mode(ViMode::Normal),
+            SetCursorStyle::SteadyBlock
+        ));
+        assert!(matches!(
+            cursor_style_for_mode(ViMode::VisualBlock),
+            SetCursorStyle::SteadyBlock
+        ));
+        assert!(matches!(
+            cursor_style_for_mode(ViMode::Insert),
+            SetCursorStyle::SteadyBar
+        ));
+        assert!(matches!(
+            cursor_style_for_mode(ViMode::CommandLine),
+            SetCursorStyle::SteadyBar
+        ));
+        assert!(matches!(
+            cursor_style_for_mode(ViMode::Replace),
+            SetCursorStyle::SteadyUnderScore
+        ));
+    }
+
+    #[test]
+    fn test_handle_tui_paste_protects_normal_mode_and_pastes_in_insert() {
+        let mut app = App::new("hello", None, CharEncoding::Utf8, NewlineType::Lf);
+        // Normal モード（vi プリセット）では貼り付けによる Vi コマンド誤暴発を防止する
+        handle_tui_paste(&mut app, "dd");
+        assert_eq!(app.buffer.to_string(), "hello");
+        assert!(
+            app.status_message
+                .as_deref()
+                .is_some_and(|m| m.contains("Ctrl+Q"))
+        );
+
+        // Insert モードでは安全にテキストを挿入する
+        app.vi.set_mode(ViMode::Insert);
+        handle_tui_paste(&mut app, "XYZ");
+        assert_eq!(app.buffer.to_string(), "XYZhello");
+    }
 }

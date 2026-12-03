@@ -56,6 +56,16 @@ impl ViviviGuiApp {
                                 );
                             }
 
+                            if self.core.is_large_file_mode {
+                                ui.add_space(4.0);
+                                ui.label(
+                                    egui::RichText::new("[LargeFile]")
+                                        .color(pal.accent_yellow)
+                                        .strong()
+                                        .size(11.0),
+                                );
+                            }
+
                             if self.core.is_hex_mode {
                                 ui.add_space(4.0);
                                 ui.label(

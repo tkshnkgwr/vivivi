@@ -1,11 +1,11 @@
 ---
 name: rust-verification
 description: >-
-  Use this skill when verifying changes to Rust source code in the vivivi project,
-  running cargo check/test/clippy/fmt, or determining whether verification can be skipped for markdown/documentation-only edits.
+  viviviプロジェクトでRustソースコードの変更を検証する際に使用するスキル。
+  cargo check/test/clippy/fmtの実行手順や、Markdown・ドキュメントのみ編集時の検証省略基準を定める。
 ---
 
-# Rust Verification & Quality Check Workflow
+# Rust 事前検証・品質チェックワークフロー
 
 本スキルは、`vivivi` におけるコード変更時の品質検証（ビルド、単体テスト、静的解析）およびドキュメント変更時の事前検証省略基準を定めた手順書です。
 

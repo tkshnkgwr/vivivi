@@ -56,19 +56,45 @@ impl ViviviGuiApp {
                 .open(&mut open)
                 .default_size([help_width, help_height])
                 .show(ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        if ui
+                            .selectable_label(self.core.help_markdown_preview, "📖 プレビュー")
+                            .clicked()
+                        {
+                            self.core.help_markdown_preview = true;
+                        }
+                        if ui
+                            .selectable_label(!self.core.help_markdown_preview, "📝 生Markdown")
+                            .clicked()
+                        {
+                            self.core.help_markdown_preview = false;
+                        }
+                        ui.add_space(8.0);
+                        ui.label(
+                            egui::RichText::new("（m キーでも表示切替）")
+                                .small()
+                                .color(pal.fg_dimmed),
+                        );
+                    });
+                    ui.separator();
+
                     egui::ScrollArea::both()
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
-                            let joined = self.core.help_lines.join("\n");
-                            ui.add(
-                                egui::Label::new(
-                                    egui::RichText::new(joined)
-                                        .color(pal.fg_text)
-                                        .family(egui::FontFamily::Monospace),
-                                )
-                                .wrap_mode(egui::TextWrapMode::Extend)
-                                .selectable(true),
-                            );
+                            if self.core.help_markdown_preview {
+                                render_gui_markdown_preview(ui, &self.core.help_lines, &pal);
+                            } else {
+                                let joined = self.core.help_lines.join("\n");
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(joined)
+                                            .color(pal.fg_text)
+                                            .family(egui::FontFamily::Monospace),
+                                    )
+                                    .wrap_mode(egui::TextWrapMode::Extend)
+                                    .selectable(true),
+                                );
+                            }
                         });
                 });
             self.core.show_help = open;
@@ -419,4 +445,237 @@ impl ViviviGuiApp {
             }
         }
     }
+}
+
+/// ヘルプ用 Markdown 行配列を `egui` のリッチプレビュー UI として描画します。
+fn render_gui_markdown_preview(
+    ui: &mut egui::Ui,
+    lines: &[String],
+    pal: &crate::theme::GuiPalette,
+) {
+    use vivivi_app::tui::ui::markdown::{MdBlock, parse_markdown};
+
+    let blocks = parse_markdown(lines);
+    for (block_idx, block) in blocks.iter().enumerate() {
+        match block {
+            MdBlock::Heading { level, spans } => {
+                if block_idx > 0 {
+                    ui.add_space(match level {
+                        1 => 10.0,
+                        2 => 8.0,
+                        _ => 4.0,
+                    });
+                }
+                let (font_size, color, underline) = match level {
+                    1 => (19.0, pal.accent_cyan, true),
+                    2 => (16.0, pal.accent_yellow, false),
+                    3 => (14.5, pal.accent_green, false),
+                    _ => (13.5, pal.accent_blue, false),
+                };
+                let job = build_inline_layout_job(spans, font_size, color, true, underline, pal);
+                ui.add(egui::Label::new(job).selectable(true));
+                if *level == 1 {
+                    ui.separator();
+                }
+            }
+            MdBlock::Rule => {
+                ui.add_space(4.0);
+                ui.separator();
+                ui.add_space(4.0);
+            }
+            MdBlock::CodeBlock { lang, lines } => {
+                egui::Frame::NONE
+                    .fill(pal.bg_panel)
+                    .stroke(egui::Stroke::new(1.0_f32, pal.border))
+                    .corner_radius(egui::CornerRadius::same(3))
+                    .inner_margin(egui::Margin::symmetric(10, 6))
+                    .show(ui, |ui| {
+                        if !lang.is_empty() {
+                            ui.label(
+                                egui::RichText::new(lang)
+                                    .small()
+                                    .color(pal.fg_dimmed)
+                                    .family(egui::FontFamily::Monospace),
+                            );
+                        }
+                        let joined = lines.join("\n");
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(joined)
+                                    .color(pal.accent_cyan)
+                                    .family(egui::FontFamily::Monospace),
+                            )
+                            .wrap_mode(egui::TextWrapMode::Extend)
+                            .selectable(true),
+                        );
+                    });
+            }
+            MdBlock::Table { headers, rows } => {
+                egui::Frame::NONE
+                    .fill(pal.bg_panel)
+                    .stroke(egui::Stroke::new(1.0_f32, pal.border))
+                    .corner_radius(egui::CornerRadius::same(3))
+                    .inner_margin(egui::Margin::symmetric(8, 6))
+                    .show(ui, |ui| {
+                        egui::Grid::new(format!("help_md_table_{block_idx}"))
+                            .striped(true)
+                            .spacing([16.0, 5.0])
+                            .show(ui, |ui| {
+                                for cell in headers {
+                                    let job = build_inline_layout_job(
+                                        cell,
+                                        13.0,
+                                        pal.accent_yellow,
+                                        true,
+                                        false,
+                                        pal,
+                                    );
+                                    ui.add(
+                                        egui::Label::new(job)
+                                            .wrap_mode(egui::TextWrapMode::Extend)
+                                            .selectable(true),
+                                    );
+                                }
+                                ui.end_row();
+
+                                for row in rows {
+                                    for cell in row {
+                                        let job = build_inline_layout_job(
+                                            cell,
+                                            13.0,
+                                            pal.fg_text,
+                                            false,
+                                            false,
+                                            pal,
+                                        );
+                                        ui.add(
+                                            egui::Label::new(job)
+                                                .wrap_mode(egui::TextWrapMode::Extend)
+                                                .selectable(true),
+                                        );
+                                    }
+                                    ui.end_row();
+                                }
+                            });
+                    });
+            }
+            MdBlock::ListItem {
+                indent,
+                marker,
+                spans,
+            } => {
+                ui.horizontal_wrapped(|ui| {
+                    ui.add_space((*indent as f32) * 16.0 + 6.0);
+                    ui.label(
+                        egui::RichText::new(marker)
+                            .strong()
+                            .color(pal.accent_yellow),
+                    );
+                    let job = build_inline_layout_job(spans, 13.0, pal.fg_text, false, false, pal);
+                    ui.add(egui::Label::new(job).selectable(true));
+                });
+            }
+            MdBlock::Quote { spans } => {
+                egui::Frame::NONE
+                    .fill(crate::theme::GuiPalette::blend(
+                        pal.bg_editor,
+                        pal.bg_statusline,
+                        0.5,
+                    ))
+                    .inner_margin(egui::Margin::symmetric(10, 4))
+                    .show(ui, |ui| {
+                        let job =
+                            build_inline_layout_job(spans, 13.0, pal.fg_dimmed, false, false, pal);
+                        ui.add(egui::Label::new(job).selectable(true));
+                    });
+            }
+            MdBlock::Paragraph { spans } => {
+                let job = build_inline_layout_job(spans, 13.0, pal.fg_text, false, false, pal);
+                ui.add(egui::Label::new(job).selectable(true));
+            }
+            MdBlock::Blank => {
+                ui.add_space(4.0);
+            }
+        }
+    }
+}
+
+/// インライン Markdown 要素列から `egui::text::LayoutJob` を構築します。
+fn build_inline_layout_job(
+    spans: &[vivivi_app::tui::ui::markdown::MdInline],
+    font_size: f32,
+    base_color: egui::Color32,
+    is_heading: bool,
+    underline: bool,
+    pal: &crate::theme::GuiPalette,
+) -> egui::text::LayoutJob {
+    use vivivi_app::tui::ui::markdown::MdInline;
+
+    let mut job = egui::text::LayoutJob::default();
+    let base_underline = if underline {
+        egui::Stroke::new(1.0_f32, base_color)
+    } else {
+        egui::Stroke::NONE
+    };
+    let code_bg = crate::theme::GuiPalette::blend(pal.bg_editor, pal.bg_statusline, 0.85);
+
+    for span in spans {
+        match span {
+            MdInline::Text(text) => {
+                job.append(
+                    text,
+                    0.0,
+                    egui::TextFormat {
+                        font_id: egui::FontId::proportional(font_size),
+                        color: base_color,
+                        underline: base_underline,
+                        ..Default::default()
+                    },
+                );
+            }
+            MdInline::Bold(text) => {
+                let bold_color = if is_heading {
+                    base_color
+                } else {
+                    pal.accent_yellow
+                };
+                job.append(
+                    text,
+                    0.0,
+                    egui::TextFormat {
+                        font_id: egui::FontId::proportional(font_size),
+                        color: bold_color,
+                        underline: base_underline,
+                        ..Default::default()
+                    },
+                );
+            }
+            MdInline::Code(code) => {
+                job.append(
+                    &format!(" {code} "),
+                    0.0,
+                    egui::TextFormat {
+                        font_id: egui::FontId::monospace((font_size - 0.5).max(11.0)),
+                        color: pal.accent_cyan,
+                        background: code_bg,
+                        ..Default::default()
+                    },
+                );
+            }
+            MdInline::Link { label, .. } => {
+                job.append(
+                    label,
+                    0.0,
+                    egui::TextFormat {
+                        font_id: egui::FontId::proportional(font_size),
+                        color: pal.accent_blue,
+                        underline: egui::Stroke::new(1.0_f32, pal.accent_blue),
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+    }
+
+    job
 }

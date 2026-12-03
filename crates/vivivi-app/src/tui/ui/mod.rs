@@ -9,6 +9,7 @@ pub mod filer;
 pub mod help;
 pub mod hex_view;
 pub mod lsp_view;
+pub mod markdown;
 pub mod outline;
 pub mod preview;
 pub mod recent;

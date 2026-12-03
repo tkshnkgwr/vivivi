@@ -1,11 +1,11 @@
 ---
 name: markdown-table
 description: >-
-  Use this skill when creating or editing Markdown tables in documents or notes for the vivivi project,
-  ensuring strict vertical alignment of pipes and hyphens for plain-text editors like gVim.
+  viviviプロジェクトのドキュメントやメモでMarkdownテーブルを作成・編集する際に使用するスキル。
+  gVim等のプレーンテキストエディタでも視認しやすいよう、パイプ(|)とハイフン(-)を厳密に垂直整列させる。
 ---
 
-# Markdown Table Vertical Alignment Guide
+# Markdown テーブル垂直整列ガイド
 
 本スキルは、Markdown 内でテーブル（表組み）を作成・編集する際に、プレビュー画面だけでなく生テキスト（gVim 等）で閲覧した際にも一目で構造がわかるよう、文字幅を考慮した垂直整列を行うための手順書です。
 

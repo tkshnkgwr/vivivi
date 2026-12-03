@@ -17,6 +17,15 @@ pub(super) fn handle_primary_modals(app: &mut App, key: KeyEvent, is_esc: bool) 
             return true;
         }
         match key.code {
+            KeyCode::Char('m') | KeyCode::Char('M') => {
+                app.help_markdown_preview = !app.help_markdown_preview;
+                app.help_scroll = 0;
+                app.status_message = Some(if app.help_markdown_preview {
+                    "ヘルプ表示: Markdown プレビュー".to_string()
+                } else {
+                    "ヘルプ表示: 生 Markdown テキスト".to_string()
+                });
+            }
             KeyCode::Down | KeyCode::Char('j') => {
                 app.help_scroll += 1;
             }

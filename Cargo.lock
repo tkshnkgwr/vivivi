@@ -2672,9 +2672,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "piper"
@@ -4038,7 +4038,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vivivi-app"
-version = "0.9.26-beta"
+version = "0.9.27-beta"
 dependencies = [
  "anyhow",
  "arboard",
@@ -4056,7 +4056,7 @@ dependencies = [
 
 [[package]]
 name = "vivivi-core"
-version = "0.9.26-beta"
+version = "0.9.27-beta"
 dependencies = [
  "criterion",
  "encoding_rs",
@@ -4065,7 +4065,7 @@ dependencies = [
 
 [[package]]
 name = "vivivi-gui"
-version = "0.9.26-beta"
+version = "0.9.27-beta"
 dependencies = [
  "anyhow",
  "eframe",
@@ -4083,7 +4083,7 @@ dependencies = [
 
 [[package]]
 name = "vivivi-modes"
-version = "0.9.26-beta"
+version = "0.9.27-beta"
 dependencies = [
  "criterion",
  "regex",
@@ -4113,7 +4113,7 @@ dependencies = [
 
 [[package]]
 name = "vivivi-vi"
-version = "0.9.26-beta"
+version = "0.9.27-beta"
 dependencies = [
  "regex",
  "vivivi-core",

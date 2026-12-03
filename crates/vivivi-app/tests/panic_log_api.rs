@@ -134,3 +134,87 @@ fn test_default_log_dir_ends_with_vivivi_logs() {
     assert_eq!(components[len - 2], ".vivivi");
     assert_eq!(components[len - 1], "logs");
 }
+
+#[test]
+fn test_crash_dump_format_parse_and_write_roundtrip() {
+    use vivivi_app::panic_log::{
+        CRASH_DUMP_FILENAME, CrashDumpEntry, format_crash_dump, parse_crash_dump,
+        write_crash_dump_to_path,
+    };
+
+    let guard = TempDirGuard::new("crash_dump_roundtrip");
+    let dump_path = guard.0.join(CRASH_DUMP_FILENAME);
+
+    // 未保存バッファが空ならファイルを作成しない
+    assert_eq!(
+        write_crash_dump_to_path(&dump_path, &[]).expect("空ダンプ処理に失敗"),
+        None
+    );
+    assert!(!dump_path.exists());
+
+    let entries = vec![
+        CrashDumpEntry {
+            label: "work/sample.rs".to_string(),
+            content: "fn main() {\n    println!(\"hi\");\n}".to_string(),
+        },
+        CrashDumpEntry {
+            label: "[無名]".to_string(),
+            content: "未保存メモ1行目\n■ 本文中の記号行\n3行目".to_string(),
+        },
+    ];
+
+    let formatted = format_crash_dump(&entries, "2026-12-03 06:00:00");
+    assert!(formatted.contains("■ work/sample.rs\n\tfn main() {"));
+    assert!(formatted.contains("■ [無名]\n\t未保存メモ1行目\n\t■ 本文中の記号行"));
+
+    let saved = write_crash_dump_to_path(&dump_path, &entries)
+        .expect("vivicrsh.out 書き出しに失敗")
+        .expect("保存パスが返ること");
+    assert_eq!(saved, dump_path);
+
+    let disk_body = fs::read_to_string(&saved).expect("vivicrsh.out 読み込みに失敗");
+    let parsed = parse_crash_dump(&disk_body);
+    assert_eq!(parsed, entries);
+}
+
+#[test]
+fn test_app_collects_and_exports_all_unsaved_tabs_to_vivicrsh_out() {
+    use vivivi_app::panic_log::{CRASH_DUMP_FILENAME, parse_crash_dump};
+    use vivivi_app::tui::App;
+    use vivivi_core::{CharEncoding, NewlineType};
+
+    let guard = TempDirGuard::new("app_multi_tab_crash_dump");
+    let dump_path = guard.0.join(CRASH_DUMP_FILENAME);
+
+    // タブ1（ファイルパス付き・編集あり）
+    let mut app = App::new(
+        "first tab",
+        Some(PathBuf::from("dir/a.txt")),
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    assert!(app.collect_unsaved_crash_dump_entries().is_empty());
+    app.insert_text_at_cursor("EDITED-");
+
+    // タブ2（無名・未編集 -> ダンプ対象外）
+    app.new_tab(None);
+    assert!(!app.buffer.is_modified());
+
+    // タブ3（無名・編集あり）
+    app.new_tab(None);
+    app.insert_text_at_cursor("third tab memo");
+
+    let saved = app
+        .export_crash_dump(Some(&dump_path))
+        .expect("export_crash_dump 失敗")
+        .expect("未保存バッファがあるためファイル生成されること");
+    assert_eq!(saved, dump_path);
+
+    let disk_body = fs::read_to_string(&saved).expect("ダンプファイル読込失敗");
+    let parsed = parse_crash_dump(&disk_body);
+    assert_eq!(parsed.len(), 2);
+    assert_eq!(parsed[0].label, "dir/a.txt");
+    assert_eq!(parsed[0].content, "EDITED-first tab");
+    assert_eq!(parsed[1].label, "[無名]");
+    assert_eq!(parsed[1].content, "third tab memo");
+}

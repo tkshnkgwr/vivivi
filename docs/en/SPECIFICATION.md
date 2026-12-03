@@ -97,14 +97,15 @@ Each operation generates its inverse action upon undo:
 - **Replace Mode**: Character overwriting.
 - **Visual Mode**: Character-wise selection.
 - **Visual Line Mode**: Line-wise selection (`V`).
-- **Visual Block Mode**: Rectangular block selection (`Ctrl-V`).
+- **Visual Block Mode**: Rectangular block selection (`Ctrl-V` or Windows-terminal-compatible `Ctrl-Q`).
 - **Command-line Mode**: Ex command execution (`:w`, `:q`, `:s`).
 
 ---
 
 ## 3. Inline CSV/TSV Mode Specifications (ViVi 4 Base)
 - **Display Specifications**:
-  - Automatically calculates column widths and aligns cells inline.
+  - Automatically calculates column widths and aligns cells inline (auto-synchronized on file open, `:csv` / `:tsv` toggle, and buffer edits).
+  - **GUI ViVi 4-Style Grid View (`csv_grid.rs`)**: Displays a top column ruler synchronized with horizontal scrolling and renders inactive rows with theme-aware alternating zebra backgrounds, horizontal/vertical cell grid lines (hiding raw commas), and right-aligned numeric / left-aligned text cells.
   - Hides enclosing quotes (`"` / `'`) in display for readability.
   - **Active Line**: Cursor line shows raw text with quotes for accurate editing.
   - **Header Lines**: Recognizes custom header indicator (e.g. `#`) to format table headers.

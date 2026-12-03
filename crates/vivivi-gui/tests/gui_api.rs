@@ -1881,3 +1881,86 @@ fn test_gui_double_and_triple_click_selection() {
         vivivi_core::CursorPosition::new(0, 10)
     );
 }
+
+#[test]
+fn test_gui_ctrl_v_visual_block_no_double_toggle() {
+    use egui::{Event, Key, Modifiers};
+    use vivivi_vi::ViMode;
+
+    let app = App::new(
+        "alpha\nbeta\ngamma",
+        None,
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    let mut gui = ViviviGuiApp::from_core(app);
+    assert_eq!(gui.core.mode(), ViMode::Normal);
+
+    let ctrl = Modifiers {
+        ctrl: true,
+        ..Default::default()
+    };
+    let ctrl_v_key = Event::Key {
+        key: Key::V,
+        physical_key: Some(Key::V),
+        pressed: true,
+        repeat: false,
+        modifiers: ctrl,
+    };
+
+    // Windows 実機と同様に、同一フレームで Event::Paste と Event::Key(Ctrl+V) が両方届いても
+    // 二重トグルされずに VisualBlock モードへ遷移すること
+    gui.process_egui_events(
+        &[Event::Paste("clip_text".to_string()), ctrl_v_key.clone()],
+        ctrl,
+    );
+    assert_eq!(gui.core.mode(), ViMode::VisualBlock);
+
+    // VisualBlock 中にもう一度 Ctrl+V を押すと、クリップボード文字列を誤送出せず Normal へ復帰すること
+    gui.process_egui_events(&[Event::Paste("clip_text".to_string()), ctrl_v_key], ctrl);
+    assert_eq!(gui.core.mode(), ViMode::Normal);
+    assert_eq!(gui.core.buffer.to_string(), "alpha\nbeta\ngamma");
+}
+
+#[test]
+fn test_gui_and_tui_help_markdown_preview_toggle() {
+    use egui::{Event, Modifiers};
+    use vivivi_app::tui::ui::help::render_markdown_preview_lines;
+
+    let mut app = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+    app.open_help(Some("basic"));
+    assert!(app.show_help);
+    assert!(app.help_markdown_preview);
+
+    // TUI プレビュー変換で Unicode 罫線テーブルと見出しが生成されること
+    let preview_lines = render_markdown_preview_lines(&app.help_lines, 80);
+    assert!(!preview_lines.is_empty());
+    let plain_preview: String = preview_lines
+        .iter()
+        .map(|l| {
+            l.spans
+                .iter()
+                .map(|s| s.content.as_ref())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(plain_preview.contains('┌'));
+    assert!(plain_preview.contains('│'));
+
+    // GUI 側でプレビュー描画 → m キーで生 Markdown へ切替 → 再度描画がパニックせず通ること
+    let mut gui = ViviviGuiApp::from_core(app);
+    let ctx = egui::Context::default();
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.render_modals(ctx);
+    });
+
+    gui.process_egui_events(&[Event::Text("m".to_string())], Modifiers::NONE);
+    assert!(!gui.core.help_markdown_preview);
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.render_modals(ctx);
+    });
+
+    gui.process_egui_events(&[Event::Text("m".to_string())], Modifiers::NONE);
+    assert!(gui.core.help_markdown_preview);
+}

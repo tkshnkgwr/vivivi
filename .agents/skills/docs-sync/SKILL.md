@@ -1,11 +1,11 @@
 ---
 name: docs-sync
 description: >-
-  Use this skill when updating, auditing, or synchronizing project documentation (docs/ja, docs/en, README)
-  after refactoring, module splitting, feature additions, or configuration/command changes in the vivivi project.
+  viviviプロジェクトにおけるリファクタリング、モジュール分割、機能追加、設定・コマンド変更の後に、
+  プロジェクトドキュメント（docs/ja、docs/en、README）の更新・監査・日英同期を行うスキル。
 ---
 
-# Documentation Maintenance & Bilingual Sync Workflow
+# ドキュメント整備・日英バイリンガル同期ワークフロー
 
 本スキルは、`vivivi` におけるリファクタリング・ファイル分割・新機能追加・設定変更などの後に、コードベースとドキュメント（`docs/ja/`・`docs/en/`・`README.md`・`README_JA.md`）の整合性を保つための整備手順書です。
 

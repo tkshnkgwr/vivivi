@@ -181,8 +181,14 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
         String::new()
     };
 
+    let large_badge = if app.is_large_file_mode {
+        " [LargeFile]"
+    } else {
+        ""
+    };
+
     let left_info = format!(
-        "{mode_str}{keisen_badge}{csv_badge}{hex_badge}{lsp_badge} {file_name}{modified_badge}"
+        "{mode_str}{keisen_badge}{csv_badge}{large_badge}{hex_badge}{lsp_badge} {file_name}{modified_badge}"
     );
     let right_info = format!(
         "{update_badge}{enc_info} {}:{} | {percent}% ",

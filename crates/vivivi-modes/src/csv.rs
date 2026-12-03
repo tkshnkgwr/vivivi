@@ -170,6 +170,44 @@ impl CsvMode {
         self.column_widths = widths;
     }
 
+    /// 既存の列幅キャッシュを維持したまま、指定行のセル幅で最大列幅を差分拡張します。
+    ///
+    /// 大容量ファイルモードにおいて、先頭行サンプリング後に編集行や可視行のみを
+    /// $O(\text{対象行数})$ で追従更新する用途に使用します。
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vivivi_modes::csv::CsvMode;
+    ///
+    /// let mut csv = CsvMode::default();
+    /// csv.calculate_widths(vec!["a,b"]);
+    /// csv.update_widths_for_lines(vec!["longer_val,x"]);
+    /// assert_eq!(csv.column_widths[0], 10);
+    /// ```
+    pub fn update_widths_for_lines<'a, I>(&mut self, lines: I)
+    where
+        I: IntoIterator<Item = &'a str>,
+    {
+        let delim = self.options.delimiter.as_char();
+        for line in lines {
+            let cells = Self::parse_csv_cells(line, delim);
+            for (col_idx, cell) in cells.iter().enumerate() {
+                let text = if self.options.hide_quotes_in_view {
+                    cell.content
+                } else {
+                    cell.raw
+                };
+                let cell_width = UnicodeWidthStr::width(text).max(self.options.min_col_width);
+                if col_idx >= self.column_widths.len() {
+                    self.column_widths.push(cell_width);
+                } else if cell_width > self.column_widths[col_idx] {
+                    self.column_widths[col_idx] = cell_width;
+                }
+            }
+        }
+    }
+
     /// 行文字列をクォートを考慮してセル配列に分割します。
     ///
     /// クォート（`"` または `'`）内部に含まれる区切り文字はフィールド分割として扱われません。

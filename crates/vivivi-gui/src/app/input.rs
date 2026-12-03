@@ -262,6 +262,18 @@ impl ViviviGuiApp {
 
         let is_modal_active = self.is_any_modal_open();
         let is_text_widget_modal = self.core.show_cmd_exec_dialog || self.settings_dialog.is_open;
+        let has_paste_event = events.iter().any(|e| matches!(e, Event::Paste(_)));
+        let has_ctrl_v_key = events.iter().any(|e| {
+            matches!(
+                e,
+                Event::Key {
+                    key: Key::V,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } if modifiers.ctrl && !modifiers.shift && !modifiers.alt
+            )
+        });
 
         for event in events {
             match event {
@@ -308,7 +320,10 @@ impl ViviviGuiApp {
                     if is_modal_active {
                         if !is_text_widget_modal {
                             for ch in text.chars() {
-                                if matches!(ch, 'q' | 'j' | 'k' | 'f' | 'd' | ' ' | 'g' | 'G') {
+                                if matches!(
+                                    ch,
+                                    'q' | 'j' | 'k' | 'f' | 'd' | ' ' | 'g' | 'G' | 'm' | 'M'
+                                ) {
                                     self.core.handle_key(AppKeyEvent::char(ch));
                                 }
                             }
@@ -356,12 +371,26 @@ impl ViviviGuiApp {
                         continue;
                     }
 
-                    if self.core.mode() == ViMode::Normal && !self.core.is_migemo_search {
-                        // Vi ノーマルモードでの Ctrl+V は矩形ビジュアル選択（VisualBlock）を起動
-                        self.dispatch_key_with_particles(AppKeyEvent::new(
-                            KeyCode::Char('v'),
-                            KeyModifiers::CONTROL,
-                        ));
+                    let is_windows_preset = self
+                        .core
+                        .config
+                        .keymap
+                        .preset
+                        .eq_ignore_ascii_case("windows");
+                    let is_vi_nav_mode = matches!(
+                        self.core.mode(),
+                        ViMode::Normal | ViMode::Visual | ViMode::VisualLine | ViMode::VisualBlock
+                    ) && !self.core.is_migemo_search;
+
+                    if !is_windows_preset && is_vi_nav_mode {
+                        // 実機 Ctrl+V 打鍵時は同一フレームに Event::Key(Ctrl+V) も届くため、
+                        // 二重発火（VisualBlock に入って即解除される現象）を防ぐ。
+                        if !has_ctrl_v_key && self.core.mode() == ViMode::Normal {
+                            self.dispatch_key_with_particles(AppKeyEvent::new(
+                                KeyCode::Char('v'),
+                                KeyModifiers::CONTROL,
+                            ));
+                        }
                     } else {
                         for ch in text.chars() {
                             if ch == '\n' {
@@ -422,6 +451,31 @@ impl ViviviGuiApp {
                             self.copy_selection_to_clipboard();
                         }
                         continue;
+                    }
+
+                    // 同一フレームに Event::Paste がある貼り付けモードでは、Ctrl+V の二重貼り付けを防止
+                    if modifiers.ctrl
+                        && !modifiers.shift
+                        && !modifiers.alt
+                        && *key == Key::V
+                        && has_paste_event
+                    {
+                        let is_windows_preset = self
+                            .core
+                            .config
+                            .keymap
+                            .preset
+                            .eq_ignore_ascii_case("windows");
+                        let is_vi_nav_mode = matches!(
+                            self.core.mode(),
+                            ViMode::Normal
+                                | ViMode::Visual
+                                | ViMode::VisualLine
+                                | ViMode::VisualBlock
+                        ) && !self.core.is_migemo_search;
+                        if is_windows_preset || !is_vi_nav_mode {
+                            continue;
+                        }
                     }
 
                     if let Some(app_key) = egui_key_to_app_key(*key, *modifiers) {

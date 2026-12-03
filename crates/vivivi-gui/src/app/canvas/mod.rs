@@ -31,6 +31,7 @@ impl ViviviGuiApp {
         self.handle_drag_and_drop_files(&dropped_files);
         self.core.sync_treesitter_if_dirty();
         self.core.sync_csv_widths_if_dirty();
+        self.core.sync_crash_dump_snapshot();
 
         egui::CentralPanel::default()
             .frame(Frame::NONE.fill(pal.bg_editor))
@@ -59,7 +60,7 @@ impl ViviviGuiApp {
                     self.render_hex_editor(ui, available_rect);
                     return;
                 }
-                let minimap_width = if self.minimap_open {
+                let minimap_width = if self.minimap_open && !self.core.is_large_file_mode {
                     self.minimap_width
                 } else {
                     0.0
@@ -130,6 +131,8 @@ impl ViviviGuiApp {
                         .floor()
                         .max(1.0) as usize;
                     self.core.adjust_scroll(view_height, view_width);
+                    self.core
+                        .update_csv_widths_for_visible_range(self.core.scroll.0, view_height);
                 }
 
                 // マウスホイール処理（ポインタがエディタ領域またはミニマップ領域上にある場合のみ有効化）
