@@ -70,6 +70,7 @@ check_update = true            # Check for GitHub releases on launch
 [appearance]
 theme = "tokyo-night"          # Active theme (themes/<name>.toml)
 line_number = true             # Line numbers (nu)
+ruler = true                   # Top column ruler (ru)
 relative_number = false        # Relative line numbers (rnu)
 wrap = false                   # Line wrap (wrap)
 gutter_markers = true          # Modified line gutter markers (modified: yellow / saved: green)

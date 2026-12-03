@@ -117,7 +117,7 @@ impl ViviviGuiApp {
                         2.0
                     };
                     let gutter_px = gutter_cols * char_width;
-                    let ruler_h = if self.core.is_csv_active {
+                    let ruler_h = if self.core.show_ruler || self.core.is_csv_active {
                         line_height
                     } else {
                         0.0

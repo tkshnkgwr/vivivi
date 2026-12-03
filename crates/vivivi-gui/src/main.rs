@@ -36,6 +36,7 @@ fn main() -> eframe::Result {
             "vivivi-gui {} - OpenViVi reconstructed in Rust (Desktop GUI Edition)\n\n\
             Usage: vivivi-gui [OPTIONS] [FILE]\n\n\
             Options:\n  \
+              -R, --readonly   読み込み専用モード (Read-Only) で開く\n  \
               -h, --help       このヘルプメッセージを表示\n  \
               -V, --version    バージョン情報を表示",
             env!("CARGO_PKG_VERSION")
@@ -74,7 +75,13 @@ fn main() -> eframe::Result {
         (String::new(), None, CharEncoding::Utf8, NewlineType::Lf)
     };
 
-    let core_app = App::new(&initial_text, file_path_opt, encoding, newline);
+    let force_readonly = args.iter().skip(1).any(|a| a == "-R" || a == "--readonly");
+    let mut core_app = App::new(&initial_text, file_path_opt, encoding, newline);
+    if force_readonly {
+        core_app.set_read_only(true);
+        core_app.status_message =
+            Some("🔒 [RO] 読み込み専用モード (-R) で開きました（解除: :set noro）".to_string());
+    }
 
     // ウィンドウ表示状態を読み込み、マルチモニタ切断等の画面外脱出安全ガードを適用
     let window_state = vivivi_gui::WindowState::load_and_validate();

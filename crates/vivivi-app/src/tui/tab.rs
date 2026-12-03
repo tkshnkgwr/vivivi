@@ -37,6 +37,8 @@ pub struct TabPage {
     pub scroll: (usize, usize),
     /// 変更行ガター追跡
     pub change_tracker: ChangeTracker,
+    /// 読み込み専用モード（Read-Only）かどうか
+    pub is_read_only: bool,
 }
 
 impl TabPage {
@@ -56,6 +58,11 @@ impl TabPage {
 
         let lines: Vec<String> = buffer.all_lines();
         let change_tracker = ChangeTracker::new(&lines);
+        let is_read_only = file_path
+            .as_ref()
+            .and_then(|p| std::fs::metadata(p).ok())
+            .map(|m| m.permissions().readonly())
+            .unwrap_or(false);
 
         Self {
             id,
@@ -71,11 +78,12 @@ impl TabPage {
             syntax_lang,
             scroll: (0, 0),
             change_tracker,
+            is_read_only,
         }
     }
 
     /// タブバー表示用のタイトル文字列を取得します。
-    /// 未保存の変更がある場合は末尾に `[+]` を付加します。
+    /// 読み込み専用時は先頭に `🔒 `、未保存の変更がある場合は末尾に `[+]` を付加します。
     pub fn display_title(&self) -> String {
         let base_name = if let Some(ref path) = self.file_path {
             path.file_name()
@@ -85,10 +93,11 @@ impl TabPage {
             "[無名]".to_string()
         };
 
+        let prefix = if self.is_read_only { "🔒 " } else { "" };
         if self.buffer.is_modified() {
-            format!("{base_name} [+]")
+            format!("{prefix}{base_name} [+]")
         } else {
-            base_name
+            format!("{prefix}{base_name}")
         }
     }
 }

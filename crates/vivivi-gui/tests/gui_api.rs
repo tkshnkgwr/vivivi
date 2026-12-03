@@ -1963,4 +1963,17 @@ fn test_gui_and_tui_help_markdown_preview_toggle() {
 
     gui.process_egui_events(&[Event::Text("m".to_string())], Modifiers::NONE);
     assert!(gui.core.help_markdown_preview);
+
+    // 編集中バッファに対する :mdpreview でも同じプレビューモーダルが開くこと
+    let mut md_app = App::new(
+        "# メモ\n\n- **項目A**\n- `code`",
+        Some(std::path::PathBuf::from("note.md")),
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    md_app.execute_ex("mdpreview");
+    assert!(md_app.show_help);
+    assert!(md_app.help_markdown_preview);
+    assert!(md_app.help_title.contains("note.md"));
+    assert_eq!(md_app.help_lines[0], "# メモ");
 }

@@ -302,9 +302,10 @@ impl ViviviGuiApp {
         };
         let gutter_px = gutter_cols * char_width;
         let csv_active = self.core.is_csv_active;
-        let ruler_height = if csv_active { line_height } else { 0.0 };
+        let show_ruler = self.core.show_ruler || csv_active;
+        let ruler_height = if show_ruler { line_height } else { 0.0 };
         let text_start_x = win_rect.min.x + padding + gutter_px;
-        let text_start_y = if csv_active {
+        let text_start_y = if show_ruler {
             win_rect.min.y + ruler_height
         } else {
             win_rect.min.y + padding
@@ -361,7 +362,18 @@ impl ViviviGuiApp {
         );
 
         let csv_colors = CsvGridColors::from_palette(pal);
-        let csv_column_layouts = if csv_active {
+        if show_ruler {
+            let ruler_scroll_col = if wrap_cols.is_some() { 0 } else { scroll.1 };
+            let active_ruler_col = if is_active_window {
+                let raw_vcol = self.core.visual_col_at(cur.line, cur.col);
+                Some(if let Some(max_c) = wrap_cols {
+                    raw_vcol % max_c.max(1)
+                } else {
+                    raw_vcol
+                })
+            } else {
+                None
+            };
             draw_csv_ruler(
                 &painter,
                 win_rect,
@@ -369,10 +381,14 @@ impl ViviviGuiApp {
                 text_start_x,
                 ruler_height,
                 char_width,
-                scroll.1,
+                ruler_scroll_col,
+                active_ruler_col,
                 font_id,
+                pal,
                 &csv_colors,
             );
+        }
+        let csv_column_layouts = if csv_active {
             self.core.csv_mode.column_layouts()
         } else {
             Vec::new()

@@ -45,6 +45,7 @@ fn main() -> anyhow::Result<()> {
             "vivivi {} - OpenViVi reconstructed in Rust (TUI Edition)\n\n\
             Usage: vivivi [OPTIONS] [FILE]\n\n\
             Options:\n  \
+              -R, --readonly   読み込み専用モード (Read-Only) で開く\n  \
               -d, --demo       非対話コンソールデモを実行\n  \
               -h, --help       このヘルプメッセージを表示\n  \
               -V, --version    バージョン情報を表示",
@@ -91,7 +92,13 @@ fn main() -> anyhow::Result<()> {
         )
     };
 
-    let app = App::new(&initial_text, file_path, encoding, newline);
+    let force_readonly = args.iter().skip(1).any(|a| a == "-R" || a == "--readonly");
+    let mut app = App::new(&initial_text, file_path, encoding, newline);
+    if force_readonly {
+        app.set_read_only(true);
+        app.status_message =
+            Some("🔒 [RO] 読み込み専用モード (-R) で開きました（解除: :set noro）".to_string());
+    }
     if let Err(err) = tui::run(app) {
         let _ = vivivi_app::panic_log::record_fatal_error("TUI", &format!("{err:#}"));
         return Err(err);

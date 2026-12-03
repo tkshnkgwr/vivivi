@@ -491,6 +491,28 @@ impl App {
         ));
     }
 
+    /// 現在編集中のバッファ内容を Markdown プレビューモーダルとして開きます (`:mdpreview` / `:mdp` 相当)。
+    ///
+    /// ヘルプビューアの Markdown プレビュー描画機構（TUI / GUI 共通）を再利用し、
+    /// `m` キーまたは GUI ボタンでプレビュー表示と生 Markdown 表示を切り替えられます。
+    pub fn open_markdown_preview(&mut self) {
+        let name = self
+            .file_path
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .unwrap_or("[無名]");
+        self.help_title = format!("Markdown Preview: {name}");
+        self.help_lines = self.buffer.all_lines();
+        self.help_scroll = 0;
+        self.help_markdown_preview = true;
+        self.show_help = true;
+        self.status_message = Some(
+            "Markdown プレビューを開きました (m:表示切替, j/k:スクロール, q/Esc:閉じる)"
+                .to_string(),
+        );
+    }
+
     // --- 編集支援: 対象行範囲取得 ---
 
     /// ビジュアル選択範囲またはバッファ全体の対象行インデックス範囲 `(start_line, end_line)` を取得します。

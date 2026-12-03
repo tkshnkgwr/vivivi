@@ -74,6 +74,8 @@ pub struct App {
     pub csv_widths_revision: Option<u64>,
     /// 大容量軽量モード（LargeFile Mode）が有効かどうか
     pub is_large_file_mode: bool,
+    /// 読み込み専用モード（Read-Only）が有効かどうか
+    pub is_read_only: bool,
     /// 文字エンコーディング（UTF-8, Shift_JIS, EUC-JP等）
     pub encoding: CharEncoding,
     /// 改行コード種別（LF, CRLF, CR）
@@ -208,6 +210,8 @@ pub struct App {
     pub active_theme: crate::theme::Theme,
     pub show_line_numbers: bool,
     pub relative_number: bool,
+    /// エディタ上部の桁ルーラー（`----+----1----+----2...`）を表示するかどうか
+    pub show_ruler: bool,
     pub tab_width: usize,
     pub wrap: bool,
 
@@ -335,6 +339,7 @@ impl App {
         let active_theme = crate::theme::Theme::load_by_name(&config.appearance.theme);
         let show_line_numbers = config.appearance.line_number;
         let relative_number = config.appearance.relative_number;
+        let show_ruler = config.appearance.ruler;
         let tab_width = config.editing.tab_width;
         let wrap = config.appearance.wrap;
 
@@ -467,6 +472,11 @@ impl App {
             }
         };
 
+        let is_read_only = file_path
+            .as_ref()
+            .map(|p| Self::is_path_read_only(p))
+            .unwrap_or(false);
+
         let initial_tab = crate::tui::tab::TabPage {
             id: 1,
             buffer: buffer.clone(),
@@ -481,6 +491,7 @@ impl App {
             syntax_lang,
             scroll: (0, 0),
             change_tracker: change_tracker.clone(),
+            is_read_only,
         };
 
         let treesitter_revision = buffer.revision();
@@ -494,6 +505,7 @@ impl App {
             is_csv_active: is_csv,
             csv_widths_revision,
             is_large_file_mode,
+            is_read_only,
             encoding,
             newline,
             syntax_lang,
@@ -568,6 +580,7 @@ impl App {
             config,
             show_line_numbers,
             relative_number,
+            show_ruler,
             tab_width,
             wrap,
             key_stroke_count: 0,
@@ -653,7 +666,13 @@ impl App {
     /// app.feed_vi_char('x'); // 1文字削除
     /// ```
     pub fn feed_vi_char(&mut self, ch: char) {
+        let prev_mode = self.vi.mode();
         if let Some(cmd) = self.vi.feed_char(ch) {
+            if self.is_read_only && !Self::is_vi_command_allowed_in_read_only(&cmd) {
+                self.vi.set_mode(prev_mode);
+                self.guard_read_only();
+                return;
+            }
             match &cmd {
                 vivivi_vi::ViCommand::SearchForward(_)
                 | vivivi_vi::ViCommand::SearchBackward(_)
@@ -776,6 +795,85 @@ impl App {
             win.cursor = self.cursor.clone();
             win.scroll = self.scroll;
         }
+    }
+
+    /// 指定ファイルパスが OS の読み取り専用属性を持つかどうかを判定します。
+    pub fn is_path_read_only(path: &std::path::Path) -> bool {
+        std::fs::metadata(path)
+            .map(|m| m.permissions().readonly())
+            .unwrap_or(false)
+    }
+
+    /// 読み込み専用モード（Read-Only）の有効／無効を切り替えます。
+    ///
+    /// 有効化時に挿入／置換モード中の場合は安全のためノーマルモードへ復帰し、
+    /// アクティブタブの `is_read_only` 状態も同期します。
+    pub fn set_read_only(&mut self, read_only: bool) {
+        self.is_read_only = read_only;
+        if let Some(tab) = self.tabs.get_mut(self.active_tab) {
+            tab.is_read_only = read_only;
+        }
+        if read_only && matches!(self.mode(), ViMode::Insert | ViMode::Replace) {
+            self.vi.set_mode(ViMode::Normal);
+        }
+    }
+
+    /// 読み込み専用モード中であれば警告メッセージを設定して `true` を返します。
+    pub fn guard_read_only(&mut self) -> bool {
+        if self.is_read_only {
+            self.status_message = Some(
+                "🔒 読み込み専用モードです（編集するには :set noro で解除してください）"
+                    .to_string(),
+            );
+            true
+        } else {
+            false
+        }
+    }
+
+    /// 読み込み専用モード中でも安全に実行できる（バッファを変更しない）Vi コマンドかを判定します。
+    fn is_vi_command_allowed_in_read_only(cmd: &vivivi_vi::ViCommand) -> bool {
+        use vivivi_vi::{Operator, ViCommand};
+        matches!(
+            cmd,
+            ViCommand::Move(_)
+                | ViCommand::Operate {
+                    op: Operator::Yank,
+                    ..
+                }
+                | ViCommand::OperateLine {
+                    op: Operator::Yank,
+                    ..
+                }
+                | ViCommand::VisualOperate {
+                    op: Operator::Yank,
+                    ..
+                }
+                | ViCommand::EnterMode(
+                    ViMode::Normal
+                        | ViMode::Visual
+                        | ViMode::VisualLine
+                        | ViMode::VisualBlock
+                        | ViMode::CommandLine
+                )
+                | ViCommand::SearchForward(_)
+                | ViCommand::SearchBackward(_)
+                | ViCommand::SearchNext
+                | ViCommand::SearchPrev
+                | ViCommand::SearchWordUnderCursor { .. }
+                | ViCommand::JumpToLastEdit { .. }
+                | ViCommand::SetMark(_)
+                | ViCommand::JumpMark { .. }
+                | ViCommand::ListMarks
+                | ViCommand::TagJump(_)
+                | ViCommand::TagPop
+                | ViCommand::ListTags
+                | ViCommand::ExCommand(_)
+                | ViCommand::RecordMacro(_)
+                | ViCommand::StopRecordMacro
+                | ViCommand::Fold(_)
+                | ViCommand::ScrollAdjust(_)
+        )
     }
 
     /// 指定バッファが大容量軽量モード（LargeFile Mode）の自動発動閾値を超えているか判定します。

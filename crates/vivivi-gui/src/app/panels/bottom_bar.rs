@@ -46,6 +46,16 @@ impl ViviviGuiApp {
                                 );
                             }
 
+                            if self.core.is_read_only {
+                                ui.add_space(4.0);
+                                ui.label(
+                                    egui::RichText::new("🔒 [RO]")
+                                        .color(pal.accent_red)
+                                        .strong()
+                                        .size(11.0),
+                                );
+                            }
+
                             if self.core.is_csv_active {
                                 ui.add_space(4.0);
                                 ui.label(

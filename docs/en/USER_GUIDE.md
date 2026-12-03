@@ -426,4 +426,13 @@ cargo run -p vivivi-gui -- path/to/file.rs
 - On unexpected crashes, all open unsaved tabs are aggregated into `%USERPROFILE%\.vivivi\logs\vivicrsh.out` using the ViVi 4-compatible `■ <path or [無名]>` header plus tab-indented body format.
 - Run `:crashdump` at any time to trigger a manual aggregate dump.
 
+### (8) Top Column Ruler (`:set ruler`, `:set noruler`)
+- Displays a horizontal-scroll-synchronized `----+----1----+----2...` column scale at the top of both TUI and GUI editor panes, highlighting the current cursor display column in yellow and showing the 1-based column number in the left gutter.
+- Toggle via `:set ruler` / `:set noruler` (`:se ru` / `:se noru` / `:se ru!`), the GUI `View -> Column Ruler` menu item, or `appearance.ruler` in `config.toml`.
+
+### (9) Read-Only Mode (`-R`, `:view`, `:set ro`)
+- **Activation & Detection**: Enabled via CLI flag `-R` (`--readonly`), `:view [file]`, `:set ro`, or automatically when opening files with OS read-only permissions.
+- **High-Visibility Indicators**: Displays a prominent top **`🔒 READ-ONLY`** banner (with a one-click `🔓 編集を許可` unlock button in GUI), a **`🔒 [RO]`** status bar badge, and a **`🔒`** prefix on tab titles.
+- **Edit & Write Protection**: Blocks insertions, deletions, pastes, Undo/Redo, and standard `:w` while permitting navigation, search, and yanking/copying. Override with `:w!` / `:wq!` or unlock via `:set noro`.
+
 

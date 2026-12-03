@@ -4,6 +4,23 @@
 
 ---
 
+## [0.9.28-beta] - 2026-12-03
+
+### Added / Changed / Fixed
+- **上部桁ルーラー（Column Ruler）の常時表示・切替対応 (`vivivi-app`, `vivivi-gui`)**:
+  - 通常テキストモードでもエディタ最上部に `----+----1----+----2...` の桁目盛りを横スクロール連動で表示し、現在カーソル表示桁の黄色ハイライトと左ガター欄への現在桁番号表示を TUI / GUI 双方に実装。
+  - `config.toml` の `appearance.ruler`（既定 `true`）、Ex コマンド（`:set ruler` / `:set noruler` / `:se ru` / `:se noru` / `:se ru!` / `:se ru?`）、および GUI の `View -> Column Ruler` メニューに対応。
+- **読み込み専用モード（Read-Only Mode）の実装 (`vivivi-app`, `vivivi-gui`)**:
+  - CLI オプション `-R` / `--readonly`、Ex コマンド `:view [file]` / `:set ro` / `:set noro`、および OS の読み取り専用ファイル属性の自動検知に対応。
+  - エディタ上部に目立つ `🔒 READ-ONLY` 警告バナー（GUI 版はワンクリック `🔓 編集を許可` ボタン付き）、ステータスバーへの `🔒 [RO]` バッジ、タブ名先頭の `🔒` 表示を実装。
+  - Read-Only 中は挿入・置換・削除・貼付・Undo/Redo・通常 `:w` をガードし、移動・検索・ヤンクのみ許可（強制上書きは `:w!` / `:wq!`）。
+- **編集中バッファの Markdown 簡易プレビュー（`:mdpreview` / `:mdp`）(`vivivi-app`, `vivivi-gui`)**:
+  - ヘルプ用 Markdown プレビュー描画機構（TUI / GUI 共通）を再利用し、編集中の `.md` バッファを即座にプレビュー確認可能（GUI の `View -> Markdown Preview` メニューにも対応）。
+- **日英ドキュメント ＆ オフラインヘルプ同期 (`docs/`, `doc/help/`)**:
+  - `USER_GUIDE.md`, `SETTINGS_DESIGN.md`, `TODO.md`, `doc/help/basic.md` を最新仕様へ同期。
+
+---
+
 ## [0.9.27-beta] - 2026-12-03
 
 ### Added / Changed / Fixed

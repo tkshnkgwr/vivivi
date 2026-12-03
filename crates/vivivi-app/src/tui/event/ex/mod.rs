@@ -42,6 +42,37 @@ pub fn execute_ex_command(app: &mut App, cmd: &str) {
                 app.status_message = Some(format!("保存エラー: {e}"));
             }
         }
+        "w!" => {
+            if let Err(e) = app.save_file_force() {
+                app.status_message = Some(format!("強制保存エラー: {e}"));
+            }
+        }
+        "view" => {
+            app.set_read_only(true);
+            app.status_message =
+                Some("🔒 読み込み専用モード: ON (:view / 解除は :set noro)".to_string());
+        }
+        _ if trimmed.starts_with("view ") => {
+            let path_str = trimmed.strip_prefix("view ").unwrap_or("").trim();
+            if path_str.is_empty() {
+                app.set_read_only(true);
+                app.status_message =
+                    Some("🔒 読み込み専用モード: ON (:view / 解除は :set noro)".to_string());
+            } else {
+                let path = std::path::PathBuf::from(path_str);
+                match app.open_file(path) {
+                    Ok(()) => {
+                        app.set_read_only(true);
+                        app.status_message = Some(format!(
+                            "🔒 [RO] 読み込み専用で開きました: {path_str}（解除: :set noro）"
+                        ));
+                    }
+                    Err(e) => {
+                        app.status_message = Some(format!("ファイル読込エラー: {e}"));
+                    }
+                }
+            }
+        }
         "q" | "qa" | "qall" => {
             // カレントバッファおよび他タブのいずれかに未保存変更があれば終了を中断
             let has_modified_tab =
@@ -63,6 +94,14 @@ pub fn execute_ex_command(app: &mut App, cmd: &str) {
         "wq" | "x" => {
             if let Err(e) = app.save_file() {
                 app.status_message = Some(format!("保存エラー: {e}"));
+            } else {
+                app.remove_swap_file();
+                app.should_quit = true;
+            }
+        }
+        "wq!" | "x!" => {
+            if let Err(e) = app.save_file_force() {
+                app.status_message = Some(format!("強制保存エラー: {e}"));
             } else {
                 app.remove_swap_file();
                 app.should_quit = true;

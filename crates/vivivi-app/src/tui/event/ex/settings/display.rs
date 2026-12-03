@@ -29,6 +29,73 @@ pub(super) fn handle_display_set_command(app: &mut App, trimmed: &str) -> bool {
             true
         }
 
+        // --- 読み込み専用モード切替 (:set ro / :set noro / :set readonly / :set noreadonly) ---
+        "ro" | "set ro" | "se ro" | "readonly" | "set readonly" | "se readonly" => {
+            app.set_read_only(true);
+            app.status_message =
+                Some("🔒 読み込み専用モード: ON (:set ro / 解除は :set noro)".to_string());
+            true
+        }
+        "noro" | "set noro" | "se noro" | "noreadonly" | "set noreadonly" | "se noreadonly" => {
+            app.set_read_only(false);
+            app.status_message =
+                Some("読み込み専用モード: OFF（編集可能になりました）".to_string());
+            true
+        }
+        "ro!" | "set ro!" | "se ro!" | "readonly!" | "set readonly!" | "se readonly!" => {
+            let next = !app.is_read_only;
+            app.set_read_only(next);
+            app.status_message = Some(if next {
+                "🔒 読み込み専用モード: ON (:set ro)".to_string()
+            } else {
+                "読み込み専用モード: OFF（編集可能）".to_string()
+            });
+            true
+        }
+        "ro?" | "set ro?" | "se ro?" | "readonly?" | "set readonly?" | "se readonly?" => {
+            let state = if app.is_read_only {
+                "readonly"
+            } else {
+                "noreadonly"
+            };
+            app.status_message = Some(format!(
+                "{state} (読み込み専用モード: {})",
+                if app.is_read_only { "ON" } else { "OFF" }
+            ));
+            true
+        }
+
+        // --- 桁ルーラー表示切替 (:set ruler / :set noruler / :se ru / :se noru) ---
+        "ruler" | "set ruler" | "se ruler" | "ru" | "set ru" | "se ru" => {
+            app.show_ruler = true;
+            app.config.appearance.ruler = true;
+            app.status_message = Some("桁ルーラー表示: ON (:set ruler)".to_string());
+            true
+        }
+        "noruler" | "set noruler" | "se noruler" | "noru" | "set noru" | "se noru" => {
+            app.show_ruler = false;
+            app.config.appearance.ruler = false;
+            app.status_message = Some("桁ルーラー表示: OFF (:set noruler)".to_string());
+            true
+        }
+        "ruler!" | "set ruler!" | "se ruler!" | "ru!" | "set ru!" | "se ru!" => {
+            app.show_ruler = !app.show_ruler;
+            app.config.appearance.ruler = app.show_ruler;
+            app.status_message = Some(format!(
+                "桁ルーラー表示: {}",
+                if app.show_ruler { "ON" } else { "OFF" }
+            ));
+            true
+        }
+        "ruler?" | "set ruler?" | "se ruler?" | "ru?" | "set ru?" | "se ru?" => {
+            let state = if app.show_ruler { "ruler" } else { "noruler" };
+            app.status_message = Some(format!(
+                "{state} (桁ルーラー表示: {})",
+                if app.show_ruler { "ON" } else { "OFF" }
+            ));
+            true
+        }
+
         // --- テキスト折り返し切替 (:set wrap / :set nowrap / :se wrap / :se nowrap) ---
         "wrap" | "set wrap" | "se wrap" => {
             app.wrap = true;

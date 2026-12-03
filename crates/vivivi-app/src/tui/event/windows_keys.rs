@@ -93,6 +93,9 @@ pub fn handle_windows_shortcuts(app: &mut App, key: &AppKeyEvent) -> bool {
                     || mode == ViMode::VisualLine
                     || mode == ViMode::VisualBlock
                 {
+                    if app.guard_read_only() {
+                        return true;
+                    }
                     if let Some(text) = app.get_selected_text() {
                         app.set_clipboard_text(&text);
                         app.delete_selected_text();
@@ -106,25 +109,34 @@ pub fn handle_windows_shortcuts(app: &mut App, key: &AppKeyEvent) -> bool {
             KeyCode::Char('v') | KeyCode::Char('V') => {
                 let is_windows_preset = app.config.keymap.preset.eq_ignore_ascii_case("windows");
                 let is_insert = app.mode() == ViMode::Insert;
-                if (is_insert || is_windows_preset)
-                    && let Some(clip_text) = app.get_clipboard_text()
-                {
-                    app.insert_text_at_cursor(&clip_text);
-                    app.status_message = Some(format!(
-                        "{} 文字を貼り付けました",
-                        clip_text.chars().count()
-                    ));
-                    return true;
+                if is_insert || is_windows_preset {
+                    if app.guard_read_only() {
+                        return true;
+                    }
+                    if let Some(clip_text) = app.get_clipboard_text() {
+                        app.insert_text_at_cursor(&clip_text);
+                        app.status_message = Some(format!(
+                            "{} 文字を貼り付けました",
+                            clip_text.chars().count()
+                        ));
+                        return true;
+                    }
                 }
             }
             // Ctrl+Z: アンドゥ（取り消し）
             KeyCode::Char('z') | KeyCode::Char('Z') if app.mode() != ViMode::CommandLine => {
+                if app.guard_read_only() {
+                    return true;
+                }
                 app.buffer.undo();
                 app.status_message = Some("取り消し (Undo)".to_string());
                 return true;
             }
             // Ctrl+Y: リドゥ（やり直し）
             KeyCode::Char('y') | KeyCode::Char('Y') if app.mode() != ViMode::CommandLine => {
+                if app.guard_read_only() {
+                    return true;
+                }
                 app.buffer.redo();
                 app.status_message = Some("やり直し (Redo)".to_string());
                 return true;

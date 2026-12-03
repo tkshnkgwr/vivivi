@@ -266,6 +266,12 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
     }
 
     match trimmed {
+        // --- 編集中バッファの Markdown 簡易プレビュー (:mdpreview, :mdp) ---
+        "mdpreview" | "mdp" => {
+            app.open_markdown_preview();
+            true
+        }
+
         // --- 大容量軽量モード手動トグル (:largemode, :large) ---
         "largemode" | "large" => {
             let next = !app.is_large_file_mode;

@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [0.9.28-beta] - 2026-12-03
+
+### Added / Changed / Fixed
+- **Top Column Ruler Across TUI & GUI (`vivivi-app`, `vivivi-gui`)**:
+  - Added a horizontal-scroll-synchronized `----+----1----+----2...` column ruler at the top of normal and CSV editor panes in both TUI and GUI, highlighting the active cursor display column and showing the 1-based column number in the left gutter.
+  - Added `appearance.ruler` (default `true`) in `config.toml`, `:set ruler` / `:set noruler` (`:se ru` / `:se noru` / `:se ru!` / `:se ru?`), and GUI `View -> Column Ruler`.
+- **Read-Only Mode (`-R` / `:view` / `:set ro`) (`vivivi-app`, `vivivi-gui`)**:
+  - Added CLI `-R` / `--readonly` flag, `:view [file]` / `:set ro` / `:set noro` commands, and automatic detection of OS read-only file permissions.
+  - Added high-visibility `🔒 READ-ONLY` top banners (with a one-click `🔓 編集を許可` unlock button in GUI), `🔒 [RO]` status bar badges, and `🔒` tab title prefixes.
+  - Guarded insertions, deletions, pastes, Undo/Redo, and standard `:w` while permitting navigation, search, and yanking (override via `:w!` / `:wq!`).
+- **Quick Markdown Preview for Open Buffers (`:mdpreview` / `:mdp`) (`vivivi-app`, `vivivi-gui`)**:
+  - Reused the shared TUI/GUI help Markdown preview renderer to preview open Markdown buffers via `:mdpreview` / `:mdp` and GUI `View -> Markdown Preview`.
+- **Bilingual Docs & Offline Help Sync (`docs/`, `doc/help/`)**:
+  - Synchronized `USER_GUIDE.md`, `SETTINGS_DESIGN.md`, `TODO.md`, and `doc/help/basic.md`.
+
+---
+
 ## [0.9.27-beta] - 2026-12-03
 
 ### Added / Changed / Fixed

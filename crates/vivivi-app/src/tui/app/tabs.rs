@@ -17,6 +17,7 @@ impl App {
             tab.syntax_lang = self.syntax_lang;
             tab.scroll = self.scroll;
             tab.change_tracker = self.change_tracker.clone();
+            tab.is_read_only = self.is_read_only;
         }
     }
 
@@ -35,6 +36,7 @@ impl App {
             self.syntax_lang = tab.syntax_lang;
             self.scroll = tab.scroll;
             self.change_tracker = tab.change_tracker.clone();
+            self.is_read_only = tab.is_read_only;
             self.active_tab = index;
             if let Some(ref path) = self.file_path {
                 self.vi.current_file_path = path.to_string_lossy().to_string();

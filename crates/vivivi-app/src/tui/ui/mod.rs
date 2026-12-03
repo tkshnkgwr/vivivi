@@ -114,6 +114,26 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         tab_bar::render_tab_bar(frame, app, tb_area);
     }
 
+    // 読み込み専用モード時はエディタ直上に目立つ READ-ONLY バナーを表示
+    let (ro_banner_area, main_area) = if app.is_read_only && main_area.height > 2 {
+        let v = Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).split(main_area);
+        (Some(v[0]), v[1])
+    } else {
+        (None, main_area)
+    };
+    if let Some(banner_rect) = ro_banner_area {
+        let banner = ratatui::widgets::Paragraph::new(
+            " 🔒 READ-ONLY（読み込み専用モード）— 編集は保護されています（解除: :set noro / 強制保存: :w!）",
+        )
+        .style(
+            ratatui::style::Style::default()
+                .fg(ratatui::style::Color::White)
+                .bg(ratatui::style::Color::Rgb(150, 40, 45))
+                .add_modifier(ratatui::style::Modifier::BOLD),
+        );
+        frame.render_widget(banner, banner_rect);
+    }
+
     // アウトライン表示が有効な場合は画面左側にサイドペインを配置
     let (outline_area, editor_container) = if app.show_outline {
         let h_chunks = Layout::horizontal([
@@ -154,8 +174,12 @@ pub fn render(frame: &mut Frame, app: &mut App) {
 
     // アクティブウィンドウに合わせてスクロール調整
     let prefix_width = editor_prefix_width(app);
+    let ruler_rows =
+        usize::from((app.show_ruler || app.is_csv_active) && inner_active_editor_area.height > 1);
     let text_view_width = (inner_active_editor_area.width as usize).saturating_sub(prefix_width);
-    let text_view_height = inner_active_editor_area.height as usize;
+    let text_view_height = (inner_active_editor_area.height as usize)
+        .saturating_sub(ruler_rows)
+        .max(1);
     app.adjust_scroll(text_view_height, text_view_width);
 
     // 1. 各エディタウィンドウの描画 (バイナリモード時は HexView を描画)
@@ -276,7 +300,8 @@ fn set_terminal_cursor(
     }
 
     let cur = app.cursor_pos();
-    let screen_row = cur.line.saturating_sub(app.scroll.0);
+    let ruler_rows = usize::from((app.show_ruler || app.is_csv_active) && editor_area.height > 1);
+    let screen_row = cur.line.saturating_sub(app.scroll.0) + ruler_rows;
 
     // カレント行のカーソル表示カラム位置（全角2, 半角1, タブ幅）を計算
     let cur_visual_col = app.visual_col_at(cur.line, cur.col);

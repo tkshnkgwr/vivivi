@@ -69,6 +69,11 @@ impl ViviviGuiApp {
                             self.core.execute_ex("csv");
                             ui.close_menu();
                         }
+                        let mut ro_mode = self.core.is_read_only;
+                        if menu_toggle_item(ui, &mut ro_mode, "Read-Only Mode", ":set ro") {
+                            self.core.set_read_only(ro_mode);
+                            ui.close_menu();
+                        }
                         if menu_item(ui, "Clipboard History", "f6") {
                             self.core.show_clipboard_hist = !self.core.show_clipboard_hist;
                             ui.close_menu();
@@ -122,6 +127,19 @@ impl ViviviGuiApp {
                             ":set nu",
                         ) {
                             self.core.config.appearance.line_number = self.core.show_line_numbers;
+                            ui.close_menu();
+                        }
+                        if menu_toggle_item(
+                            ui,
+                            &mut self.core.show_ruler,
+                            "Column Ruler",
+                            ":set ru",
+                        ) {
+                            self.core.config.appearance.ruler = self.core.show_ruler;
+                            ui.close_menu();
+                        }
+                        if menu_item(ui, "Markdown Preview", ":mdpreview") {
+                            self.core.open_markdown_preview();
                             ui.close_menu();
                         }
                         if menu_toggle_item(
@@ -427,5 +445,57 @@ impl ViviviGuiApp {
                     }
                 });
             });
+
+        // 読み込み専用モード時はタブバー直下に一目で分かる READ-ONLY 警告バナーを表示
+        if self.core.is_read_only {
+            let banner_bg = if pal.is_dark {
+                Color32::from_rgb(115, 34, 42)
+            } else {
+                Color32::from_rgb(255, 232, 232)
+            };
+            let banner_fg = if pal.is_dark {
+                Color32::from_rgb(255, 238, 238)
+            } else {
+                Color32::from_rgb(155, 24, 32)
+            };
+            egui::TopBottomPanel::top("readonly_banner")
+                .exact_height(24.0)
+                .frame(
+                    Frame::NONE
+                        .fill(banner_bg)
+                        .stroke(egui::Stroke::new(1.0_f32, pal.accent_red))
+                        .inner_margin(egui::Margin::symmetric(10, 2)),
+                )
+                .show(ctx, |ui| {
+                    ui.horizontal_centered(|ui| {
+                        ui.label(
+                            egui::RichText::new(
+                                "🔒 読み込み専用モード (READ-ONLY) — 編集は保護されています（解除: :set noro / 強制保存: :w!）",
+                            )
+                            .color(banner_fg)
+                            .strong()
+                            .size(12.0),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui
+                                .add(
+                                    egui::Button::new(
+                                        egui::RichText::new("🔓 編集を許可")
+                                            .color(banner_fg)
+                                            .size(11.0),
+                                    )
+                                    .frame(true),
+                                )
+                                .clicked()
+                            {
+                                self.core.set_read_only(false);
+                                self.core.status_message = Some(
+                                    "読み込み専用モードを解除しました（編集可能）".to_string(),
+                                );
+                            }
+                        });
+                    });
+                });
+        }
     }
 }

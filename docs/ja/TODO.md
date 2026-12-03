@@ -392,10 +392,12 @@
   - [x] **Lv.2（大容量軽量モード）**: 閾値（5MB超 / 5万行超）で MiniMap・Tree-sitter・LSP・アウトライン・ChangeTracker・CSV全行幅再計算・クラッシュダンプ全行コピーを自動抑制し、`[LargeFile]` バッジを表示（`:largemode` / `:large` 手動切替対応）
   - [ ] **Lv.2.5（閲覧専用・遅延読み込み）**: 数百MB〜1GB超の巨大ログ向け `memmap2` ＋行オフセット索引による Read-Only 高速ビューアモード（既存の編集・Undo基盤へ影響を与えずに即時表示）
   - [ ] **Lv.3（完全編集対応）**: Piece Tree ＋ `memmap2` による 1GB 超の遅延読み込み・編集・Undo/Redo フル対応
-- [ ] **【共通 (Vim / ViVi)】 読み込み専用（Read-Only）モード（`-R` / `:view` / `:set ro`）**
-  - OS の読み取り専用属性ファイル自動検知、ステータスバーへの `[RO]` 表示、誤編集・通常 `:w` 保護（`:w!` 強制上書き・`:set noro` 解除対応）
-- [ ] **【おまけ・補助表示】 編集中 Markdown ファイルの簡易プレビュー（`:mdpreview` 等）**
-  - ヘルプ用 Markdown プレビュー描画機構を再利用し、印刷プレビュー感覚で編集中の `.md` を清書イメージで確認可能にする（優先度：低）
+- [x] **【共通 (Vim / ViVi)】 読み込み専用（Read-Only）モード（`-R` / `:view` / `:set ro`）**
+  - OS の読み取り専用属性ファイル自動検知、ステータスバーへの `🔒 [RO]` ＆上部 `READ-ONLY` 警告バナー表示、誤編集・通常 `:w` 保護（`:w!` 強制上書き・`:set noro` / ボタン解除対応）
+- [x] **【補助表示】 編集中 Markdown ファイルの簡易プレビュー（`:mdpreview` / `:mdp`）**
+  - ヘルプ用 Markdown プレビュー描画機構（TUI / GUI 共通）を再利用し、編集中の `.md` を清書イメージで確認可能（`m` キー／GUI ボタンで生 Markdown 切替対応）
+- [ ] **【後回し・印刷強化】 印刷・PDF 出力および印刷プレビューの本格強化（優先度：低）**
+  - 用紙サイズ（A4/B5/縦横）・余白・ヘッダー／フッター（ファイル名・日時・ページ番号）・日本語フォント埋め込み PDF 出力・カラー／構文ハイライト付き印刷・OS ネイティブ印刷ダイアログ連携への対応（現状の簡易プレビュー／PDF 出力から本格刷新する後回し枠）
 - [x] **【モダン拡張】 構文木ハイライト (Tree-sitter 統合)**
   - 多言語のAST（抽象構文木）解析エンジン `tree-sitter` クレートの統合（`vivivi-modes::treesitter::TreeSitterEngine`、対応 18 言語: Rust / C・C++ / Python / JS・TS / JSON / Markdown / SQL / PL・SQL / Java / HTML / Bash / Go / Ruby / TOML / PowerShell / YAML / XML / Batch）
   - ネストされたスコープ・括弧・識別子の正確なハイライト（現状の内蔵トークナイザーの上位互換・多層レイヤリング描画連携）

@@ -393,10 +393,12 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
   - [x] **Lv.2 (Large-File Lightweight Mode)**: Automatically throttle MiniMap, Tree-sitter, LSP, Outline, ChangeTracker, full-file CSV width scans, and full-buffer crash dump snapshots above a threshold (5MB / 50k lines) with a `[LargeFile]` status badge (manual toggle via `:largemode` / `:large`).
   - [ ] **Lv.2.5 (Read-Only Lazy Loading)**: Fast `memmap2` + line-offset index read-only viewer mode for multi-hundred-MB to 1GB+ logs without modifying the core editing/undo buffer.
   - [ ] **Lv.3 (Full Editing Support)**: Piece Tree + `memmap2` backend for 1GB+ lazy loading with full editing and Undo/Redo.
-- [ ] **[Common (Vim / ViVi)] Read-Only Mode (`-R` / `:view` / `:set ro`)**:
-  - Auto-detect OS read-only file attributes, display `[RO]` indicator in the status bar, and guard against accidental edits/writes (override via `:w!` or `:set noro`).
-- [ ] **[Optional Utility] Quick Markdown Preview for Open `.md` Buffers (`:mdpreview`)**:
-  - Reuse the help viewer's Markdown preview renderer as a lightweight print-preview-style modal for checking formatted `.md` files (Low priority).
+- [x] **[Common (Vim / ViVi)] Read-Only Mode (`-R` / `:view` / `:set ro`)**:
+  - Auto-detect OS read-only file attributes, display `🔒 [RO]` indicator & prominent top `READ-ONLY` banner, and guard against accidental edits/writes (override via `:w!` or `:set noro` / unlock button).
+- [x] **[Utility] Quick Markdown Preview for Open `.md` Buffers (`:mdpreview` / `:mdp`)**:
+  - Reuses the shared TUI/GUI help Markdown preview renderer to inspect open Markdown buffers in formatted view (toggleable with raw Markdown via `m` / GUI button).
+- [ ] **[Deferred Printing Overhaul] Full Print / PDF Export & Print Preview Upgrade (Low priority)**:
+  - Upgrade the current basic preview/PDF export with paper size & orientation (A4/B5, portrait/landscape), margins, customizable headers/footers (filename, timestamp, page numbers), embedded Japanese font PDF export, syntax-highlighted printing, and OS native print dialog integration (deferred).
 - [x] **[Modern Extension] Tree-sitter Syntax Engine Integration**
   - Integrate AST (Abstract Syntax Tree) parsing engine via `tree-sitter` crate (`vivivi-modes::treesitter::TreeSitterEngine`, supporting 18 languages: Rust, C/C++, Python, JS/TS, JSON, Markdown, SQL, PL/SQL, Java, HTML, Bash, Go, Ruby, TOML, PowerShell, YAML, XML, Batch).
   - Accurate contextual highlighting for nested scopes, blocks, and identifiers (collaborating with builtin tokenizers through layered rendering).

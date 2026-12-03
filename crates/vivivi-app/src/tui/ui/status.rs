@@ -181,6 +181,8 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
         String::new()
     };
 
+    let ro_badge = if app.is_read_only { " 🔒[RO]" } else { "" };
+
     let large_badge = if app.is_large_file_mode {
         " [LargeFile]"
     } else {
@@ -188,7 +190,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
     };
 
     let left_info = format!(
-        "{mode_str}{keisen_badge}{csv_badge}{large_badge}{hex_badge}{lsp_badge} {file_name}{modified_badge}"
+        "{mode_str}{ro_badge}{keisen_badge}{csv_badge}{large_badge}{hex_badge}{lsp_badge} {file_name}{modified_badge}"
     );
     let right_info = format!(
         "{update_badge}{enc_info} {}:{} | {percent}% ",

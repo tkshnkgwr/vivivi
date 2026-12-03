@@ -66,6 +66,27 @@ impl App {
     /// let _ = app.save_file();
     /// ```
     pub fn save_file(&mut self) -> Result<(), std::io::Error> {
+        self.save_file_with_force(false)
+    }
+
+    /// 読み込み専用モード（`is_read_only`）であっても強制的に上書き保存します (`:w!` 相当)。
+    ///
+    /// # Errors
+    /// I/O エラーまたは OS 権限により書き込みできない場合に [`std::io::Error`] を返します。
+    pub fn save_file_force(&mut self) -> Result<(), std::io::Error> {
+        self.save_file_with_force(true)
+    }
+
+    fn save_file_with_force(&mut self, force: bool) -> Result<(), std::io::Error> {
+        if self.is_read_only && !force {
+            let msg = "🔒 読み込み専用です（強制保存は :w!、解除は :set noro）";
+            self.status_message = Some(msg.to_string());
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                msg,
+            ));
+        }
+
         if self.config.editing.trim_on_save {
             let _ = self.trim_trailing_whitespace(None, vivivi_modes::trim::TrimKind::All);
         }
@@ -184,6 +205,8 @@ impl App {
         self.buffer = TextBuffer::from_text(&content);
         let is_large = Self::is_buffer_large(&self.buffer);
         self.is_large_file_mode = is_large;
+        let is_ro = Self::is_path_read_only(&path);
+        self.set_read_only(is_ro);
         if !is_large {
             let _ = self.buffer.load_undofile(&path);
         }
@@ -238,7 +261,22 @@ impl App {
         self.refresh_outline();
         self.current_smart_selection = None;
 
-        self.status_message = Some(if is_large {
+        self.status_message = Some(if is_ro && is_large {
+            format!(
+                "🔒 [RO] [LargeFile] 読み込み専用・大容量軽量モードで開きました [{}/{} / {}行]: {:?}",
+                self.encoding.name(),
+                self.newline.name(),
+                self.buffer.line_count(),
+                self.file_path
+            )
+        } else if is_ro {
+            format!(
+                "🔒 [RO] 読み込み専用ファイルとして開きました（解除: :set noro）[{}/{}]: {:?}",
+                self.encoding.name(),
+                self.newline.name(),
+                self.file_path
+            )
+        } else if is_large {
             format!(
                 "[LargeFile] 大容量軽量モードで開きました [{}/{} / {}行]: {:?}",
                 self.encoding.name(),

@@ -226,6 +226,9 @@ pub struct AppearanceConfig {
     /// 変更行ガター強調 (未保存:黄 / 保存済み:緑)
     #[serde(default = "default_true")]
     pub gutter_markers: bool,
+    /// エディタ上部桁ルーラー表示 (`----+----1----+----2...`)
+    #[serde(default = "default_true")]
+    pub ruler: bool,
     /// GUI 固有設定
     #[serde(default)]
     pub gui: AppearanceGuiConfig,
@@ -239,6 +242,7 @@ impl Default for AppearanceConfig {
             relative_number: false,
             wrap: false,
             gutter_markers: true,
+            ruler: true,
             gui: AppearanceGuiConfig::default(),
         }
     }
@@ -661,6 +665,7 @@ check_update = true            # 起動時の自動更新確認
 [appearance]
 theme = "tokyo-night"          # アクティブテーマ (themes/<name>.toml)
 line_number = true             # 行番号表示 (nu)
+ruler = true                   # 上部桁ルーラー表示 (ru)
 relative_number = false        # 相対行番号表示 (rnu)
 wrap = false                   # 右端折り返し (wrap)
 gutter_markers = true          # 変更行ガター強調 (未保存:黄 / 保存済み:緑)

@@ -60,6 +60,9 @@ impl App {
 
     /// 選択されているテキストをバッファから削除します。
     pub fn delete_selected_text(&mut self) {
+        if self.guard_read_only() {
+            return;
+        }
         let (anchor, cursor) = match self.mode() {
             ViMode::Visual | ViMode::VisualLine | ViMode::VisualBlock => {
                 if let Some(anchor) = self.cursor.anchor {
@@ -104,6 +107,9 @@ impl App {
 
     /// 現在のカーソル位置にテキストを直接挿入します。
     pub fn insert_text_at_cursor(&mut self, text: &str) {
+        if self.guard_read_only() {
+            return;
+        }
         let offset = self.buffer.cursor_to_position(self.cursor.pos);
         self.buffer.insert_text(offset, text);
         let new_offset = offset + text.chars().count();

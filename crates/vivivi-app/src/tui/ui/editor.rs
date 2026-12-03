@@ -70,7 +70,8 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
     };
 
     let total_lines = app.buffer.line_count();
-    let max_display_lines = area.height as usize;
+    let show_ruler = (app.show_ruler || app.is_csv_active) && area.height > 1;
+    let max_display_lines = (area.height as usize).saturating_sub(usize::from(show_ruler));
 
     // カーソル位置の対応括弧ペアを探索
     let cursor_offset = app.buffer.cursor_to_position(cur);
@@ -84,11 +85,83 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
 
     let mut lines_spans = Vec::new();
 
+    // 上部桁ルーラー行 (----+----1----+----2...) の描画
+    if show_ruler {
+        let prefix_w = super::editor_prefix_width(app);
+        let content_w = (area.width as usize).saturating_sub(prefix_w);
+        let ruler_scroll_col = if app.wrap { 0 } else { scroll.1 };
+        let active_col = if is_active {
+            let vcol = app.visual_col_at(cur.line, cur.col);
+            Some(if app.wrap {
+                vcol % content_w.max(1)
+            } else {
+                vcol
+            })
+        } else {
+            None
+        };
+        let ruler_bg = app.active_theme.ui.bg_statusline.to_ratatui();
+        let ruler_fg = app.active_theme.ui.fg_dimmed.to_ratatui();
+        let base_style = Style::default().fg(ruler_fg).bg(ruler_bg);
+
+        let mut ruler_spans = Vec::new();
+        if prefix_w > 0 {
+            let gutter_label = if let Some(c) = active_col {
+                if app.show_line_numbers {
+                    format!("{:>4} │", c + 1)
+                } else {
+                    " ".repeat(prefix_w)
+                }
+            } else {
+                " ".repeat(prefix_w)
+            };
+            ruler_spans.push(Span::styled(
+                gutter_label,
+                Style::default()
+                    .fg(Color::Yellow)
+                    .bg(ruler_bg)
+                    .add_modifier(Modifier::BOLD),
+            ));
+        }
+
+        let mut chunk = String::new();
+        for offset in 0..content_w {
+            let col_0based = ruler_scroll_col + offset;
+            let col_1based = col_0based + 1;
+            let ch = if col_1based.is_multiple_of(10) {
+                char::from_digit(((col_1based / 10) % 10) as u32, 10).unwrap_or('0')
+            } else if col_1based.is_multiple_of(5) {
+                '+'
+            } else {
+                '-'
+            };
+            if active_col == Some(col_0based) {
+                if !chunk.is_empty() {
+                    ruler_spans.push(Span::styled(std::mem::take(&mut chunk), base_style));
+                }
+                ruler_spans.push(Span::styled(
+                    ch.to_string(),
+                    Style::default()
+                        .fg(Color::Black)
+                        .bg(Color::Yellow)
+                        .add_modifier(Modifier::BOLD),
+                ));
+            } else {
+                chunk.push(ch);
+            }
+        }
+        if !chunk.is_empty() {
+            ruler_spans.push(Span::styled(chunk, base_style));
+        }
+        lines_spans.push(Line::from(ruler_spans));
+    }
+
     // アクティブな検索正規表現 (hlsearch)
     let active_search_re = app.active_search_regex();
 
     let mut line_idx = scroll.0;
-    while line_idx < total_lines && lines_spans.len() < max_display_lines {
+    let body_limit = max_display_lines + usize::from(show_ruler);
+    while line_idx < total_lines && lines_spans.len() < body_limit {
         // コード折り畳みによって隠されている行ならスキップ
         if app.vi.fold_manager.is_line_hidden(line_idx + 1) {
             line_idx += 1;

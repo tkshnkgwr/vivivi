@@ -51,7 +51,10 @@ impl CsvGridColors {
     }
 }
 
-/// CSV モード時のウィンドウ上部桁ルーラー（`----+----1----+----2...`）を描画します。
+/// エディタウィンドウ上部の桁ルーラー（`----+----1----+----2...`）を描画します。
+///
+/// `active_cursor_col` が指定された場合、現在のカーソル表示桁（0-based）をルーラー上で
+/// アクセントハイライトし、ガター欄にも 1-based の現在桁番号を表示します。
 #[allow(clippy::too_many_arguments)]
 pub(super) fn draw_csv_ruler(
     painter: &egui::Painter,
@@ -61,11 +64,25 @@ pub(super) fn draw_csv_ruler(
     ruler_height: f32,
     char_width: f32,
     scroll_col: usize,
+    active_cursor_col: Option<usize>,
     font_id: &FontId,
+    pal: &GuiPalette,
     colors: &CsvGridColors,
 ) {
     let ruler_rect = Rect::from_min_size(win_rect.min, Vec2::new(win_rect.width(), ruler_height));
     painter.rect_filled(ruler_rect, 0.0, colors.ruler_bg);
+
+    // ガター欄に現在の 1-based 桁番号を表示
+    if let Some(cur_col) = active_cursor_col {
+        let col_label = format!("{:>4}", cur_col + 1);
+        painter.text(
+            Pos2::new(win_rect.min.x + 6.0, ruler_rect.min.y),
+            Align2::LEFT_TOP,
+            col_label,
+            font_id.clone(),
+            pal.accent_yellow,
+        );
+    }
 
     // ガターと本文領域の境界縦線
     painter.line_segment(
@@ -96,10 +113,33 @@ pub(super) fn draw_csv_ruler(
     painter.text(
         Pos2::new(text_start_x, ruler_rect.min.y),
         Align2::LEFT_TOP,
-        ruler_text,
+        &ruler_text,
         font_id.clone(),
         colors.ruler_fg,
     );
+
+    // 現在カーソル桁の位置をルーラー上でハイライト
+    if let Some(cur_col) = active_cursor_col
+        && cur_col >= scroll_col
+        && cur_col < scroll_col + visible_cols
+    {
+        let offset = cur_col - scroll_col;
+        let hl_x = text_start_x + (offset as f32) * char_width;
+        let hl_rect = Rect::from_min_size(
+            Pos2::new(hl_x, ruler_rect.min.y),
+            Vec2::new(char_width, ruler_height),
+        );
+        painter.rect_filled(hl_rect, 0.0, pal.accent_yellow);
+        if let Some(ch) = ruler_text.as_bytes().get(offset).map(|&b| b as char) {
+            painter.text(
+                Pos2::new(hl_x, ruler_rect.min.y),
+                Align2::LEFT_TOP,
+                ch.encode_utf8(&mut [0u8; 4]),
+                font_id.clone(),
+                pal.bg_editor,
+            );
+        }
+    }
 
     // ルーラー下端の境界線
     painter.line_segment(
