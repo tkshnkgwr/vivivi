@@ -1,104 +1,9 @@
-//! 外部ツール、プレビュー、検索およびナビゲーションコマンド処理モジュール (`:grep`, `:diff`, `:tags`, `:todo` など)。
+//! 外部コマンドフィルター・空白削除・ToDo抽出・Diff・Grep 検索コマンド処理モジュール。
 
 use crate::tui::app::App;
 
-/// ツール・プレビュー・検索関連の ex コマンドを処理します。
-///
-/// コマンドを処理した場合は `true`、合致しなかった場合は `false` を返します。
-pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
-    // :hex または :binary
-    if trimmed == "hex" || trimmed == "binary" {
-        app.toggle_hex_mode();
-        return true;
-    }
-    if trimmed == "text" {
-        if app.is_hex_mode {
-            app.toggle_hex_mode();
-        } else {
-            app.status_message = Some("すでにテキストモードです".to_string());
-        }
-        return true;
-    }
-
-    // :lsp コマンド (:lsp start, :lsp stop, :lsp hover, :lsp def, :lsp diag)
-    if let Some(rest) = trimmed.strip_prefix("lsp") {
-        let rest = rest.trim();
-        if rest.starts_with("start") {
-            let cmd_part = rest.strip_prefix("start").unwrap_or("").trim();
-            let custom_cmd = if cmd_part.is_empty() {
-                None
-            } else {
-                Some(cmd_part)
-            };
-            app.start_lsp(custom_cmd);
-        } else if rest == "stop" {
-            app.stop_lsp();
-        } else if rest == "hover" {
-            app.request_lsp_hover();
-        } else if rest == "def" || rest == "definition" {
-            app.request_lsp_definition();
-        } else if rest == "comp" || rest == "completion" || rest == "complete" {
-            app.request_lsp_completion();
-        } else if rest == "diag" || rest == "diagnostics" {
-            app.lsp_show_diagnostics_panel = !app.lsp_show_diagnostics_panel;
-            app.status_message = Some(format!(
-                "LSP 診断情報パネル: {}",
-                if app.lsp_show_diagnostics_panel {
-                    "表示"
-                } else {
-                    "非表示"
-                }
-            ));
-        } else {
-            app.status_message = Some("使用法: :lsp [start|stop|hover|def|comp|diag]".to_string());
-        }
-        return true;
-    }
-
-    // :smartselect (Tree-sitter スマート選択拡大/縮小)
-    if let Some(rest) = trimmed.strip_prefix("smartselect") {
-        let rest = rest.trim();
-        if rest == "shrink" || rest == "prev" || rest == "-" {
-            app.shrink_smart_selection();
-        } else {
-            app.expand_smart_selection();
-        }
-        return true;
-    }
-
-    // :ast (Tree-sitter 構文木プレビュー表示またはスマート選択)
-    if let Some(rest) = trimmed.strip_prefix("ast") {
-        let rest = rest.trim();
-        if rest == "shrink" || rest == "prev" || rest == "-" {
-            app.shrink_smart_selection();
-        } else if rest == "expand" || rest == "+" {
-            app.expand_smart_selection();
-        } else {
-            // AST プレビュー（S 式ダンプ）を表示
-            app.update_treesitter();
-            if let Some(ref ts) = app.treesitter {
-                if let Some(sexp) = ts.to_sexp() {
-                    let mut lines = Vec::new();
-                    lines.push("=== Tree-sitter AST S-Expression ===".to_string());
-                    for line in sexp.lines() {
-                        lines.push(line.to_string());
-                    }
-                    app.preview_lines = lines;
-                    app.preview_is_print = false;
-                    app.show_preview = true;
-                    app.preview_scroll = 0;
-                    app.status_message = Some("構文木 (AST) プレビューを表示しました".to_string());
-                } else {
-                    app.status_message = Some("構文木が生成されていません".to_string());
-                }
-            } else {
-                app.status_message =
-                    Some("Tree-sitter 構文解析エンジンが利用できません".to_string());
-            }
-        }
-        return true;
-    }
-
+/// 外部コマンドパイプ、末尾空白削除、ToDo、差分比較、および Grep 検索コマンドを処理します。
+pub(super) fn handle(app: &mut App, trimmed: &str) -> bool {
     // :r !<cmd> または :read !<cmd>
     if let Some(cmd) = trimmed
         .strip_prefix("r !")
@@ -149,13 +54,6 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
                 app.status_message = Some(format!("フィルターエラー: {e}"));
             }
         }
-        return true;
-    }
-
-    // :cmdexec / :cmd (外部コマンド実行ダイアログ起動)
-    if trimmed == "cmdexec" || trimmed == "cmd" {
-        app.open_cmd_exec_dialog();
-        app.status_message = Some("外部コマンド実行ダイアログを開きました".to_string());
         return true;
     }
 
@@ -212,6 +110,7 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
         }
         return true;
     }
+
     // --- 外部コマンド実行・選択テキストパイプ連携 (:!, :w !) ---
     if let Some(cmd) = trimmed.strip_prefix("w !") {
         let cmd = cmd.trim();
@@ -267,87 +166,6 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
     }
 
     match trimmed {
-        // --- 編集中バッファの Markdown 簡易プレビュー (:mdpreview, :mdp) ---
-        "mdpreview" | "mdp" => {
-            app.open_markdown_preview();
-            true
-        }
-
-        // --- 大容量軽量モード手動トグル (:largemode, :large) ---
-        "largemode" | "large" => {
-            let next = !app.is_large_file_mode;
-            app.set_large_file_mode(next);
-            app.status_message = Some(if next {
-                "[LargeFile] 大容量軽量モード: 有効（MiniMap/Tree-sitter/LSP/変更追跡/アウトライン等を抑制）"
-                    .to_string()
-            } else {
-                "大容量軽量モード: 無効（通常モードへ復帰）".to_string()
-            });
-            true
-        }
-
-        // --- クラッシュダンプ集約保存 (:crashdump) ---
-        "crashdump" => {
-            match app.export_crash_dump(None) {
-                Ok(Some(path)) => {
-                    app.status_message = Some(format!(
-                        "未保存バッファを集約ダンプしました: {}",
-                        path.display()
-                    ));
-                }
-                Ok(None) => {
-                    app.status_message = Some("ダンプ対象の未保存バッファはありません".to_string());
-                }
-                Err(e) => {
-                    app.status_message = Some(format!("クラッシュダンプ保存エラー: {e}"));
-                }
-            }
-            true
-        }
-
-        // --- インラインCSV/TSVモードトグル (:csv, :tsv) ---
-        "csv" | "tsv" => {
-            let target_delim = if trimmed == "tsv" {
-                vivivi_modes::Delimiter::Tab
-            } else {
-                vivivi_modes::Delimiter::Comma
-            };
-            if app.is_csv_active && app.csv_mode.options.delimiter != target_delim {
-                app.csv_mode.options.delimiter = target_delim;
-                app.refresh_csv_widths();
-            } else {
-                app.is_csv_active = !app.is_csv_active;
-                if app.is_csv_active {
-                    app.csv_mode.options.delimiter = target_delim;
-                    app.refresh_csv_widths();
-                }
-            }
-            let status = if app.is_csv_active {
-                match app.csv_mode.options.delimiter {
-                    vivivi_modes::Delimiter::Comma => {
-                        "CSV モード: 有効 [CSV] (カンマ区切り表形式表示)"
-                    }
-                    vivivi_modes::Delimiter::Tab => "TSV モード: 有効 [CSV] (タブ区切り表形式表示)",
-                }
-            } else {
-                "CSV モード: 無効 (通常テキスト表示)"
-            };
-            app.status_message = Some(status.to_string());
-            true
-        }
-
-        // --- 罫線モードトグル (:keisen) ---
-        "keisen" => {
-            app.keisen_mode.toggle();
-            let status = if app.keisen_mode.is_active {
-                "罫線モード: 有効 [罫線] (Ctrl+矢印で描画・十字自動結合, F5で終了)"
-            } else {
-                "罫線モード: 無効"
-            };
-            app.status_message = Some(status.to_string());
-            true
-        }
-
         // --- ToDo抽出・一覧プレビュー (:todo, :undone) ---
         "todo" | "undone" => {
             let content = app.buffer.to_string();
@@ -459,64 +277,6 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
             } else {
                 app.status_message =
                     Some("ファイル名のないバッファはdifflogがありません".to_string());
-            }
-            true
-        }
-
-        // --- 2ペイン インラインファイラー (:filer [path], :explore [path]) ---
-        "filer" | "explore" => {
-            app.open_filer(None);
-            true
-        }
-        _ if trimmed.starts_with("filer ") || trimmed.starts_with("explore ") => {
-            let path_str = trimmed
-                .strip_prefix("filer ")
-                .or_else(|| trimmed.strip_prefix("explore "))
-                .unwrap_or("")
-                .trim();
-            let path = std::path::Path::new(path_str);
-            app.open_filer(Some(path));
-            true
-        }
-
-        // --- 印刷プレビュー (:preview [幅], :print [幅]) ---
-        cmd if cmd == "preview"
-            || cmd == "print"
-            || cmd.starts_with("preview ")
-            || cmd.starts_with("print ") =>
-        {
-            let width_arg = trimmed
-                .strip_prefix("preview")
-                .or_else(|| trimmed.strip_prefix("print"))
-                .unwrap_or("")
-                .trim();
-            if width_arg.is_empty() {
-                app.open_print_preview(None);
-            } else {
-                match width_arg.parse::<usize>() {
-                    Ok(cols) => {
-                        app.open_print_preview(Some(cols));
-                    }
-                    Err(_) => {
-                        app.status_message = Some(format!(
-                            "横幅の指定が不正です: '{width_arg}' (例: :preview 120)"
-                        ));
-                    }
-                }
-            }
-            true
-        }
-
-        // --- PDF直接出力 (:pdf [path]) ---
-        cmd if cmd == "pdf" || cmd.starts_with("pdf ") => {
-            let path_arg = trimmed.strip_prefix("pdf").unwrap_or("").trim();
-            let target = if path_arg.is_empty() {
-                None
-            } else {
-                Some(path_arg)
-            };
-            if let Err(e) = app.export_pdf(target) {
-                app.status_message = Some(format!("PDF出力エラー: {e}"));
             }
             true
         }
@@ -654,157 +414,6 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
                 app.status_message =
                     Some("有効な Grep 結果がありません (:grep で検索してください)".to_string());
             }
-            true
-        }
-
-        // --- タグジャンプ & タグ生成 (:tag <name>, :tags, :maketags, :tags gen) ---
-        _ if trimmed.starts_with("tag ") => {
-            let tag = trimmed
-                .strip_prefix("tag ")
-                .unwrap_or("")
-                .trim()
-                .to_string();
-            let res = app.vi.execute(
-                &vivivi_vi::ViCommand::TagJump(Some(tag)),
-                &mut app.buffer,
-                &mut app.cursor,
-            );
-            app.status_message = res.message;
-            true
-        }
-        "tags" => {
-            let res = app.vi.execute(
-                &vivivi_vi::ViCommand::ListTags,
-                &mut app.buffer,
-                &mut app.cursor,
-            );
-            app.status_message = res.message;
-            true
-        }
-        "maketags" | "tags gen" | "tags generate" => {
-            let pm = vivivi_modes::ProjectManager::new(".");
-            match pm.generate_tags() {
-                Ok(count) => {
-                    app.status_message = Some(format!(
-                        "tags ファイルを生成しました ({count} 件のシンボル)"
-                    ));
-                }
-                Err(e) => {
-                    app.status_message = Some(format!("tags 生成エラー: {e}"));
-                }
-            }
-            true
-        }
-
-        // --- マーク一覧表示 (:marks) ---
-        "marks" => {
-            let res = app.vi.execute(
-                &vivivi_vi::ViCommand::ListMarks,
-                &mut app.buffer,
-                &mut app.cursor,
-            );
-            app.status_message = res.message;
-            true
-        }
-
-        // --- 永続Undo手動保存 (:undofile) ---
-        "undofile" => {
-            if let Some(ref path) = app.file_path {
-                match app.buffer.save_undofile(path) {
-                    Ok(()) => {
-                        app.status_message = Some(format!(
-                            "永続 undofile を保存しました: .<filename>.undofile ({})",
-                            path.display()
-                        ));
-                    }
-                    Err(e) => {
-                        app.status_message = Some(format!("undofile 保存エラー: {e}"));
-                    }
-                }
-            } else {
-                app.status_message =
-                    Some("ファイル名のないバッファは undofile を保存できません".to_string());
-            }
-            true
-        }
-
-        // --- コード折り畳み自動検出 (:fold, :foldindent) ---
-        "fold" | "foldindent" => {
-            let content = app.buffer.to_string();
-            app.vi.fold_manager.compute_indent_folds(&content, 4);
-            let count = app.vi.fold_manager.folds.len();
-            app.status_message = Some(format!(
-                "コード折り畳み: {count} 箇所のブロックを検出しました (zc:閉じる, zo:開く, za:トグル)"
-            ));
-            true
-        }
-
-        // --- サイドバー / ファイルツリー (:tree, :Explore) ---
-        "tree" | "Explore" => {
-            app.toggle_tree_request = true;
-            app.status_message = Some("ファイルツリーの表示をトグルしました".to_string());
-            true
-        }
-
-        // --- プロジェクト可視化グラフ (:visualize, :graph) ---
-        "visualize" | "graph" => {
-            app.show_visualize_graph = !app.show_visualize_graph;
-            let status = if app.show_visualize_graph {
-                "プロジェクト可視化グラフを開きました (Esc でエディタに戻る)"
-            } else {
-                "プロジェクト可視化グラフを閉じました"
-            };
-            app.status_message = Some(status.to_string());
-            true
-        }
-
-        // --- 自動アップデート (:checkupdate, :update, :restart) ---
-        "checkupdate" | "checkup" => {
-            app.status_message = Some("🔄 アップデートを確認中...".to_string());
-            app.check_for_updates(true);
-            true
-        }
-        "update" | "upgrade" => {
-            if app.download_update() {
-                app.status_message =
-                    Some("🔄 新バージョンのダウンロードを開始しました...".to_string());
-            } else {
-                match app.update_status() {
-                    moult_update::UpdateStatus::ReadyToApply { ref release, .. } => {
-                        app.status_message = Some(format!(
-                            "✨ v{} はダウンロード済みです。反映するには ':restart' を実行してください",
-                            release.version
-                        ));
-                    }
-                    moult_update::UpdateStatus::Downloading { .. } => {
-                        app.status_message = Some("🔄 現在ダウンロード中です...".to_string());
-                    }
-                    _ => {
-                        app.status_message = Some(
-                            "利用可能な更新がありません。':checkupdate' で確認してください"
-                                .to_string(),
-                        );
-                    }
-                }
-            }
-            true
-        }
-        "restart" => match app.apply_update_and_restart() {
-            Ok(_) => true,
-            Err(e) => {
-                app.status_message = Some(format!("再起動エラー: {e}"));
-                true
-            }
-        },
-
-        // --- バージョン情報表示 (:version, :ver) ---
-        "version" | "ver" => {
-            let pkg_version = env!("CARGO_PKG_VERSION");
-            let os = std::env::consts::OS;
-            let arch = std::env::consts::ARCH;
-            app.status_message = Some(format!(
-                "vivivi v{pkg_version} ({os}/{arch}) - ViVi & OpenViVi Rust Rebuild"
-            ));
             true
         }
 

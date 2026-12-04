@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.0.3] - 2026-12-04
+
+### Changed / Refactored
+- **Modular Refactoring & Maintainability Improvements (`vivivi-gui`, `vivivi-app`, `vivivi-modes`)**:
+  - Split GUI modal rendering (`modals.rs`) into 4 focused submodules (`modals/{mod.rs, help_preview.rs, history_filer.rs, lsp_cmd.rs}`).
+  - Refactored GUI editor pane rendering (`canvas/editor_pane.rs`) with parameter/state structs (`PaneRenderParams`, `PaneGeometry`, `PaneRenderState`, `LineScratchBuffers`, `LineCellRenderContext`) and focused helpers, eliminating all `#[allow(clippy::too_many_arguments)]` across `canvas/` (`csv_grid.rs`, `cursor.rs`, `minimap.rs`) and the entire workspace.
+  - Split GUI public API integration tests (`gui_api.rs`) into 3 focused test suites (`gui_api.rs`, `gui_settings_and_sidebar.rs`, `gui_modals_and_parity.rs`), retaining all 39 tests.
+  - Split TUI tool Ex command handlers (`ex/tools.rs`) into 4 submodules (`tools/{mod.rs, lsp_and_ast.rs, diff_and_grep.rs, views_and_meta.rs}`).
+  - Split the Tree-sitter engine (`treesitter.rs`) into `treesitter/{mod.rs, highlight.rs}` with full public API compatibility.
+- **Safety, RustDoc Completeness & Line-Ending Policy (`vivivi-app`, `vivivi-gui`, `vivivi-modes`)**:
+  - Eliminated `.unwrap()` / `.expect()` on static regex compilation in `renumber.rs` and `todo.rs` using `LazyLock<Option<Regex>>`.
+  - Fixed all 3 `cargo doc` unresolved-link warnings and added missing `///` public RustDocs (`theme.rs`, `keisen/mod.rs`, `window_state.rs`) and `//!` module headers across 11 files (reaching 100.0% public item doc coverage).
+  - Added `.gitattributes` to enforce LF line endings (with CRLF reserved for `*.bat`, `*.cmd`, and `*.ps1`).
+
+---
+
 ## [1.0.2] - 2026-12-04
 
 ### Added / Fixed

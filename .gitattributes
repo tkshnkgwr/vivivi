@@ -1,0 +1,10 @@
+# デフォルトは LF に統一し、Windows 固有スクリプトやバイナリ資産の改行誤変換を防止する
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+*.png -text
+*.ico -text
+*.rgba -text

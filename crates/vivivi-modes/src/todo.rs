@@ -94,9 +94,8 @@ pub struct TodoItem {
     pub message: String,
 }
 
-static TODO_REGEX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(TODO|FIXME|BUG|UNDONE|HACK|XXX|NOTE)\s*[:\s\-]\s*(.*)$")
-        .expect("regex compile")
+static TODO_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(TODO|FIXME|BUG|UNDONE|HACK|XXX|NOTE)\s*[:\s\-]\s*(.*)$").ok()
 });
 
 /// 単一テキスト（エディタバッファ内容等）から ToDo アイテムを抽出します。
@@ -126,7 +125,7 @@ pub fn scan_buffer_todos(text: &str, file_name: Option<&str>) -> Vec<TodoItem> {
     let mut items = Vec::new();
 
     for (i, line) in text.lines().enumerate() {
-        if let Some(caps) = TODO_REGEX.captures(line) {
+        if let Some(caps) = TODO_REGEX.as_ref().and_then(|re| re.captures(line)) {
             let matched_tag = caps
                 .get(1)
                 .map(|m| m.as_str().to_uppercase())

@@ -10,22 +10,45 @@ use vivivi_vi::ViMode;
 use super::super::ViviviGuiApp;
 use super::helpers::draw_keisen_glyph;
 
+/// カーソル描画用パラメータ。
+pub(super) struct CursorRenderArgs<'a> {
+    /// GUI カラーパレット
+    pub pal: &'a crate::theme::GuiPalette,
+    /// 描画フォント
+    pub font_id: &'a FontId,
+    /// 表示行の文字配列
+    pub chars: &'a [char],
+    /// カーソル位置 (行, 表示マップ済み列)
+    pub cur: CursorPosition,
+    /// タブ幅
+    pub tab_width: usize,
+    /// カーソル左端の X 座標
+    pub cursor_x: f32,
+    /// カーソル行上端の Y 座標
+    pub cursor_row_y: f32,
+    /// 1半角文字あたりの幅 (px)
+    pub char_width: f32,
+    /// 行高さ (px)
+    pub line_height: f32,
+}
+
 impl ViviviGuiApp {
     /// 現在設定と操作モードに応じたカーソル矩形を描画し、スクリーン矩形を返します。
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn render_editor_cursor(
         &self,
         painter: &egui::Painter,
-        pal: &crate::theme::GuiPalette,
-        font_id: &FontId,
-        chars: &[char],
-        cur: CursorPosition,
-        tab_width: usize,
-        cursor_x: f32,
-        cursor_row_y: f32,
-        char_width: f32,
-        line_height: f32,
+        args: &CursorRenderArgs<'_>,
     ) -> Rect {
+        let pal = args.pal;
+        let font_id = args.font_id;
+        let chars = args.chars;
+        let cur = args.cur;
+        let tab_width = args.tab_width;
+        let cursor_x = args.cursor_x;
+        let cursor_row_y = args.cursor_row_y;
+        let char_width = args.char_width;
+        let line_height = args.line_height;
+
         let char_under_cursor = chars.get(cur.col).copied();
         let cursor_cell_cols = char_under_cursor
             .and_then(|c| {

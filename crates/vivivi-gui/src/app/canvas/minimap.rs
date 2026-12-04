@@ -7,20 +7,35 @@ use vivivi_app::LogicalRect;
 use super::super::ViviviGuiApp;
 use super::helpers::char_display_width;
 
+/// ミニマップ描画用パラメータ。
+pub(super) struct MinimapRenderArgs<'a> {
+    /// ミニマップの描画矩形
+    pub minimap_rect: Rect,
+    /// エディタ領域の高さ (px)
+    pub editor_height: f32,
+    /// 分割ウィンドウの論理矩形一覧
+    pub window_rects: &'a [(usize, LogicalRect)],
+    /// エディタ上下左右パディング (px)
+    pub padding: f32,
+    /// 行高さ (px)
+    pub line_height: f32,
+    /// ミニマップ幅 (px)
+    pub minimap_width: f32,
+    /// GUI カラーパレット
+    pub pal: &'a crate::theme::GuiPalette,
+}
+
 impl ViviviGuiApp {
     /// 右端ミニマップ領域の描画とクリック／ドラッグ操作を処理します。
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn render_minimap(
-        &mut self,
-        ui: &mut egui::Ui,
-        minimap_rect: Rect,
-        editor_height: f32,
-        window_rects: &[(usize, LogicalRect)],
-        padding: f32,
-        line_height: f32,
-        minimap_width: f32,
-        pal: &crate::theme::GuiPalette,
-    ) {
+    pub(super) fn render_minimap(&mut self, ui: &mut egui::Ui, args: &MinimapRenderArgs<'_>) {
+        let minimap_rect = args.minimap_rect;
+        let editor_height = args.editor_height;
+        let window_rects = args.window_rects;
+        let padding = args.padding;
+        let line_height = args.line_height;
+        let minimap_width = args.minimap_width;
+        let pal = args.pal;
+
         let active_win_h = window_rects
             .iter()
             .find(|(idx, _)| *idx == self.core.active_window)

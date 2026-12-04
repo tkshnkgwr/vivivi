@@ -1,3 +1,5 @@
+//! ターミナル UI（TUI）フロントエンド ＆ メインイベントループモジュール。
+
 pub mod app;
 pub mod clipboard;
 pub mod event;

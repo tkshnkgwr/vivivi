@@ -1,3 +1,5 @@
+//! Vi 各操作モード（挿入・置換・コマンドライン・ノーマル）のキー入力ハンドラモジュール。
+
 use super::ex::execute_ex_command;
 use super::*;
 

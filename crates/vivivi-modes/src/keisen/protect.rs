@@ -1,3 +1,5 @@
+//! 罫線枠保護編集（枠内挿入・削除・テキスト整列）モジュール。
+
 use super::*;
 use vivivi_core::TextBuffer;
 

@@ -1,3 +1,5 @@
+//! 画面分割ウィンドウ（水平・垂直分割・フォーカス移動・クローズ）管理モジュール。
+
 use super::App;
 use super::*;
 use crate::tui::window::{EditorWindow, SplitAxis};

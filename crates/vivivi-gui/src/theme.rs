@@ -16,22 +16,37 @@ pub fn to_color32(c: ThemeColor) -> Color32 {
 pub mod colors {
     use egui::Color32;
 
+    /// エディタ本文背景色
     pub const BG_EDITOR: Color32 = Color32::from_rgb(26, 27, 38);
+    /// パネル・サイドバー背景色
     pub const BG_PANEL: Color32 = Color32::from_rgb(22, 22, 30);
+    /// ステータスライン基準背景色
     pub const BG_STATUSLINE: Color32 = Color32::from_rgb(31, 35, 53);
+    /// 選択範囲背景色
     pub const BG_SELECTION: Color32 = Color32::from_rgb(40, 52, 87);
+    /// ホバー時背景色
     pub const BG_HOVER: Color32 = Color32::from_rgb(41, 46, 66);
+    /// アクティブ要素背景色
     pub const BG_ACTIVE: Color32 = Color32::from_rgb(65, 72, 104);
 
+    /// 通常テキスト前景色
     pub const FG_TEXT: Color32 = Color32::from_rgb(192, 202, 245);
+    /// 補助テキスト前景色
     pub const FG_DIMMED: Color32 = Color32::from_rgb(86, 95, 137);
+    /// 行番号前景色
     pub const FG_LINENUMBER: Color32 = Color32::from_rgb(59, 66, 97);
 
+    /// アクセントカラー（青）
     pub const ACCENT_BLUE: Color32 = Color32::from_rgb(122, 162, 247);
+    /// アクセントカラー（緑）
     pub const ACCENT_GREEN: Color32 = Color32::from_rgb(158, 206, 106);
+    /// アクセントカラー（紫）
     pub const ACCENT_PURPLE: Color32 = Color32::from_rgb(187, 154, 247);
+    /// アクセントカラー（黄）
     pub const ACCENT_YELLOW: Color32 = Color32::from_rgb(224, 175, 104);
+    /// アクセントカラー（赤）
     pub const ACCENT_RED: Color32 = Color32::from_rgb(247, 118, 142);
+    /// アクセントカラー（シアン）
     pub const ACCENT_CYAN: Color32 = Color32::from_rgb(125, 207, 255);
 }
 

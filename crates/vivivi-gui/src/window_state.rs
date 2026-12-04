@@ -67,13 +67,18 @@ impl Default for WindowState {
 /// 矩形領域（テスト・安全ガード計算用）
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RectBounds {
+    /// 左上 X 座標 (px)
     pub min_x: f32,
+    /// 左上 Y 座標 (px)
     pub min_y: f32,
+    /// 幅 (px)
     pub width: f32,
+    /// 高さ (px)
     pub height: f32,
 }
 
 impl RectBounds {
+    /// 座標とサイズから [`RectBounds`] を生成します。
     pub fn new(min_x: f32, min_y: f32, width: f32, height: f32) -> Self {
         Self {
             min_x,
@@ -83,14 +88,17 @@ impl RectBounds {
         }
     }
 
+    /// 右端 X 座標 (`min_x + width`) を返します。
     pub fn max_x(&self) -> f32 {
         self.min_x + self.width
     }
 
+    /// 下端 Y 座標 (`min_y + height`) を返します。
     pub fn max_y(&self) -> f32 {
         self.min_y + self.height
     }
 
+    /// 矩形面積（幅または高さが 0 以下の場合は 0.0）を返します。
     pub fn area(&self) -> f32 {
         if self.width > 0.0 && self.height > 0.0 {
             self.width * self.height

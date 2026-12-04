@@ -7,15 +7,15 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 /// 連番パターンの正規表現
-/// 1: `^\s*(\d+)([.)])\s+`  例: "  1. item", "2) item"
-/// 2: `^\s*\((\d+)\)\s+`   例: " (1) item"
-/// 3: `^\s*\[(\d+)\]\s+`   例: " [1] item"
-static RENUM_PATTERN_DOT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(\s*)(\d+)([.)])(\s+)").unwrap());
-static RENUM_PATTERN_PAREN: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(\s*)\((\d+)\)(\s+)").unwrap());
-static RENUM_PATTERN_BRACKET: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(\s*)\[(\d+)\](\s+)").unwrap());
+/// - 1: `^\s*(\d+)([.)])\s+` 例: "  1. item", "2) item"
+/// - 2: `^\s*\((\d+)\)\s+` 例: " (1) item"
+/// - 3: `^\s*\[(\d+)\]\s+` 例: " `[1]` item"
+static RENUM_PATTERN_DOT: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"^(\s*)(\d+)([.)])(\s+)").ok());
+static RENUM_PATTERN_PAREN: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"^(\s*)\((\d+)\)(\s+)").ok());
+static RENUM_PATTERN_BRACKET: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"^(\s*)\[(\d+)\](\s+)").ok());
 
 /// 複数行のリストテキスト内の連番を再付番します。
 ///
@@ -50,18 +50,24 @@ pub fn renumber_lines(lines: &[&str], start: usize, step: usize) -> Vec<String> 
 
     for &line in lines {
         let (indent, delim_info, rest, pat_type) =
-            if let Some(caps) = RENUM_PATTERN_DOT.captures(line) {
+            if let Some(caps) = RENUM_PATTERN_DOT.as_ref().and_then(|re| re.captures(line)) {
                 let indent = caps[1].to_string();
                 let delim = caps[3].to_string();
                 let space = caps[4].to_string();
                 let rest = line[caps[0].len()..].to_string();
                 (indent, format!("{delim}{space}"), rest, 0)
-            } else if let Some(caps) = RENUM_PATTERN_PAREN.captures(line) {
+            } else if let Some(caps) = RENUM_PATTERN_PAREN
+                .as_ref()
+                .and_then(|re| re.captures(line))
+            {
                 let indent = caps[1].to_string();
                 let space = caps[3].to_string();
                 let rest = line[caps[0].len()..].to_string();
                 (indent, space, rest, 1)
-            } else if let Some(caps) = RENUM_PATTERN_BRACKET.captures(line) {
+            } else if let Some(caps) = RENUM_PATTERN_BRACKET
+                .as_ref()
+                .and_then(|re| re.captures(line))
+            {
                 let indent = caps[1].to_string();
                 let space = caps[3].to_string();
                 let rest = line[caps[0].len()..].to_string();

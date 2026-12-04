@@ -1,3 +1,5 @@
+//! 罫線描画・消去および矩形枠結合ロジックモジュール。
+
 use super::*;
 use vivivi_core::TextBuffer;
 

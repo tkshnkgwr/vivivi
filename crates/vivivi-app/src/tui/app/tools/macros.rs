@@ -1,3 +1,5 @@
+//! テキスト整形・変換・文字種操作・Zen-Coding・動的マクロ補助モジュール。
+
 use super::super::App;
 use super::super::*;
 

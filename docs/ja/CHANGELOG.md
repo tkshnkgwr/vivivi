@@ -4,6 +4,22 @@
 
 ---
 
+## [1.0.3] - 2026-12-04
+
+### Changed / Refactored
+- **大規模モジュール分割リファクタリング ＆ 保守性向上 (`vivivi-gui`, `vivivi-app`, `vivivi-modes`)**:
+  - GUI モーダル描画 (`modals.rs`) を責務別に 4 分割（`modals/{mod.rs, help_preview.rs, history_filer.rs, lsp_cmd.rs}`）。
+  - GUI エディタペイン描画 (`canvas/editor_pane.rs`) を引数オブジェクト（`PaneRenderParams`, `PaneGeometry`, `PaneRenderState`, `LineScratchBuffers`, `LineCellRenderContext`）と機能別ヘルパーへ整理し、`canvas/`（`csv_grid.rs`, `cursor.rs`, `minimap.rs` 含む）およびワークスペース全体の `#[allow(clippy::too_many_arguments)]` を 0 件へ解消。
+  - GUI 公開 API 統合テスト (`gui_api.rs`) を機能別の 3 ファイル（`gui_api.rs`, `gui_settings_and_sidebar.rs`, `gui_modals_and_parity.rs`）へ分割（全 39 テスト維持）。
+  - TUI ツールコマンド処理 (`ex/tools.rs`) を 4 モジュール（`tools/{mod.rs, lsp_and_ast.rs, diff_and_grep.rs, views_and_meta.rs}`）へ分割。
+  - Tree-sitter 構文解析エンジン (`treesitter.rs`) を `treesitter/{mod.rs, highlight.rs}` へ 2 分割（公開 API 完全互換維持）。
+- **安全性・RustDoc・改行コードポリシーの改善 (`vivivi-app`, `vivivi-gui`, `vivivi-modes`)**:
+  - `renumber.rs` / `todo.rs` の静的正規表現コンパイルから `.unwrap()` / `.expect()` を排除し、`LazyLock<Option<Regex>>` へ安全化。
+  - `cargo doc --workspace --no-deps --document-private-items` のリンク警告 3 件を解消し、`theme.rs` / `keisen/mod.rs` / `window_state.rs` の公開要素 RustDoc（`///`）と 11 ファイルのモジュールヘッダ（`//!`）を補完（公開要素網羅率 100.0%）。
+  - `.gitattributes` を新規追加し、改行コードポリシー（LF 統一、`*.bat`/`*.cmd`/`*.ps1` のみ CRLF）を固定。
+
+---
+
 ## [1.0.2] - 2026-12-04
 
 ### Added / Fixed

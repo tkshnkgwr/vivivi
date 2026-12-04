@@ -514,7 +514,7 @@ impl AppConfig {
         Ok(())
     }
 
-    /// 旧 [editor] および [gutter] セクションが存在した場合、新体系へマッピングします。
+    /// 旧 `[editor]` および `[gutter]` セクションが存在した場合、新体系へマッピングします。
     fn apply_legacy_compat(&mut self) {
         if let Some(ref ed) = self.editor {
             self.editing.tab_width = ed.tab_width;

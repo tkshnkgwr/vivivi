@@ -1,3 +1,5 @@
+//! 20 言語対応のシンタックスハイライト用キーワード・型名判定テーブルモジュール。
+
 use super::SyntaxLang;
 
 pub(crate) fn is_keyword(word: &str, lang: SyntaxLang) -> bool {

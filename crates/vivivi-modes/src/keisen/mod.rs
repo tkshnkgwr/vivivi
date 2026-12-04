@@ -10,19 +10,31 @@ pub const KT_CODE_BEG: u32 = 0x2500;
 pub const KT_CODE_END: u32 = 0x254b;
 
 // --- 方向ビットマスク (2ビットずつ) ---
+/// 上方向の線種ビットマスク
 pub const KT_UP_MASK: u8 = 0xc0;
+/// 左方向の線種ビットマスク
 pub const KT_LEFT_MASK: u8 = 0x30;
+/// 下方向の線種ビットマスク
 pub const KT_DOWN_MASK: u8 = 0x0c;
+/// 右方向の線種ビットマスク
 pub const KT_RIGHT_MASK: u8 = 0x03;
 
 // --- 線種フラグ (太線 / 細線) ---
+/// 上方向・太線フラグ
 pub const KT_UP_THICK: u8 = 0x80;
+/// 上方向・細線フラグ
 pub const KT_UP_THIN: u8 = 0x40;
+/// 左方向・太線フラグ
 pub const KT_LEFT_THICK: u8 = 0x20;
+/// 左方向・細線フラグ
 pub const KT_LEFT_THIN: u8 = 0x10;
+/// 下方向・太線フラグ
 pub const KT_DOWN_THICK: u8 = 0x08;
+/// 下方向・細線フラグ
 pub const KT_DOWN_THIN: u8 = 0x04;
+/// 右方向・太線フラグ
 pub const KT_RIGHT_THICK: u8 = 0x02;
+/// 右方向・細線フラグ
 pub const KT_RIGHT_THIN: u8 = 0x01;
 
 /// 罫線の線種（細線 / 太線）。

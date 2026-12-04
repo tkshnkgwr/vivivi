@@ -272,6 +272,17 @@ impl ViviviGuiApp {
 
                 // 各分割ウィンドウを Painter で描画
                 let window_count = window_rects.len();
+                let pane_params = super::canvas::editor_pane::PaneRenderParams {
+                    window_count,
+                    pointer_input,
+                    font_id: &font_id,
+                    char_width,
+                    line_height,
+                    padding,
+                    total_lines,
+                    paren_positions,
+                    pal: &pal,
+                };
                 for (win_idx, lrect) in &window_rects {
                     let win_min = Pos2::new(
                         editor_rect.min.x + lrect.x as f32,
@@ -281,20 +292,9 @@ impl ViviviGuiApp {
                         win_min,
                         Vec2::new(lrect.width as f32, lrect.height as f32),
                     );
-                    if let Some(rect) = self.render_window_pane(
-                        ui,
-                        *win_idx,
-                        win_rect,
-                        window_count,
-                        pointer_input,
-                        &font_id,
-                        char_width,
-                        line_height,
-                        padding,
-                        total_lines,
-                        paren_positions,
-                        &pal,
-                    ) {
+                    if let Some(rect) =
+                        self.render_window_pane(ui, *win_idx, win_rect, &pane_params)
+                    {
                         active_cursor_screen_rect = Some(rect);
                     }
                 }
@@ -386,13 +386,15 @@ impl ViviviGuiApp {
                 if let Some(minimap_rect) = minimap_rect_opt {
                     self.render_minimap(
                         ui,
-                        minimap_rect,
-                        editor_rect.height(),
-                        &window_rects,
-                        padding,
-                        line_height,
-                        minimap_width,
-                        &pal,
+                        &super::canvas::minimap::MinimapRenderArgs {
+                            minimap_rect,
+                            editor_height: editor_rect.height(),
+                            window_rects: &window_rects,
+                            padding,
+                            line_height,
+                            minimap_width,
+                            pal: &pal,
+                        },
                     );
                 }
 

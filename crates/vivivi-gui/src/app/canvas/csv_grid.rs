@@ -129,25 +129,49 @@ pub(super) fn resolve_csv_grid_char_col(
     (raw_start + quote_offset + char_offset).min(raw_end)
 }
 
+/// エディタウィンドウ上部の桁ルーラー描画用パラメータ。
+pub(super) struct CsvRulerArgs<'a> {
+    /// ウィンドウ全体の描画矩形
+    pub win_rect: Rect,
+    /// ガター右端の X 座標
+    pub gutter_right_x: f32,
+    /// 本文テキスト開始の X 座標
+    pub text_start_x: f32,
+    /// ルーラー領域の高さ
+    pub ruler_height: f32,
+    /// 1半角文字あたりの幅 (px)
+    pub char_width: f32,
+    /// 横スクロール列オフセット
+    pub scroll_col: usize,
+    /// アクティブウィンドウの現在カーソル桁位置 (0-based)
+    pub active_cursor_col: Option<usize>,
+    /// 行番号表示が有効かどうか
+    pub show_line_numbers: bool,
+    /// 描画フォント
+    pub font_id: &'a FontId,
+    /// GUI カラーパレット
+    pub pal: &'a GuiPalette,
+    /// CSV グリッド配色セット
+    pub colors: &'a CsvGridColors,
+}
+
 /// エディタウィンドウ上部の桁ルーラー（`----+----1----+----2...`）を描画します。
 ///
 /// `active_cursor_col` が指定された場合、現在のカーソル表示桁（0-based）をルーラー上で
 /// アクセントハイライトし、ガター欄にも 1-based の現在桁番号を表示します。
-#[allow(clippy::too_many_arguments)]
-pub(super) fn draw_csv_ruler(
-    painter: &egui::Painter,
-    win_rect: Rect,
-    gutter_right_x: f32,
-    text_start_x: f32,
-    ruler_height: f32,
-    char_width: f32,
-    scroll_col: usize,
-    active_cursor_col: Option<usize>,
-    show_line_numbers: bool,
-    font_id: &FontId,
-    pal: &GuiPalette,
-    colors: &CsvGridColors,
-) {
+pub(super) fn draw_csv_ruler(painter: &egui::Painter, args: &CsvRulerArgs<'_>) {
+    let win_rect = args.win_rect;
+    let gutter_right_x = args.gutter_right_x;
+    let text_start_x = args.text_start_x;
+    let ruler_height = args.ruler_height;
+    let char_width = args.char_width;
+    let scroll_col = args.scroll_col;
+    let active_cursor_col = args.active_cursor_col;
+    let show_line_numbers = args.show_line_numbers;
+    let font_id = args.font_id;
+    let pal = args.pal;
+    let colors = args.colors;
+
     let ruler_rect = Rect::from_min_size(win_rect.min, Vec2::new(win_rect.width(), ruler_height));
     painter.rect_filled(ruler_rect, 0.0, colors.ruler_bg);
 
@@ -230,29 +254,64 @@ pub(super) fn draw_csv_ruler(
     );
 }
 
+/// CSV グリッドの 1 行描画用パラメータ。
+pub(super) struct CsvGridRowArgs<'a> {
+    /// CSV モード状態と整形ロジック
+    pub csv_mode: &'a CsvMode,
+    /// 全列共通のレイアウト情報
+    pub column_layouts: &'a [CsvColumnLayout],
+    /// 生の行文字列
+    pub raw_line: &'a str,
+    /// 行インデックス (0-based)
+    pub line_idx: usize,
+    /// 行上端の Y 座標
+    pub row_y: f32,
+    /// ガター右端の X 座標
+    pub gutter_right_x: f32,
+    /// 本文開始の X 座標
+    pub text_start_x: f32,
+    /// ウィンドウ右端の X 座標
+    pub win_right_x: f32,
+    /// 1半角文字あたりの幅 (px)
+    pub char_width: f32,
+    /// 行高さ (px)
+    pub line_height: f32,
+    /// 横スクロール列オフセット
+    pub scroll_col: usize,
+    /// Visual 選択列範囲（開始・終了含む）
+    pub col_selection: Option<(usize, usize)>,
+    /// 描画フォント
+    pub font_id: &'a FontId,
+    /// GUI カラーパレット
+    pub pal: &'a GuiPalette,
+    /// CSV グリッド配色セット
+    pub colors: &'a CsvGridColors,
+}
+
 /// CSV グリッド表示の1行分（ゼブラ背景・数値右寄せ／文字列左寄せセル・縦横グリッド線）を描画します。
-#[allow(clippy::too_many_arguments)]
 pub(super) fn draw_csv_grid_row<F>(
     painter: &egui::Painter,
-    csv_mode: &CsvMode,
-    column_layouts: &[CsvColumnLayout],
-    raw_line: &str,
-    line_idx: usize,
-    row_y: f32,
-    gutter_right_x: f32,
-    text_start_x: f32,
-    win_right_x: f32,
-    char_width: f32,
-    line_height: f32,
-    scroll_col: usize,
-    col_selection: Option<(usize, usize)>,
+    args: &CsvGridRowArgs<'_>,
     mut mark_search_matches: F,
-    font_id: &FontId,
-    pal: &GuiPalette,
-    colors: &CsvGridColors,
 ) where
     F: FnMut(&str, &mut [bool]),
 {
+    let csv_mode = args.csv_mode;
+    let column_layouts = args.column_layouts;
+    let raw_line = args.raw_line;
+    let line_idx = args.line_idx;
+    let row_y = args.row_y;
+    let gutter_right_x = args.gutter_right_x;
+    let text_start_x = args.text_start_x;
+    let win_right_x = args.win_right_x;
+    let char_width = args.char_width;
+    let line_height = args.line_height;
+    let scroll_col = args.scroll_col;
+    let col_selection = args.col_selection;
+    let font_id = args.font_id;
+    let pal = args.pal;
+    let colors = args.colors;
+
     let row_rect = Rect::from_min_size(
         Pos2::new(gutter_right_x, row_y),
         Vec2::new((win_right_x - gutter_right_x).max(0.0), line_height),

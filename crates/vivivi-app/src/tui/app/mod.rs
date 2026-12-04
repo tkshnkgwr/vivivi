@@ -1,3 +1,5 @@
+//! TUI / GUI 共通アプリケーション状態（[`App`]）の中核定義モジュール。
+
 use super::window::{EditorWindow, SplitAxis, WindowDirection, WindowTreeNode};
 use crate::types::{AppKeyEvent, LogicalRect};
 use std::path::PathBuf;
