@@ -348,6 +348,9 @@ impl ViviviGuiApp {
             self.active_theme = Theme::load_by_name(&backup.appearance.theme);
             if let Some(ctx) = ctx {
                 crate::theme::apply_theme(ctx, &self.active_theme);
+                self.needs_theme_reapply = false;
+            } else {
+                self.needs_theme_reapply = true;
             }
             self.syntax_cache.clear();
         }

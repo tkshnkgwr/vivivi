@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.0.2] - 2026-12-04
+
+### Added / Fixed
+- **Print Preview Key Handling & Configurable Column Width (`vivivi-app`, `vivivi-gui`)**:
+  - Fixed GUI print preview modal so `p`/`P` (PDF export), `j`/`k`/`d`/`u`/`g`/`G` scrolling, and bidirectional `ScrollArea` synchronization work consistently.
+  - Added configurable preview width (40–240 columns) via `:preview [width]` / `:print [width]`, `-`/`+` keys, and GUI toolbar controls (`-10`/`+10`/numeric input/presets), with horizontal scrolling and matching PDF export pagination.
+- **GUI/TUI Parity, Modal Isolation, Input & Rendering Fixes (`vivivi-app`, `vivivi-gui`, `vivivi-modes`)**:
+  - Fixed per-frame `surrender_focus` blocking input in `:cmd` (`show_cmd_exec_dialog`) and preview width inputs.
+  - Removed duplicate key handling and fixed double Y-offset calculation in GUI Hex Editor, adding dual Hex/ASCII cursor frames and auto-scrolling.
+  - Completed GUI 2-Pane Filer key forwarding, click/double-click actions, `[✓]` selection marks, scroll-to-cursor, clipboard paste actions, E37 unsaved protection in Recent modal, and `F1`/`F6`/`F7` toggle closing.
+  - Isolated `:graph`, LSP hover, and `:lsp diag` modals against input bleed-through, and synced GUI sidebar state with `show_outline`/`outline_focus`.
+  - Synced `:set` runtime changes before opening Preferences, restored `egui` theme visuals on `Esc`/`Ctrl+,` cancel, prioritized Insert-mode `Ctrl+,` for Zen-Coding, enforced Read-Only guards and `Ctrl+X` deduplication, blocked unhandled `Ctrl`/`Alt` character insertion, and wired `expand_tab`, `match_paren`, `appearance.ruler`, `invisibles.tab`, and `keymap.preset` UI.
+  - Fixed folded-line click/cursor offsets, GUI command-line/Migemo cursor and IME candidate positioning, `:set list` tab-expansion column mapping, GUI CSV cell click/selection and `:set nonu` ruler overlap, TUI `:set wrap` continuation indentation, status bar parity (TUI `[REC]` and GUI Hex/LSP/language/progress details), and large-file minimap skipping.
+
+---
+
 ## [1.0.1] - 2026-12-03
 
 ### Fixed / Added

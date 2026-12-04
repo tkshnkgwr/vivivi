@@ -5,7 +5,7 @@ use ratatui::{
     layout::Rect,
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Paragraph, Wrap},
+    widgets::{Block, Borders, Paragraph},
 };
 
 use crate::tui::app::App;
@@ -75,13 +75,16 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
 
     // カーソル位置の対応括弧ペアを探索
     let cursor_offset = app.buffer.cursor_to_position(cur);
-    let paren_positions =
+    let paren_positions = if app.config.editing.match_paren {
         vivivi_core::get_cursor_matching_paren(&app.buffer, cursor_offset).map(|(p1, p2)| {
             (
                 app.buffer.position_to_cursor(p1),
                 app.buffer.position_to_cursor(p2),
             )
-        });
+        })
+    } else {
+        None
+    };
 
     let mut lines_spans = Vec::new();
 
@@ -261,10 +264,34 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
             vivivi_modes::tokenize_line(&display_line, app.syntax_lang)
         };
 
-        // 各文字のベーススタイルを計算
+        // 各文字のベーススタイルを計算（:set list 展開時は元文字インデックスから展開後範囲へマッピング）
+        let tab_w_setting = app.tab_width.max(1);
+        let orig_to_disp = if inv_info.is_some() {
+            Some(vivivi_modes::map_original_to_invisible_ranges(
+                &display_line,
+                tab_w_setting,
+                &app.list_chars_config,
+            ))
+        } else {
+            None
+        };
         let chars: Vec<char> = processed_line.chars().collect();
-        let mut styles: Vec<Style> = Vec::with_capacity(chars.len());
+        let default_text_style = Style::default().fg(app.active_theme.ui.fg_text.to_ratatui());
+        let mut styles: Vec<Style> = vec![default_text_style; chars.len()];
+        let apply_orig_range_style = |styles: &mut [Style], orig_col: usize, st: Style| {
+            if let Some(ref map) = orig_to_disp {
+                if let Some(&(ds, de)) = map.get(orig_col) {
+                    let end = de.min(styles.len());
+                    for s in styles.iter_mut().take(end).skip(ds) {
+                        *s = st;
+                    }
+                }
+            } else if orig_col < styles.len() {
+                styles[orig_col] = st;
+            }
+        };
 
+        let mut orig_idx = 0usize;
         for token in tokens {
             let token_style = match token.token_type {
                 vivivi_modes::TokenType::Keyword => Style::default()
@@ -285,18 +312,12 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
                 vivivi_modes::TokenType::Punctuation => {
                     Style::default().fg(app.active_theme.syntax.operator.to_ratatui())
                 }
-                vivivi_modes::TokenType::Text => {
-                    Style::default().fg(app.active_theme.ui.fg_text.to_ratatui())
-                }
+                vivivi_modes::TokenType::Text => default_text_style,
             };
             for _ in token.text.chars() {
-                styles.push(token_style);
+                apply_orig_range_style(&mut styles, orig_idx, token_style);
+                orig_idx += 1;
             }
-        }
-
-        // 不可視文字で文字数が増減した場合のスタイル長調整
-        if inv_info.is_some() {
-            styles.resize(chars.len(), Style::default().fg(Color::DarkGray));
         }
 
         // カレント行の背景色
@@ -336,9 +357,7 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
                 let start_col = display_line[..m.start()].chars().count();
                 let end_col = display_line[..m.end()].chars().count();
                 for col_idx in start_col..end_col {
-                    if col_idx < styles.len() {
-                        styles[col_idx] = hl_style;
-                    }
+                    apply_orig_range_style(&mut styles, col_idx, hl_style);
                 }
             }
         }
@@ -350,11 +369,11 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
                 .fg(Color::White)
                 .add_modifier(Modifier::BOLD);
 
-            if pos1.line == line_idx && pos1.col < styles.len() {
-                styles[pos1.col] = paren_style;
+            if pos1.line == line_idx {
+                apply_orig_range_style(&mut styles, pos1.col, paren_style);
             }
-            if pos2.line == line_idx && pos2.col < styles.len() {
-                styles[pos2.col] = paren_style;
+            if pos2.line == line_idx {
+                apply_orig_range_style(&mut styles, pos2.col, paren_style);
             }
         }
 
@@ -368,22 +387,24 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
                 let sel_style = Style::default()
                     .bg(app.active_theme.ui.bg_selection.to_ratatui())
                     .fg(app.active_theme.ui.fg_text.to_ratatui());
+                let orig_len = orig_to_disp
+                    .as_ref()
+                    .map(|m| m.len())
+                    .unwrap_or(styles.len());
 
                 match mode {
                     ViMode::VisualBlock => {
                         let min_col = anchor.col.min(cur.col);
                         let max_col = anchor.col.max(cur.col);
-                        for (col_idx, st) in styles.iter_mut().enumerate() {
-                            if col_idx >= min_col && col_idx <= max_col {
-                                *st = sel_style;
-                            }
+                        for col_idx in min_col..=max_col.min(orig_len.saturating_sub(1)) {
+                            apply_orig_range_style(&mut styles, col_idx, sel_style);
                         }
                     }
                     ViMode::VisualLine => {
                         styles.fill(sel_style);
                     }
                     ViMode::Visual => {
-                        for (col_idx, st) in styles.iter_mut().enumerate() {
+                        for col_idx in 0..orig_len {
                             let in_selection = if min_line == max_line {
                                 let min_col = anchor.col.min(cur.col);
                                 let max_col = anchor.col.max(cur.col);
@@ -406,7 +427,7 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
                                 true
                             };
                             if in_selection {
-                                *st = sel_style;
+                                apply_orig_range_style(&mut styles, col_idx, sel_style);
                             }
                         }
                     }
@@ -415,7 +436,7 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
             }
         }
 
-        // 行スパンの構築（水平スクロール適用）
+        // 行スパンの構築（水平スクロールまたは行番号インデント維持折り返し適用）
         let base_bg = if is_current_line {
             Style::default().bg(Color::Rgb(30, 35, 45))
         } else {
@@ -429,12 +450,14 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
         row_spans.push(Span::styled(gutter_sym, gutter_style));
         row_spans.push(Span::styled(" ", base_bg));
 
+        let prefix_w = super::editor_prefix_width(app);
+        let content_w = (area.width as usize).saturating_sub(prefix_w).max(1);
         let scroll_x = if app.wrap { 0 } else { scroll.1 };
-        let mut visual_x = 0;
+        let mut visual_x = 0usize;
+        let mut local_col = 0usize;
         let mut cur_chunk = String::new();
         let mut cur_style = Style::default();
         let mut chunk_has_started = false;
-        let tab_w_setting = app.tab_width.max(1);
 
         for (i, &ch) in chars.iter().enumerate() {
             let ch_w = if ch == '\t' {
@@ -443,9 +466,22 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
                 unicode_width::UnicodeWidthChar::width(ch).unwrap_or(1)
             };
 
+            if app.wrap && local_col > 0 && local_col + ch_w > content_w {
+                if !cur_chunk.is_empty() {
+                    row_spans.push(Span::styled(std::mem::take(&mut cur_chunk), cur_style));
+                }
+                lines_spans.push(Line::from(std::mem::take(&mut row_spans)));
+                if lines_spans.len() >= body_limit {
+                    break;
+                }
+                row_spans.push(Span::styled(" ".repeat(prefix_w), base_bg));
+                local_col = 0;
+                chunk_has_started = false;
+            }
+
             let char_end_x = visual_x + ch_w;
 
-            if char_end_x <= scroll_x {
+            if !app.wrap && char_end_x <= scroll_x {
                 // スクロール開始位置より前はスキップ
                 visual_x = char_end_x;
                 continue;
@@ -457,7 +493,7 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
                 chunk_has_started = true;
             }
 
-            let render_w = if visual_x < scroll_x {
+            let render_w = if !app.wrap && visual_x < scroll_x {
                 char_end_x - scroll_x
             } else {
                 ch_w
@@ -471,7 +507,7 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
 
             if ch == '\t' {
                 cur_chunk.push_str(&" ".repeat(render_w));
-            } else if visual_x < scroll_x {
+            } else if !app.wrap && visual_x < scroll_x {
                 // スクロール境界を跨ぐ全角文字の左半分（欠けた部分）を半角スペースで補填
                 cur_chunk.push_str(&" ".repeat(render_w));
             } else {
@@ -479,13 +515,17 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
             }
 
             visual_x = char_end_x;
+            local_col += ch_w;
         }
 
-        if !cur_chunk.is_empty() {
-            row_spans.push(Span::styled(cur_chunk, cur_style));
+        if lines_spans.len() < body_limit {
+            if !cur_chunk.is_empty() {
+                row_spans.push(Span::styled(cur_chunk, cur_style));
+            }
+            if !row_spans.is_empty() {
+                lines_spans.push(Line::from(row_spans));
+            }
         }
-
-        lines_spans.push(Line::from(row_spans));
         line_idx += 1;
     }
 
@@ -497,9 +537,6 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
         )));
     }
 
-    let mut paragraph = Paragraph::new(lines_spans);
-    if app.wrap {
-        paragraph = paragraph.wrap(Wrap { trim: false });
-    }
+    let paragraph = Paragraph::new(lines_spans);
     frame.render_widget(paragraph, area);
 }

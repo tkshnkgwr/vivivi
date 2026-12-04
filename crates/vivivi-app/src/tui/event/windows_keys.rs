@@ -158,8 +158,10 @@ pub fn handle_windows_shortcuts(app: &mut App, key: &AppKeyEvent) -> bool {
                 }
                 return true;
             }
-            // Ctrl+,: 設定画面の起動 (:preferences)
-            KeyCode::Char(',') if app.mode() != ViMode::CommandLine => {
+            // Ctrl+,: 設定画面の起動 (:preferences; Insertモードでは Zen-Coding 展開を優先)
+            KeyCode::Char(',')
+                if app.mode() != ViMode::CommandLine && app.mode() != ViMode::Insert =>
+            {
                 app.open_preferences_dialog();
                 app.status_message = Some("設定画面を開きます".to_string());
                 return true;

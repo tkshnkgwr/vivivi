@@ -7,7 +7,7 @@ use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 use vivivi_modes::lsp::DiagnosticSeverity;
 
 use crate::tui::app::App;
@@ -29,7 +29,7 @@ pub fn render_lsp_hover(frame: &mut Frame, app: &App, size: Rect) {
         height: popup_height.min(size.height),
     };
 
-    frame.render_widget(Clear, popup_area);
+    super::clear_modal_area(frame, popup_area);
 
     let block = Block::default()
         .borders(Borders::ALL)
@@ -55,7 +55,7 @@ pub fn render_lsp_diagnostics(frame: &mut Frame, app: &App, size: Rect) {
     }
 
     let diags = if let (Some(mgr), Some(path)) = (&app.lsp_manager, &app.file_path) {
-        let uri = format!("file:///{}", path.to_string_lossy().replace('\\', "/"));
+        let uri = crate::tui::app::path_to_file_uri(path);
         mgr.get_diagnostics(&uri).unwrap_or(&[])
     } else {
         &[]
@@ -71,7 +71,7 @@ pub fn render_lsp_diagnostics(frame: &mut Frame, app: &App, size: Rect) {
         height: popup_height.min(size.height),
     };
 
-    frame.render_widget(Clear, popup_area);
+    super::clear_modal_area(frame, popup_area);
 
     let block = Block::default()
         .borders(Borders::ALL)

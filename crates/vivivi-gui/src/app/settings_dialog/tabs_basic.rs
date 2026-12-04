@@ -210,6 +210,10 @@ impl ViviviGuiApp {
                 "相対行番号を表示する (Relative Numbers / :set relativenumber)",
             );
             ui.checkbox(
+                &mut self.settings_dialog.draft_config.appearance.ruler,
+                "上部桁ルーラーを表示する (Ruler / :set ruler)",
+            );
+            ui.checkbox(
                 &mut self.settings_dialog.draft_config.appearance.wrap,
                 "画面端で折り返す (Word Wrap / :set wrap)",
             );

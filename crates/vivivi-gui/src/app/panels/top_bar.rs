@@ -80,6 +80,7 @@ impl ViviviGuiApp {
                         }
                         ui.separator();
                         if menu_item(ui, "Preferences...", "ctrl-,") {
+                            self.core.sync_runtime_to_config();
                             self.settings_dialog.open(&self.core.config);
                             ui.close_menu();
                         }

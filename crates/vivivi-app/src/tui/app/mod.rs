@@ -28,6 +28,7 @@ mod dialogs_and_config;
 mod editing_ops;
 mod files;
 mod lsp_treesitter;
+pub use lsp_treesitter::path_to_file_uri;
 pub mod process;
 mod tabs;
 pub mod tools;
@@ -164,6 +165,10 @@ pub struct App {
     pub show_preview: bool,
     pub preview_lines: Vec<String>,
     pub preview_scroll: usize,
+    /// 印刷プレビューおよび PDF 出力時の 1 行あたり桁数（既定 80、40〜240）
+    pub preview_columns: usize,
+    /// 現在表示中のプレビューが `:preview` / `:print` による印刷プレビューかどうか
+    pub preview_is_print: bool,
 
     // --- 2ペイン ファイラー (:filer) ---
     pub show_filer: bool,
@@ -557,6 +562,8 @@ impl App {
             show_preview: false,
             preview_lines: Vec::new(),
             preview_scroll: 0,
+            preview_columns: vivivi_modes::PrintSettings::default().columns_per_line,
+            preview_is_print: false,
 
             show_filer: false,
             filer: None,
@@ -765,6 +772,7 @@ impl App {
                 self.preview_lines = preview_str.lines().map(|s| s.to_string()).collect();
                 self.show_preview = true;
                 self.preview_scroll = 0;
+                self.preview_is_print = true;
             }
         }
     }

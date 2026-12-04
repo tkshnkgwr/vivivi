@@ -119,6 +119,18 @@ pub struct ViviviGuiApp {
     pub visualize_graph: Option<crate::visualize::ForceGraph>,
     /// マウス左ドラッグ選択中の分割ウィンドウインデックス
     pub(crate) mouse_drag_window: Option<usize>,
+    /// 直近フレームで GUI プレビューモーダルへ反映済みのスクロール行オフセット
+    pub(crate) last_preview_scroll: Option<usize>,
+    /// 直近フレームで GUI ヘルプモーダルへ反映済みのスクロール行オフセット
+    pub(crate) last_help_scroll: Option<usize>,
+    /// 直近フレームで egui 側ウィジェットがキーボード入力を要求しているか（DragValue 手入力等の保護）
+    pub(crate) egui_wants_keyboard: bool,
+    /// 直近フレームで GUI Hex エディタへ反映済みのカーソル行（自動スクロール追従用）
+    pub(crate) last_hex_cursor_row: Option<usize>,
+    /// 設定キャンセル等で egui テーマビジュアルの再適用が必要か
+    pub(crate) needs_theme_reapply: bool,
+    /// 直近フレームで描画されたコマンドライン / Migemo 入力カーソルのスクリーン矩形（IME 位置通知用）
+    pub(crate) last_cmdline_cursor_rect: Option<Rect>,
 }
 
 impl ViviviGuiApp {
@@ -197,6 +209,12 @@ impl ViviviGuiApp {
             async_tree,
             visualize_graph: None,
             mouse_drag_window: None,
+            last_preview_scroll: None,
+            last_help_scroll: None,
+            egui_wants_keyboard: false,
+            last_hex_cursor_row: None,
+            needs_theme_reapply: false,
+            last_cmdline_cursor_rect: None,
         }
     }
 
@@ -286,6 +304,10 @@ impl ViviviGuiApp {
             self.core.outline_focus = false;
             self.core.toggle_outline_request = false;
         }
+
+        // GUI版はサイドバーでアウトラインを描画するため、TUI用のアウトラインフォーカスロックを抑止し状態を同期
+        self.core.show_outline = self.sidebar_open && self.sidebar_tab == SidebarTab::Outline;
+        self.core.outline_focus = false;
     }
 }
 
@@ -300,6 +322,10 @@ impl eframe::App for ViviviGuiApp {
                 vivivi_app::theme::Theme::load_by_name(&self.core.config.appearance.theme);
             crate::theme::apply_theme(ctx, &self.active_theme);
             self.syntax_cache.clear();
+            self.needs_theme_reapply = false;
+        } else if self.needs_theme_reapply {
+            crate::theme::apply_theme(ctx, &self.active_theme);
+            self.needs_theme_reapply = false;
         }
         if self.minimap_open != self.core.config.appearance.gui.show_minimap {
             self.minimap_open = self.core.config.appearance.gui.show_minimap;
@@ -361,9 +387,11 @@ impl eframe::App for ViviviGuiApp {
                 self.window_state.height = rect.height();
             }
         }
-        // 設定ダイアログが開いていない通常編集時は、egui ウィジェット（ボタン等）のフォーカスを解放し、
-        // 上下左右矢印キーや Tab キーが egui のウィジェット間移動に奪われるのを防止する
+        // テキスト入力系モーダル（設定・外部コマンド・プレビュー横幅）が開いていない通常編集時は、
+        // egui ウィジェット（ボタン等）のフォーカスを解放し、矢印キーや Tab キーが奪われるのを防止する
         if !self.settings_dialog.is_open
+            && !self.core.show_cmd_exec_dialog
+            && !self.core.show_preview
             && let Some(focused_id) = ctx.memory(|m| m.focused())
         {
             ctx.memory_mut(|m| m.surrender_focus(focused_id));

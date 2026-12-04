@@ -4,6 +4,9 @@ use super::*;
 impl App {
     /// 編集中バッファをスワップファイル（`.<filename>.swp`）に保存します。
     pub fn save_swap_file(&self) {
+        if !self.config.general.crash_recovery {
+            return;
+        }
         if let Some(ref path) = self.file_path
             && self.buffer.is_modified()
         {

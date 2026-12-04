@@ -164,7 +164,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
         if mgr.is_running() {
             let sname = mgr.server_name().unwrap_or("LSP");
             let diags_count = if let Some(ref path) = app.file_path {
-                let uri = format!("file:///{}", path.to_string_lossy().replace('\\', "/"));
+                let uri = crate::tui::app::path_to_file_uri(path);
                 mgr.get_diagnostics(&uri).map(|d| d.len()).unwrap_or(0)
             } else {
                 0
@@ -189,8 +189,10 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
         ""
     };
 
+    let rec_badge = if app.is_recording_macro { " [REC]" } else { "" };
+
     let left_info = format!(
-        "{mode_str}{ro_badge}{keisen_badge}{csv_badge}{large_badge}{hex_badge}{lsp_badge} {file_name}{modified_badge}"
+        "{mode_str}{ro_badge}{keisen_badge}{csv_badge}{large_badge}{rec_badge}{hex_badge}{lsp_badge} {file_name}{modified_badge}"
     );
     let right_info = format!(
         "{update_badge}{enc_info} {}:{} | {percent}% ",

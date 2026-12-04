@@ -343,11 +343,13 @@ pub(super) fn handle_display_set_command(app: &mut App, trimmed: &str) -> bool {
         }
         "set bg=dark" | "se bg=dark" | "set background=dark" | "se background=dark" => {
             app.config.appearance.theme = "tokyo-night".to_string();
+            app.active_theme = crate::theme::Theme::load_by_name("tokyo-night");
             app.status_message = Some("背景明暗を設定しました: dark (tokyo-night)".to_string());
             true
         }
         "set bg=light" | "se bg=light" | "set background=light" | "se background=light" => {
             app.config.appearance.theme = "vivivi-light".to_string();
+            app.active_theme = crate::theme::Theme::load_by_name("vivivi-light");
             app.status_message = Some("背景明暗を設定しました: light (vivivi-light)".to_string());
             true
         }

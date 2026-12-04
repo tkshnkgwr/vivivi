@@ -33,7 +33,7 @@ fn syntax_lang_to_lsp_id(lang: SyntaxLang) -> &'static str {
 }
 
 /// ローカルファイルパスを LSP 用 `file://` URI 文字列に変換します。
-fn path_to_file_uri(path: &Path) -> String {
+pub fn path_to_file_uri(path: &Path) -> String {
     let norm = path.to_string_lossy().replace('\\', "/");
     if norm.starts_with('/') {
         format!("file://{norm}")
@@ -243,6 +243,7 @@ impl App {
             }
             self.preview_lines = lines;
             self.preview_scroll = 0;
+            self.preview_is_print = false;
             self.show_preview = true;
             self.status_message = Some(format!(
                 "LSP 補完候補を {} 件取得しました",

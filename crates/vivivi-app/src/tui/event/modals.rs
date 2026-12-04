@@ -11,11 +11,12 @@ use crate::tui::app::App;
 pub(super) fn handle_primary_modals(app: &mut App, key: KeyEvent, is_esc: bool) -> bool {
     // ヘルプ表示中のキーハンドリング
     if app.show_help {
-        if is_esc || key.code == KeyCode::Char('q') {
+        if is_esc || matches!(key.code, KeyCode::Char('q') | KeyCode::Char('Q')) {
             app.show_help = false;
             app.status_message = Some("ヘルプを閉じました".to_string());
             return true;
         }
+        let max_scroll = app.help_lines.len().saturating_sub(1);
         match key.code {
             KeyCode::Char('m') | KeyCode::Char('M') => {
                 app.help_markdown_preview = !app.help_markdown_preview;
@@ -26,23 +27,23 @@ pub(super) fn handle_primary_modals(app: &mut App, key: KeyEvent, is_esc: bool) 
                     "ヘルプ表示: 生 Markdown テキスト".to_string()
                 });
             }
-            KeyCode::Down | KeyCode::Char('j') => {
-                app.help_scroll += 1;
+            KeyCode::Down | KeyCode::Char('j') | KeyCode::Char('J') => {
+                app.help_scroll = (app.help_scroll + 1).min(max_scroll);
             }
-            KeyCode::Up | KeyCode::Char('k') => {
+            KeyCode::Up | KeyCode::Char('k') | KeyCode::Char('K') => {
                 app.help_scroll = app.help_scroll.saturating_sub(1);
             }
-            KeyCode::PageDown | KeyCode::Char('d') => {
-                app.help_scroll += 10;
+            KeyCode::PageDown | KeyCode::Char('d') | KeyCode::Char('D') => {
+                app.help_scroll = (app.help_scroll + 10).min(max_scroll);
             }
-            KeyCode::PageUp | KeyCode::Char('u') => {
+            KeyCode::PageUp | KeyCode::Char('u') | KeyCode::Char('U') => {
                 app.help_scroll = app.help_scroll.saturating_sub(10);
             }
             KeyCode::Home | KeyCode::Char('g') => {
                 app.help_scroll = 0;
             }
             KeyCode::End | KeyCode::Char('G') => {
-                app.help_scroll = app.help_lines.len().saturating_sub(1);
+                app.help_scroll = max_scroll;
             }
             _ => {}
         }
@@ -51,28 +52,43 @@ pub(super) fn handle_primary_modals(app: &mut App, key: KeyEvent, is_esc: bool) 
 
     // 印刷プレビュー表示中のキーハンドリング
     if app.show_preview {
-        if is_esc || key.code == KeyCode::Char('q') {
+        if is_esc || matches!(key.code, KeyCode::Char('q') | KeyCode::Char('Q')) {
             app.show_preview = false;
             app.status_message = Some("印刷プレビューを閉じました".to_string());
             return true;
         }
+        let max_scroll = app.preview_lines.len().saturating_sub(1);
         match key.code {
             KeyCode::Char('p') | KeyCode::Char('P') => {
                 if let Err(e) = app.export_pdf(None) {
                     app.status_message = Some(format!("PDF出力エラー: {e}"));
                 }
             }
-            KeyCode::Down | KeyCode::Char('j') => {
-                app.preview_scroll += 1;
+            KeyCode::Char('[') | KeyCode::Char('-') if app.preview_is_print => {
+                app.adjust_preview_columns(-10);
             }
-            KeyCode::Up | KeyCode::Char('k') => {
+            KeyCode::Char(']') | KeyCode::Char('+') | KeyCode::Char('=')
+                if app.preview_is_print =>
+            {
+                app.adjust_preview_columns(10);
+            }
+            KeyCode::Down | KeyCode::Char('j') | KeyCode::Char('J') => {
+                app.preview_scroll = (app.preview_scroll + 1).min(max_scroll);
+            }
+            KeyCode::Up | KeyCode::Char('k') | KeyCode::Char('K') => {
                 app.preview_scroll = app.preview_scroll.saturating_sub(1);
             }
-            KeyCode::PageDown | KeyCode::Char('d') => {
-                app.preview_scroll += 10;
+            KeyCode::PageDown | KeyCode::Char('d') | KeyCode::Char('D') => {
+                app.preview_scroll = (app.preview_scroll + 10).min(max_scroll);
             }
-            KeyCode::PageUp | KeyCode::Char('u') => {
+            KeyCode::PageUp | KeyCode::Char('u') | KeyCode::Char('U') => {
                 app.preview_scroll = app.preview_scroll.saturating_sub(10);
+            }
+            KeyCode::Home | KeyCode::Char('g') => {
+                app.preview_scroll = 0;
+            }
+            KeyCode::End | KeyCode::Char('G') => {
+                app.preview_scroll = max_scroll;
             }
             _ => {}
         }
@@ -175,15 +191,27 @@ pub(super) fn handle_primary_modals(app: &mut App, key: KeyEvent, is_esc: bool) 
     }
 
     // LSP ホバー表示中のキーハンドリング
-    if app.lsp_show_hover && (is_esc || key.code == KeyCode::Char('q')) {
-        app.lsp_show_hover = false;
-        app.lsp_hover_text = None;
+    if app.lsp_show_hover {
+        if is_esc || matches!(key.code, KeyCode::Char('q') | KeyCode::Char('Q')) {
+            app.lsp_show_hover = false;
+            app.lsp_hover_text = None;
+        }
         return true;
     }
 
     // LSP 診断情報パネル表示中のキーハンドリング
-    if app.lsp_show_diagnostics_panel && (is_esc || key.code == KeyCode::Char('q')) {
-        app.lsp_show_diagnostics_panel = false;
+    if app.lsp_show_diagnostics_panel {
+        if is_esc || matches!(key.code, KeyCode::Char('q') | KeyCode::Char('Q')) {
+            app.lsp_show_diagnostics_panel = false;
+        }
+        return true;
+    }
+
+    // プロジェクト可視化グラフ表示中のキーハンドリング
+    if app.show_visualize_graph {
+        if is_esc || matches!(key.code, KeyCode::Char('q') | KeyCode::Char('Q')) {
+            app.show_visualize_graph = false;
+        }
         return true;
     }
 

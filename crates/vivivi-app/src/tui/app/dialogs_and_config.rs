@@ -38,10 +38,74 @@ impl App {
         self.filer = None;
     }
 
-    /// 現在のバッファ内容をA4サイズのPDFファイルとして出力します。
-    ///
-    /// # 引数
-    /// - `target_path`: 保存先ファイルパス（指定なしの場合はバッファファイル名`.pdf`、または `Untitled.pdf`）
+    /// 印刷プレビューおよび PDF 出力で指定可能な最小桁数
+    pub const PREVIEW_MIN_COLUMNS: usize = 40;
+    /// 印刷プレビューおよび PDF 出力で指定可能な最大桁数
+    pub const PREVIEW_MAX_COLUMNS: usize = 240;
+
+    /// 現在の印刷プレビュー横幅設定（`preview_columns`）を反映した [`vivivi_modes::PrintSettings`] を生成します。
+    pub fn current_print_settings(&self) -> vivivi_modes::PrintSettings {
+        vivivi_modes::PrintSettings {
+            columns_per_line: self
+                .preview_columns
+                .clamp(Self::PREVIEW_MIN_COLUMNS, Self::PREVIEW_MAX_COLUMNS),
+            ..vivivi_modes::PrintSettings::default()
+        }
+    }
+
+    /// 印刷プレビュー画面を開きます（`:preview [幅]` / `:print [幅]`）。
+    pub fn open_print_preview(&mut self, columns: Option<usize>) {
+        if let Some(cols) = columns {
+            self.preview_columns = cols.clamp(Self::PREVIEW_MIN_COLUMNS, Self::PREVIEW_MAX_COLUMNS);
+        }
+        self.preview_is_print = true;
+        self.regenerate_print_preview();
+        self.show_preview = true;
+        self.preview_scroll = 0;
+        self.status_message = Some(format!(
+            "印刷プレビュー (幅:{}桁) [p:PDF保存, -/+:幅変更, j/k:スクロール, q/Esc:閉じる]",
+            self.preview_columns
+        ));
+    }
+
+    /// 現在のバッファと `preview_columns` から印刷プレビュー行を再生成します。
+    pub fn regenerate_print_preview(&mut self) {
+        let content = self.buffer.to_string();
+        let file_name = self
+            .file_path
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .unwrap_or("Untitled");
+        let date_str = current_date_str();
+        let settings = self.current_print_settings();
+        let pages = vivivi_modes::paginate_text(&content, file_name, &date_str, &settings);
+        let preview_text = vivivi_modes::format_preview_text(&pages);
+        self.preview_lines = preview_text.lines().map(|s| s.to_string()).collect();
+        let max_scroll = self.preview_lines.len().saturating_sub(1);
+        self.preview_scroll = self.preview_scroll.min(max_scroll);
+    }
+
+    /// 印刷プレビューの横幅サイズ（桁数）を指定値へ変更し、表示中であれば即座に再描画用テキストを更新します。
+    pub fn set_preview_columns(&mut self, columns: usize) {
+        let clamped = columns.clamp(Self::PREVIEW_MIN_COLUMNS, Self::PREVIEW_MAX_COLUMNS);
+        self.preview_columns = clamped;
+        if self.show_preview && self.preview_is_print {
+            self.regenerate_print_preview();
+        }
+        self.status_message = Some(format!("印刷プレビュー横幅: {clamped} 桁"));
+    }
+
+    /// 印刷プレビューの横幅サイズを相対値（例: `-10` / `+10`）で調整します。
+    pub fn adjust_preview_columns(&mut self, delta: isize) {
+        let next = (self.preview_columns as isize + delta).clamp(
+            Self::PREVIEW_MIN_COLUMNS as isize,
+            Self::PREVIEW_MAX_COLUMNS as isize,
+        ) as usize;
+        self.set_preview_columns(next);
+    }
+
+    /// 現在開いているバッファの内容を PDF ファイルへエクスポートします。
     ///
     /// # 戻り値
     /// 成功した場合は保存先 `PathBuf`、失敗時はエラーメッセージ。
@@ -63,7 +127,7 @@ impl App {
         };
 
         let date_str = current_date_str();
-        let settings = vivivi_modes::PrintSettings::default();
+        let settings = self.current_print_settings();
         let pages = vivivi_modes::paginate_text(&content, doc_name, &date_str, &settings);
         vivivi_modes::export_to_pdf(&pages, &out_path)?;
 
@@ -121,10 +185,16 @@ impl App {
     pub fn apply_config(&mut self, cfg: &crate::config::AppConfig) {
         self.show_line_numbers = cfg.appearance.line_number;
         self.relative_number = cfg.appearance.relative_number;
+        self.show_ruler = cfg.appearance.ruler;
         self.tab_width = cfg.editing.tab_width;
+        self.keisen_mode.is_active = cfg.editing.keisen_protect;
         self.wrap = cfg.appearance.wrap;
         self.change_tracker.enabled = cfg.appearance.gutter_markers;
         self.list_chars_config.enabled = cfg.invisibles.enabled;
+        let mut tab_chars = cfg.invisibles.tab.chars();
+        let tab_head = tab_chars.next().unwrap_or('▸');
+        let tab_fill = tab_chars.next().unwrap_or('-');
+        self.list_chars_config.tab = (tab_head, tab_fill);
         self.list_chars_config.zenkaku_space = cfg.invisibles.zenkaku_space.clone().into();
         self.list_chars_config.space = cfg.invisibles.space;
         self.list_chars_config.eol = cfg.invisibles.eol;
@@ -140,12 +210,18 @@ impl App {
     pub fn sync_runtime_to_config(&mut self) {
         self.config.appearance.line_number = self.show_line_numbers;
         self.config.appearance.relative_number = self.relative_number;
+        self.config.appearance.ruler = self.show_ruler;
         self.config.editing.tab_width = self.tab_width;
+        self.config.editing.keisen_protect = self.keisen_mode.is_active;
         self.config.editing.ignorecase = self.vi.ignorecase;
         self.config.editing.smartcase = self.vi.smartcase;
         self.config.appearance.wrap = self.wrap;
         self.config.appearance.gutter_markers = self.change_tracker.enabled;
         self.config.invisibles.enabled = self.list_chars_config.enabled;
+        self.config.invisibles.tab = format!(
+            "{}{}",
+            self.list_chars_config.tab.0, self.list_chars_config.tab.1
+        );
         self.config.invisibles.zenkaku_space = self.list_chars_config.zenkaku_space.to_string();
         self.config.invisibles.space = self.list_chars_config.space;
         self.config.invisibles.eol = self.list_chars_config.eol;

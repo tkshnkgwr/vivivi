@@ -37,11 +37,20 @@ pub fn render_preview_view(frame: &mut Frame, app: &App, area: Rect) {
         .map(|line| Line::from(line.as_str()))
         .collect();
 
-    let title = format!(
-        " 印刷プレビュー ({}行中 {}行〜) [p:PDF保存, j/k:スクロール, d/u:半画面, q/Esc:閉じる] ",
-        total_lines,
-        scroll_offset + 1
-    );
+    let title = if app.preview_is_print {
+        format!(
+            " 印刷プレビュー (幅:{}桁, {}行中 {}行〜) [p:PDF保存, -/+:幅変更, j/k:スクロール, d/u:半画面, q/Esc:閉じる] ",
+            app.preview_columns,
+            total_lines,
+            scroll_offset + 1
+        )
+    } else {
+        format!(
+            " プレビュー ({}行中 {}行〜) [p:PDF保存, j/k:スクロール, d/u:半画面, q/Esc:閉じる] ",
+            total_lines,
+            scroll_offset + 1
+        )
+    };
 
     let block = Block::default()
         .borders(Borders::ALL)

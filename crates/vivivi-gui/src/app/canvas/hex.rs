@@ -16,106 +16,125 @@ impl ViviviGuiApp {
 
         let row_height = 20.0_f32;
         let font_id = FontId::monospace(14.0);
+        let char_w = ui.fonts(|f| f.glyph_width(&font_id, '0')).max(8.0);
         let total_rows = vivivi_modes::hex::calculate_row_count(hex_doc.len());
 
         let cursor_offset = self.core.hex_cursor.offset;
         let cursor_row = cursor_offset / vivivi_modes::hex::BYTES_PER_ROW;
         let cursor_col = cursor_offset % vivivi_modes::hex::BYTES_PER_ROW;
+        let is_hex_pane = self.core.hex_cursor.pane == vivivi_modes::hex::HexPane::Hex;
 
-        // キーボード操作
-        let ctx = ui.ctx();
-        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            self.core.toggle_hex_mode();
-            return;
-        }
-
-        if ctx.input(|i| i.key_pressed(egui::Key::Tab)) {
-            self.core.hex_cursor.toggle_pane();
-        }
-
-        if ctx.input(|i| i.key_pressed(egui::Key::ArrowLeft)) {
-            self.core.hex_cursor.offset = self.core.hex_cursor.offset.saturating_sub(1);
-        }
-        if ctx.input(|i| i.key_pressed(egui::Key::ArrowRight))
-            && self.core.hex_cursor.offset + 1 < hex_doc.len()
-        {
-            self.core.hex_cursor.offset += 1;
-        }
-        if ctx.input(|i| i.key_pressed(egui::Key::ArrowUp)) {
-            self.core.hex_cursor.offset = self.core.hex_cursor.offset.saturating_sub(16);
-        }
-        if ctx.input(|i| i.key_pressed(egui::Key::ArrowDown)) {
-            if self.core.hex_cursor.offset + 16 < hex_doc.len() {
-                self.core.hex_cursor.offset += 16;
-            } else {
-                self.core.hex_cursor.offset = hex_doc.len().saturating_sub(1);
+        let visible_rows = (area.height() / row_height).floor().max(1.0) as usize;
+        let cursor_changed = self.last_hex_cursor_row != Some(cursor_row);
+        if cursor_changed {
+            if cursor_row < self.core.hex_scroll {
+                self.core.hex_scroll = cursor_row;
+            } else if cursor_row >= self.core.hex_scroll + visible_rows {
+                self.core.hex_scroll = cursor_row.saturating_sub(visible_rows.saturating_sub(1));
             }
         }
 
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show_rows(ui, row_height, total_rows, |ui, row_range| {
-                let painter = ui.painter();
-                let start_y = ui.cursor().top();
+        let mut scroll_area = egui::ScrollArea::vertical()
+            .id_salt("vivivi_hex_scroll")
+            .auto_shrink([false, false]);
+        if cursor_changed {
+            scroll_area =
+                scroll_area.vertical_scroll_offset(self.core.hex_scroll as f32 * row_height);
+        }
 
-                for r in row_range {
-                    let y = start_y + (r as f32) * row_height;
-                    let row_data = match vivivi_modes::hex::format_hex_row(hex_doc.data(), r) {
-                        Some(row) => row,
-                        None => continue,
-                    };
+        let scroll_out = scroll_area.show_rows(ui, row_height, total_rows, |ui, row_range| {
+            let painter = ui.painter();
+            let start_y = ui.cursor().top();
+            let range_start = row_range.start;
 
-                    let is_cursor_row = r == cursor_row;
+            let addr_x = area.left() + 10.0;
+            let hex_x = addr_x + 11.0 * char_w;
+            let ascii_x = hex_x + 51.0 * char_w;
 
-                    // 1. アドレス列
-                    let addr_text = format!("{:08X}:", row_data.offset);
-                    painter.text(
-                        Pos2::new(area.left() + 10.0, y),
-                        Align2::LEFT_TOP,
-                        addr_text,
-                        font_id.clone(),
-                        pal.accent_blue,
+            for r in row_range {
+                let y = start_y + ((r - range_start) as f32) * row_height;
+                let row_data = match vivivi_modes::hex::format_hex_row(hex_doc.data(), r) {
+                    Some(row) => row,
+                    None => continue,
+                };
+
+                let is_cursor_row = r == cursor_row;
+
+                // 1. アドレス列
+                let addr_text = format!("{:08X}:", row_data.offset);
+                painter.text(
+                    Pos2::new(addr_x, y),
+                    Align2::LEFT_TOP,
+                    addr_text,
+                    font_id.clone(),
+                    pal.accent_blue,
+                );
+
+                // 2. 16進ダンプ列
+                painter.text(
+                    Pos2::new(hex_x, y),
+                    Align2::LEFT_TOP,
+                    &row_data.hex_dump,
+                    font_id.clone(),
+                    pal.fg_text,
+                );
+
+                // 3. ASCII列
+                painter.text(
+                    Pos2::new(ascii_x, y),
+                    Align2::LEFT_TOP,
+                    &row_data.ascii_dump,
+                    font_id.clone(),
+                    pal.accent_green,
+                );
+
+                // カーソルハイライト（Hex・ASCII 双方向連動）
+                if is_cursor_row && cursor_col < row_data.byte_count {
+                    let hex_char_offset = cursor_col * 3 + if cursor_col >= 8 { 1 } else { 0 };
+                    let hex_cursor_rect = Rect::from_min_size(
+                        Pos2::new(hex_x + (hex_char_offset as f32) * char_w, y),
+                        egui::Vec2::new(2.0 * char_w, row_height),
+                    );
+                    let ascii_cursor_rect = Rect::from_min_size(
+                        Pos2::new(ascii_x + (cursor_col as f32) * char_w, y),
+                        egui::Vec2::new(char_w, row_height),
                     );
 
-                    // 2. 16進ダンプ列
-                    let hex_x = area.left() + 110.0;
-                    painter.text(
-                        Pos2::new(hex_x, y),
-                        Align2::LEFT_TOP,
-                        &row_data.hex_dump,
-                        font_id.clone(),
-                        pal.fg_text,
-                    );
+                    let active_stroke = Stroke::new(1.5_f32, Color32::YELLOW);
+                    let passive_stroke =
+                        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 0, 110));
 
-                    // 3. ASCII列
-                    let ascii_x = hex_x + 390.0;
-                    painter.text(
-                        Pos2::new(ascii_x, y),
-                        Align2::LEFT_TOP,
-                        &row_data.ascii_dump,
-                        font_id.clone(),
-                        pal.accent_green,
+                    painter.rect_stroke(
+                        hex_cursor_rect,
+                        CornerRadius::ZERO,
+                        if is_hex_pane {
+                            active_stroke
+                        } else {
+                            passive_stroke
+                        },
+                        egui::StrokeKind::Inside,
                     );
-
-                    // カーソルハイライト
-                    if is_cursor_row && cursor_col < row_data.byte_count {
-                        let cursor_rect = Rect::from_min_size(
-                            Pos2::new(
-                                hex_x
-                                    + (cursor_col as f32) * 23.0
-                                    + if cursor_col >= 8 { 8.0 } else { 0.0 },
-                                y,
-                            ),
-                            egui::Vec2::new(18.0, row_height),
-                        );
-                        painter.rect_stroke(
-                            cursor_rect,
-                            CornerRadius::ZERO,
-                            Stroke::new(1.5_f32, Color32::YELLOW),
-                            egui::StrokeKind::Inside,
-                        );
-                    }
+                    painter.rect_stroke(
+                        ascii_cursor_rect,
+                        CornerRadius::ZERO,
+                        if is_hex_pane {
+                            passive_stroke
+                        } else {
+                            active_stroke
+                        },
+                        egui::StrokeKind::Inside,
+                    );
                 }
-            });
+            }
+        });
+
+        if cursor_changed {
+            self.last_hex_cursor_row = Some(cursor_row);
+        } else {
+            let max_scroll = total_rows.saturating_sub(1);
+            self.core.hex_scroll = ((scroll_out.state.offset.y / row_height).round().max(0.0)
+                as usize)
+                .min(max_scroll);
+        }
     }
 }

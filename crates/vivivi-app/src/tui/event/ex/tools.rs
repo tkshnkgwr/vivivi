@@ -84,6 +84,7 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
                         lines.push(line.to_string());
                     }
                     app.preview_lines = lines;
+                    app.preview_is_print = false;
                     app.show_preview = true;
                     app.preview_scroll = 0;
                     app.status_message = Some("構文木 (AST) プレビューを表示しました".to_string());
@@ -364,6 +365,7 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
                     lines.push(format!("* 行 {:>4} [{:?}]: {}", t.lineno, t.tag, t.message));
                 }
                 app.preview_lines = lines;
+                app.preview_is_print = false;
                 app.show_preview = true;
                 app.preview_scroll = 0;
                 app.status_message = Some(format!(
@@ -386,6 +388,7 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
                         &format!("b/{}", path.display()),
                     );
                     app.preview_lines = diff_text.lines().map(|s| s.to_string()).collect();
+                    app.preview_is_print = false;
                     app.show_preview = true;
                     app.preview_scroll = 0;
                     app.status_message = Some("保存前との差分を表示中 (Escで閉じる)".to_string());
@@ -414,6 +417,7 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
                     &format!("b/{cur_name}"),
                 );
                 app.preview_lines = diff_text.lines().map(|s| s.to_string()).collect();
+                app.preview_is_print = false;
                 app.show_preview = true;
                 app.preview_scroll = 0;
                 app.status_message = Some(format!(
@@ -442,6 +446,7 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
                         ));
                     }
                     app.preview_lines = lines;
+                    app.preview_is_print = false;
                     app.show_preview = true;
                     app.preview_scroll = 0;
                     app.status_message = Some(format!(
@@ -474,24 +479,31 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
             true
         }
 
-        // --- 印刷プレビュー (:preview, :print) ---
-        "preview" | "print" => {
-            let content = app.buffer.to_string();
-            let file_name = app
-                .file_path
-                .as_ref()
-                .and_then(|p| p.file_name())
-                .and_then(|n| n.to_str())
-                .unwrap_or("Untitled");
-            let date_str = crate::tui::app::current_date_str();
-            let settings = vivivi_modes::PrintSettings::default();
-            let pages = vivivi_modes::paginate_text(&content, file_name, &date_str, &settings);
-            let preview_text = vivivi_modes::format_preview_text(&pages);
-            app.preview_lines = preview_text.lines().map(|s| s.to_string()).collect();
-            app.show_preview = true;
-            app.preview_scroll = 0;
-            app.status_message =
-                Some("印刷プレビュー [p:PDF保存, j/k:スクロール, q/Esc:閉じる]".to_string());
+        // --- 印刷プレビュー (:preview [幅], :print [幅]) ---
+        cmd if cmd == "preview"
+            || cmd == "print"
+            || cmd.starts_with("preview ")
+            || cmd.starts_with("print ") =>
+        {
+            let width_arg = trimmed
+                .strip_prefix("preview")
+                .or_else(|| trimmed.strip_prefix("print"))
+                .unwrap_or("")
+                .trim();
+            if width_arg.is_empty() {
+                app.open_print_preview(None);
+            } else {
+                match width_arg.parse::<usize>() {
+                    Ok(cols) => {
+                        app.open_print_preview(Some(cols));
+                    }
+                    Err(_) => {
+                        app.status_message = Some(format!(
+                            "横幅の指定が不正です: '{width_arg}' (例: :preview 120)"
+                        ));
+                    }
+                }
+            }
             true
         }
 
@@ -548,6 +560,7 @@ pub(crate) fn handle_tools_command(app: &mut App, trimmed: &str) -> bool {
                                 ));
                             }
                             app.preview_lines = lines;
+                            app.preview_is_print = false;
                             app.show_preview = true;
                             app.preview_scroll = 0;
                             app.status_message = Some(format!(

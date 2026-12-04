@@ -8,7 +8,9 @@ use vivivi_modes::{LineChangeState, TokenType};
 use vivivi_vi::ViMode;
 
 use super::super::ViviviGuiApp;
-use super::csv_grid::{CsvGridColors, draw_csv_grid_row, draw_csv_ruler};
+use super::csv_grid::{
+    CsvGridColors, draw_csv_grid_row, draw_csv_ruler, resolve_csv_grid_char_col,
+};
 use super::helpers::{
     advance_wrap_cursor, char_display_width, compute_line_syntax_key, count_line_visual_rows,
     draw_keisen_glyph, resolve_wrapped_char_col,
@@ -120,24 +122,49 @@ impl ViviviGuiApp {
                 .unwrap_or(0);
             (cur_line, resolved)
         } else {
-            let target_line = (self.core.scroll.0 + clicked_vis_row)
-                .min(self.core.buffer.line_count().saturating_sub(1));
+            let max_line_idx = self.core.buffer.line_count().saturating_sub(1);
+            let mut target_line = self.core.scroll.0.min(max_line_idx);
+            let mut rem_rows = clicked_vis_row;
+            while target_line < max_line_idx {
+                if self.core.vi.fold_manager.is_line_hidden(target_line + 1) {
+                    target_line += 1;
+                    continue;
+                }
+                if rem_rows == 0 {
+                    break;
+                }
+                rem_rows -= 1;
+                target_line += 1;
+            }
+            target_line = target_line.min(max_line_idx);
 
             let scroll_col = self.core.scroll.1;
             let target_vis_col = scroll_col + clicked_vis_col;
             let resolved_col = if let Some(line_str) = self.core.buffer.get_line(target_line) {
-                let mut cur_vcol = 0;
-                let mut found_idx = 0;
-                for (c_idx, ch) in line_str.chars().enumerate() {
-                    let w = char_display_width(ch, cur_vcol, tab_w);
-                    if cur_vcol + w > target_vis_col {
-                        found_idx = c_idx;
-                        break;
+                if self.core.is_csv_active
+                    && target_line != self.core.cursor_pos().line
+                    && self
+                        .core
+                        .vi
+                        .fold_manager
+                        .get_fold_placeholder(target_line + 1, &line_str)
+                        .is_none()
+                {
+                    resolve_csv_grid_char_col(&self.core.csv_mode, &line_str, target_vis_col)
+                } else {
+                    let mut cur_vcol = 0;
+                    let mut found_idx = 0;
+                    for (c_idx, ch) in line_str.chars().enumerate() {
+                        let w = char_display_width(ch, cur_vcol, tab_w);
+                        if cur_vcol + w > target_vis_col {
+                            found_idx = c_idx;
+                            break;
+                        }
+                        cur_vcol += w;
+                        found_idx = c_idx + 1;
                     }
-                    cur_vcol += w;
-                    found_idx = c_idx + 1;
+                    found_idx
                 }
-                found_idx
             } else {
                 0
             };
@@ -383,6 +410,7 @@ impl ViviviGuiApp {
                 char_width,
                 ruler_scroll_col,
                 active_ruler_col,
+                self.core.show_line_numbers,
                 font_id,
                 pal,
                 &csv_colors,
@@ -479,12 +507,45 @@ impl ViviviGuiApp {
 
             // 案A: CSV モード時の非アクティブ行は ViVi 4 風グリッド表として描画
             if csv_active && !is_current_line && !is_fold_start {
-                let is_line_selected = is_active_window
-                    && self.core.cursor.anchor.is_some_and(|anchor| {
+                let col_selection =
+                    if is_active_window && let Some(anchor) = self.core.cursor.anchor {
                         let min_l = anchor.line.min(cur.line);
                         let max_l = anchor.line.max(cur.line);
-                        line_idx >= min_l && line_idx <= max_l
-                    });
+                        if line_idx >= min_l && line_idx <= max_l {
+                            match self.core.mode() {
+                                ViMode::VisualLine => Some((0, usize::MAX)),
+                                ViMode::VisualBlock => {
+                                    Some((anchor.col.min(cur.col), anchor.col.max(cur.col)))
+                                }
+                                ViMode::Visual => {
+                                    if min_l == max_l {
+                                        Some((anchor.col.min(cur.col), anchor.col.max(cur.col)))
+                                    } else if line_idx == min_l {
+                                        let sc = if anchor.line <= cur.line {
+                                            anchor.col
+                                        } else {
+                                            cur.col
+                                        };
+                                        Some((sc, usize::MAX))
+                                    } else if line_idx == max_l {
+                                        let ec = if anchor.line >= cur.line {
+                                            anchor.col
+                                        } else {
+                                            cur.col
+                                        };
+                                        Some((0, ec))
+                                    } else {
+                                        Some((0, usize::MAX))
+                                    }
+                                }
+                                _ => None,
+                            }
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
                 draw_csv_grid_row(
                     &painter,
                     &self.core.csv_mode,
@@ -498,7 +559,7 @@ impl ViviviGuiApp {
                     char_width,
                     line_height,
                     scroll.1,
-                    is_line_selected,
+                    col_selection,
                     |text, flags| {
                         if let Some(ref re) = active_search_re {
                             for m in re.find_iter(text) {
@@ -588,15 +649,35 @@ impl ViviviGuiApp {
                 }
             };
 
+            let orig_to_disp = if inv_info.is_some() {
+                Some(vivivi_modes::map_original_to_invisible_ranges(
+                    &display_line,
+                    tab_width,
+                    &self.core.list_chars_config,
+                ))
+            } else {
+                None
+            };
+
             char_colors_buf.clear();
+            char_colors_buf.resize(chars.len(), pal.fg_text);
             let char_colors = &mut char_colors_buf;
+            let mut orig_i = 0usize;
             for token in tokens {
                 let c = self.syntax_token_color(token.token_type);
                 for _ in token.text.chars() {
-                    char_colors.push(c);
+                    if let Some(ref map) = orig_to_disp {
+                        if let Some(&(ds, de)) = map.get(orig_i) {
+                            for cc in char_colors.iter_mut().take(de.min(chars.len())).skip(ds) {
+                                *cc = c;
+                            }
+                        }
+                    } else if orig_i < char_colors.len() {
+                        char_colors[orig_i] = c;
+                    }
+                    orig_i += 1;
                 }
             }
-            char_colors.resize(chars.len(), pal.fg_text);
 
             if let Some(ref inv) = inv_info {
                 for (idx, item) in inv.iter().enumerate() {
@@ -614,12 +695,18 @@ impl ViviviGuiApp {
                 for m in re.find_iter(&display_line) {
                     let start_c = display_line[..m.start()].chars().count();
                     let end_c = display_line[..m.end()].chars().count();
-                    for flag in search_matched
-                        .iter_mut()
-                        .take(end_c.min(chars.len()))
-                        .skip(start_c)
-                    {
-                        *flag = true;
+                    for orig_c in start_c..end_c {
+                        if let Some(ref map) = orig_to_disp {
+                            if let Some(&(ds, de)) = map.get(orig_c) {
+                                for flag in
+                                    search_matched.iter_mut().take(de.min(chars.len())).skip(ds)
+                                {
+                                    *flag = true;
+                                }
+                            }
+                        } else if orig_c < search_matched.len() {
+                            search_matched[orig_c] = true;
+                        }
                     }
                 }
             }
@@ -632,6 +719,22 @@ impl ViviviGuiApp {
                 let min_l = anchor.line.min(cur.line);
                 let max_l = anchor.line.max(cur.line);
                 if line_idx >= min_l && line_idx <= max_l {
+                    let orig_len = orig_to_disp
+                        .as_ref()
+                        .map(|m| m.len())
+                        .unwrap_or(visual_selected.len());
+                    let mark_sel = |buf: &mut [bool], orig_c: usize| {
+                        if let Some(ref map) = orig_to_disp {
+                            if let Some(&(ds, de)) = map.get(orig_c) {
+                                let end = de.min(buf.len());
+                                for flag in buf.iter_mut().take(end).skip(ds) {
+                                    *flag = true;
+                                }
+                            }
+                        } else if orig_c < buf.len() {
+                            buf[orig_c] = true;
+                        }
+                    };
                     match self.core.mode() {
                         ViMode::VisualLine => {
                             visual_selected.fill(true);
@@ -639,14 +742,12 @@ impl ViviviGuiApp {
                         ViMode::VisualBlock => {
                             let min_c = anchor.col.min(cur.col);
                             let max_c = anchor.col.max(cur.col);
-                            for (ci, flag) in visual_selected.iter_mut().enumerate() {
-                                if ci >= min_c && ci <= max_c {
-                                    *flag = true;
-                                }
+                            for ci in min_c..=max_c.min(orig_len.saturating_sub(1)) {
+                                mark_sel(visual_selected, ci);
                             }
                         }
                         ViMode::Visual => {
-                            for (ci, flag) in visual_selected.iter_mut().enumerate() {
+                            for ci in 0..orig_len {
                                 let in_sel = if min_l == max_l {
                                     let min_c = anchor.col.min(cur.col);
                                     let max_c = anchor.col.max(cur.col);
@@ -669,7 +770,7 @@ impl ViviviGuiApp {
                                     true
                                 };
                                 if in_sel {
-                                    *flag = true;
+                                    mark_sel(visual_selected, ci);
                                 }
                             }
                         }
@@ -677,6 +778,12 @@ impl ViviviGuiApp {
                     }
                 }
             }
+
+            let mapped_cur_col = if let Some(ref map) = orig_to_disp {
+                map.get(cur.col).map(|r| r.0).unwrap_or(chars.len())
+            } else {
+                cur.col.min(chars.len())
+            };
 
             // 文字単位のグリッド整列描画 ＆ IME Preedit インライン挿入
             let mut abs_col: usize = 0;
@@ -698,7 +805,7 @@ impl ViviviGuiApp {
             };
 
             for idx in 0..=chars.len() {
-                if is_active_window && is_current_line && idx == cur.col.min(chars.len()) {
+                if is_active_window && is_current_line && idx == mapped_cur_col {
                     if !self.ime_preedit.is_empty() {
                         flush_text_batch(&mut text_batch);
                         let mut ul_sub_row = sub_row;
@@ -792,8 +899,18 @@ impl ViviviGuiApp {
 
                     let is_paren_match = is_active_window
                         && paren_positions.is_some_and(|(p1, p2)| {
-                            (p1.line == line_idx && p1.col == idx)
-                                || (p2.line == line_idx && p2.col == idx)
+                            let match_pos = |p: CursorPosition| -> bool {
+                                if p.line != line_idx {
+                                    return false;
+                                }
+                                if let Some(ref map) = orig_to_disp {
+                                    map.get(p.col)
+                                        .is_some_and(|&(ds, de)| idx >= ds && idx < de)
+                                } else {
+                                    p.col == idx
+                                }
+                            };
+                            match_pos(p1) || match_pos(p2)
                         });
 
                     if *visual_selected.get(idx).unwrap_or(&false) {
@@ -876,7 +993,7 @@ impl ViviviGuiApp {
                         pal,
                         font_id,
                         chars,
-                        cur,
+                        CursorPosition::new(cur.line, mapped_cur_col),
                         tab_width,
                         cursor_x,
                         cursor_row_y,

@@ -51,6 +51,84 @@ impl CsvGridColors {
     }
 }
 
+/// 生 CSV 行をデリミタで分割し、各セルの文字インデックス範囲 `(start, end)` を返します。
+pub(super) fn csv_cell_char_ranges(line: &str, delim: char) -> Vec<(usize, usize)> {
+    let chars: Vec<char> = line.chars().collect();
+    let mut ranges = Vec::new();
+    let mut in_quotes = false;
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < chars.len() {
+        let ch = chars[i];
+        if ch == '"' {
+            if in_quotes && chars.get(i + 1) == Some(&'"') {
+                i += 2;
+                continue;
+            }
+            in_quotes = !in_quotes;
+        } else if ch == delim && !in_quotes {
+            ranges.push((start, i));
+            start = i + 1;
+        }
+        i += 1;
+    }
+    ranges.push((start, chars.len()));
+    ranges
+}
+
+/// CSV グリッド上の視覚列位置から、生 CSV 行の文字インデックスを解決します。
+pub(super) fn resolve_csv_grid_char_col(
+    csv_mode: &CsvMode,
+    raw_line: &str,
+    target_vis_col: usize,
+) -> usize {
+    let cells = csv_mode.grid_cells_for_line(raw_line);
+    if cells.is_empty() {
+        return 0;
+    }
+    let delim = csv_mode.options.delimiter.as_char();
+    let ranges = csv_cell_char_ranges(raw_line, delim);
+    let raw_chars: Vec<char> = raw_line.chars().collect();
+
+    let cell_idx = cells
+        .iter()
+        .position(|c| target_vis_col < c.start_col + c.total_width)
+        .unwrap_or(cells.len() - 1);
+    let cell = &cells[cell_idx];
+    let (raw_start, raw_end) = ranges
+        .get(cell_idx)
+        .copied()
+        .unwrap_or((0, raw_chars.len()));
+    let quote_offset = usize::from(
+        csv_mode.options.hide_quotes_in_view
+            && raw_end > raw_start + 1
+            && raw_chars.get(raw_start) == Some(&'"')
+            && raw_chars.get(raw_end.saturating_sub(1)) == Some(&'"'),
+    );
+
+    let draw_start_col = if cell.is_numeric {
+        cell.start_col + 1 + cell.content_width.saturating_sub(cell.text_width)
+    } else {
+        cell.start_col + 1
+    };
+
+    if target_vis_col <= draw_start_col {
+        return (raw_start + quote_offset).min(raw_end);
+    }
+
+    let mut cur_col = draw_start_col;
+    let mut char_offset = 0usize;
+    for ch in cell.text.chars() {
+        let cw = UnicodeWidthChar::width(ch).unwrap_or(1).max(1);
+        if cur_col + cw > target_vis_col {
+            break;
+        }
+        cur_col += cw;
+        char_offset += 1;
+    }
+    (raw_start + quote_offset + char_offset).min(raw_end)
+}
+
 /// エディタウィンドウ上部の桁ルーラー（`----+----1----+----2...`）を描画します。
 ///
 /// `active_cursor_col` が指定された場合、現在のカーソル表示桁（0-based）をルーラー上で
@@ -65,6 +143,7 @@ pub(super) fn draw_csv_ruler(
     char_width: f32,
     scroll_col: usize,
     active_cursor_col: Option<usize>,
+    show_line_numbers: bool,
     font_id: &FontId,
     pal: &GuiPalette,
     colors: &CsvGridColors,
@@ -72,8 +151,8 @@ pub(super) fn draw_csv_ruler(
     let ruler_rect = Rect::from_min_size(win_rect.min, Vec2::new(win_rect.width(), ruler_height));
     painter.rect_filled(ruler_rect, 0.0, colors.ruler_bg);
 
-    // ガター欄に現在の 1-based 桁番号を表示
-    if let Some(cur_col) = active_cursor_col {
+    // ガター欄に現在の 1-based 桁番号を表示（行番号表示時のみ幅が確保されているため描画）
+    if show_line_numbers && let Some(cur_col) = active_cursor_col {
         let col_label = format!("{:>4}", cur_col + 1);
         painter.text(
             Pos2::new(win_rect.min.x + 6.0, ruler_rect.min.y),
@@ -166,7 +245,7 @@ pub(super) fn draw_csv_grid_row<F>(
     char_width: f32,
     line_height: f32,
     scroll_col: usize,
-    is_line_selected: bool,
+    col_selection: Option<(usize, usize)>,
     mut mark_search_matches: F,
     font_id: &FontId,
     pal: &GuiPalette,
@@ -179,8 +258,9 @@ pub(super) fn draw_csv_grid_row<F>(
         Vec2::new((win_right_x - gutter_right_x).max(0.0), line_height),
     );
 
+    let is_full_line_selected = col_selection == Some((0, usize::MAX));
     // 1. ゼブラストライプ背景（奇数行・偶数行の交互塗り分け）
-    let row_bg = if is_line_selected {
+    let row_bg = if is_full_line_selected {
         pal.bg_selection
     } else if line_idx.is_multiple_of(2) {
         colors.zebra_odd
@@ -191,9 +271,12 @@ pub(super) fn draw_csv_grid_row<F>(
 
     // 2. 各セルのテキスト描画（数値は右寄せ、文字列は左寄せ）
     let cells = csv_mode.grid_cells_for_line(raw_line);
+    let delim = csv_mode.options.delimiter.as_char();
+    let cell_ranges = csv_cell_char_ranges(raw_line, delim);
+    let raw_chars: Vec<char> = raw_line.chars().collect();
     let max_vis_cols = ((win_right_x - text_start_x) / char_width).ceil().max(0.0) as usize + 2;
 
-    for cell in &cells {
+    for (cell_idx, cell) in cells.iter().enumerate() {
         let cell_end_col = cell.start_col + cell.total_width;
         if cell_end_col <= scroll_col {
             continue;
@@ -208,6 +291,17 @@ pub(super) fn draw_csv_grid_row<F>(
         } else {
             cell.start_col + 1
         };
+
+        let (raw_start, raw_end) = cell_ranges
+            .get(cell_idx)
+            .copied()
+            .unwrap_or((0, raw_chars.len()));
+        let quote_offset = usize::from(
+            csv_mode.options.hide_quotes_in_view
+                && raw_end > raw_start + 1
+                && raw_chars.get(raw_start) == Some(&'"')
+                && raw_chars.get(raw_end.saturating_sub(1)) == Some(&'"'),
+        );
 
         // セル内検索一致ハイライトの事前判定
         let cell_chars: Vec<char> = cell.text.chars().collect();
@@ -232,7 +326,17 @@ pub(super) fn draw_csv_grid_row<F>(
             let cw = UnicodeWidthChar::width(ch).unwrap_or(1).max(1);
             if cur_col >= scroll_col && cur_col < scroll_col + max_vis_cols {
                 let x = text_start_x + ((cur_col - scroll_col) as f32) * char_width;
-                if *matched_flags.get(ci).unwrap_or(&false) {
+                let orig_col = raw_start + quote_offset + ci;
+                let is_char_selected = !is_full_line_selected
+                    && col_selection
+                        .is_some_and(|(min_c, max_c)| orig_col >= min_c && orig_col <= max_c);
+                if is_char_selected {
+                    let sel_rect = Rect::from_min_size(
+                        Pos2::new(x, row_y),
+                        Vec2::new((cw as f32) * char_width, line_height),
+                    );
+                    painter.rect_filled(sel_rect, 0.0, pal.bg_selection);
+                } else if *matched_flags.get(ci).unwrap_or(&false) {
                     let c = pal.accent_yellow;
                     let hl_rect = Rect::from_min_size(
                         Pos2::new(x, row_y),

@@ -199,6 +199,54 @@ pub fn format_line_invisibles(
     result
 }
 
+/// 元の行文字列の各文字インデックスについて、[`format_line_invisibles`] 出力上のインデックス範囲 `(start, end)` を返します。
+pub fn map_original_to_invisible_ranges(
+    line: &str,
+    tab_width: usize,
+    config: &ListCharsConfig,
+) -> Vec<(usize, usize)> {
+    let tab_width = tab_width.max(1);
+    let mut ranges = Vec::new();
+    if !config.enabled {
+        for (i, _) in line.chars().enumerate() {
+            ranges.push((i, i + 1));
+        }
+        return ranges;
+    }
+
+    let mut col = 0usize;
+    let mut disp_idx = 0usize;
+    for ch in line.chars() {
+        let count = match ch {
+            '\t' => {
+                let spaces = tab_width - (col % tab_width);
+                col += spaces;
+                spaces
+            }
+            '\u{3000}' => {
+                col += 2;
+                if config.zenkaku_space.is_empty() {
+                    1
+                } else {
+                    config.zenkaku_space.chars().count().max(1)
+                }
+            }
+            ' ' => {
+                col += 1;
+                1
+            }
+            _ => {
+                col += unicode_width::UnicodeWidthChar::width(ch).unwrap_or(1);
+                1
+            }
+        };
+        ranges.push((disp_idx, disp_idx + count));
+        disp_idx += count;
+    }
+
+    ranges
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

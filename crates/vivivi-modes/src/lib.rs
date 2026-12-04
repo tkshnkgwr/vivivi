@@ -73,7 +73,9 @@ pub use hex::{
     BYTES_PER_ROW, HexAction, HexCursor, HexDocument, HexPane, HexRow, Nibble, calculate_row_count,
     format_hex_row,
 };
-pub use invisible::{InvisibleChar, ListCharsConfig, format_line_invisibles};
+pub use invisible::{
+    InvisibleChar, ListCharsConfig, format_line_invisibles, map_original_to_invisible_ranges,
+};
 pub use keisen::{BoxAlignment, KeisenDirection, KeisenMode, KeisenType};
 pub use lex_edit::{LexEditEngine, WordEditRecord};
 pub use line_edit::{SortOptions, insert_beg_end_lines, parse_sort_flags, sort_lines};

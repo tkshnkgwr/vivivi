@@ -145,6 +145,9 @@ impl ViviviGuiApp {
 
     /// 現在のビジュアル選択範囲をクリップボードへコピーして削除（切り取り）します。
     pub(crate) fn cut_selection_to_clipboard(&mut self) -> bool {
+        if self.core.guard_read_only() {
+            return false;
+        }
         if self.core.mode().is_visual()
             && let Some(text) = self.core.get_selected_text()
         {
@@ -261,8 +264,12 @@ impl ViviviGuiApp {
         }
 
         let is_modal_active = self.is_any_modal_open();
-        let is_text_widget_modal = self.core.show_cmd_exec_dialog || self.settings_dialog.is_open;
+        let is_text_widget_modal = self.core.show_cmd_exec_dialog
+            || self.settings_dialog.is_open
+            || (self.core.show_preview && self.egui_wants_keyboard);
         let has_paste_event = events.iter().any(|e| matches!(e, Event::Paste(_)));
+        let has_visual_cut =
+            self.core.mode().is_visual() && events.iter().any(|e| matches!(e, Event::Cut));
         let has_ctrl_v_key = events.iter().any(|e| {
             matches!(
                 e,
@@ -318,11 +325,38 @@ impl ViviviGuiApp {
 
                     // モーダル表示中はモーダル操作キーのみを転送し本文への入力をブロック
                     if is_modal_active {
-                        if !is_text_widget_modal {
+                        if !is_text_widget_modal && self.is_any_modal_open() {
                             for ch in text.chars() {
+                                if !self.is_any_modal_open() {
+                                    break;
+                                }
                                 if matches!(
                                     ch,
-                                    'q' | 'j' | 'k' | 'f' | 'd' | ' ' | 'g' | 'G' | 'm' | 'M'
+                                    'q' | 'Q'
+                                        | 'j'
+                                        | 'J'
+                                        | 'k'
+                                        | 'K'
+                                        | 'p'
+                                        | 'P'
+                                        | 'f'
+                                        | 'd'
+                                        | 'D'
+                                        | 'u'
+                                        | 'U'
+                                        | ' '
+                                        | 'g'
+                                        | 'G'
+                                        | 'm'
+                                        | 'M'
+                                        | 'h'
+                                        | 'c'
+                                        | 'x'
+                                        | '['
+                                        | ']'
+                                        | '-'
+                                        | '+'
+                                        | '='
                                 ) {
                                     self.core.handle_key(AppKeyEvent::char(ch));
                                 }
@@ -429,19 +463,41 @@ impl ViviviGuiApp {
                         continue;
                     }
 
-                    // Ctrl+, (Preferences 設定ダイアログの表示トグル)
-                    if modifiers.ctrl && *key == Key::Comma {
+                    // Ctrl+, (Preferences 設定ダイアログの表示トグル; Insertモードでは Zen-Coding 展開を優先)
+                    if modifiers.ctrl
+                        && !modifiers.shift
+                        && !modifiers.alt
+                        && *key == Key::Comma
+                        && (self.settings_dialog.is_open
+                            || (!is_modal_active && self.core.mode() != ViMode::Insert))
+                    {
                         if self.settings_dialog.is_open {
                             self.settings_dialog.close();
                         } else {
+                            self.core.sync_runtime_to_config();
                             self.settings_dialog.open(&self.core.config);
                         }
                         continue;
                     }
 
-                    // Ctrl+E (サイドバー・ファイルエクスプローラーの表示トグル)
-                    if modifiers.ctrl && *key == Key::E {
+                    // Ctrl+E (サイドバー・ファイルエクスプローラーの表示トグル; モーダル中は遮断)
+                    if modifiers.ctrl
+                        && !modifiers.shift
+                        && !modifiers.alt
+                        && *key == Key::E
+                        && !is_modal_active
+                    {
                         self.sidebar_open = !self.sidebar_open;
+                        continue;
+                    }
+
+                    // 同一フレームに Event::Cut があるビジュアル選択切り取りでは Ctrl+X の二重発火を防止
+                    if modifiers.ctrl
+                        && !modifiers.shift
+                        && !modifiers.alt
+                        && *key == Key::X
+                        && has_visual_cut
+                    {
                         continue;
                     }
 
@@ -480,19 +536,35 @@ impl ViviviGuiApp {
 
                     if let Some(app_key) = egui_key_to_app_key(*key, *modifiers) {
                         if is_modal_active {
+                            if !self.is_any_modal_open() {
+                                continue;
+                            }
                             if app_key.code == KeyCode::Esc {
                                 self.close_all_modals();
                             } else if !is_text_widget_modal
-                                && matches!(
+                                && (matches!(
                                     app_key.code,
                                     KeyCode::Enter
                                         | KeyCode::Up
                                         | KeyCode::Down
+                                        | KeyCode::Left
+                                        | KeyCode::Right
+                                        | KeyCode::Backspace
+                                        | KeyCode::Delete
                                         | KeyCode::PageUp
                                         | KeyCode::PageDown
+                                        | KeyCode::Home
+                                        | KeyCode::End
                                         | KeyCode::Tab
+                                        | KeyCode::F(1)
+                                        | KeyCode::F(6)
+                                        | KeyCode::F(7)
                                         | KeyCode::Char('q')
-                                )
+                                ) || (app_key.modifiers.contains(KeyModifiers::CONTROL)
+                                    && matches!(
+                                        app_key.code,
+                                        KeyCode::Char('f' | 'b' | 'd' | 'u')
+                                    )))
                             {
                                 self.core.handle_key(app_key);
                             }
@@ -673,6 +745,8 @@ pub fn egui_key_to_app_key(key: Key, modifiers: Modifiers) -> Option<AppKeyEvent
         Key::CloseBracket => ']',
         Key::Minus => '-',
         Key::Equals => '=',
+        Key::Plus => '+',
+        Key::Colon => ':',
         _ => return None,
     };
 

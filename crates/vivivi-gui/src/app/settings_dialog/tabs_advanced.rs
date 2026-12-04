@@ -122,9 +122,40 @@ impl ViviviGuiApp {
         let pal = self.palette();
         ui.heading("⌨ 6. キーマップ・ショートカット (Keymap)");
         ui.label(
-            egui::RichText::new("主要な操作モードおよびキーバインドの確認リファレンスです。")
-                .color(pal.fg_dimmed),
+            egui::RichText::new(
+                "操作プリセットの切り替えおよび主要キーバインドの確認リファレンスです。",
+            )
+            .color(pal.fg_dimmed),
         );
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.label("キーマッププリセット:");
+            let preset_label = if self
+                .settings_dialog
+                .draft_config
+                .keymap
+                .preset
+                .eq_ignore_ascii_case("windows")
+            {
+                "Windows (Ctrl+C/V/X/A/Z 優先)"
+            } else {
+                "Vi (標準 Vim キーバインド)"
+            };
+            egui::ComboBox::from_id_salt("keymap_preset_combo")
+                .selected_text(preset_label)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut self.settings_dialog.draft_config.keymap.preset,
+                        "vi".to_string(),
+                        "Vi (標準 Vim キーバインド)",
+                    );
+                    ui.selectable_value(
+                        &mut self.settings_dialog.draft_config.keymap.preset,
+                        "windows".to_string(),
+                        "Windows (Ctrl+C/V/X/A/Z 優先)",
+                    );
+                });
+        });
         ui.separator();
 
         egui::Grid::new("keymap_reference_grid")
@@ -159,17 +190,27 @@ impl ViviviGuiApp {
                     ("Normal", "g/", "Migemo ローマ字日本語検索"),
                     ("Normal", "F1 / :help", "オンラインヘルプビューア起動"),
                     ("Normal", "F6", "クリップボード履歴モーダル表示"),
+                    (
+                        "Normal",
+                        "F7 / :recent",
+                        "最近使ったファイル・お気に入り表示",
+                    ),
                     ("Normal", ":filer", "2ペイン・ファイラー起動"),
                     ("Normal", ":preferences", "設定ダイアログ表示 (Ctrl+,)"),
-                    ("GUI", "Ctrl+,", "設定ダイアログを開く"),
                     (
                         "GUI",
-                        "Ctrl+n / Ctrl+w",
-                        "新規タブ作成 / カレントタブを閉じる",
+                        "Ctrl+,",
+                        "設定ダイアログを開く（Insert時はZen-Coding）",
+                    ),
+                    (
+                        "GUI",
+                        "Ctrl+e / Ctrl+w",
+                        "サイドバー開閉 / 分割ウィンドウ操作プレフィックス",
                     ),
                     ("Insert", "Ctrl-[", "Normal モードへ復帰 (Esc互換)"),
                     ("Insert", "Ctrl-j", "字句編集予測 (LexEdit)"),
                     ("Insert", "Ctrl-;", "静的略語展開 (Abbrev)"),
+                    ("Insert", "Ctrl-, / Alt-,", "Zen-Coding (Emmet) 展開"),
                 ];
 
                 for (mode, keys, desc) in keymaps {

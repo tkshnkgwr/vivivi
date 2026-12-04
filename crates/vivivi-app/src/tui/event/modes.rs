@@ -58,7 +58,10 @@ pub(crate) fn handle_insert_mode(app: &mut App, key: KeyEvent) {
             // Vim互換: 挿入モード中に Insert キーを押すとリプレース（上書き）モードへトグル切り替え
             app.vi.set_mode(vivivi_vi::ViMode::Replace);
         }
-        KeyCode::Char(c) => {
+        KeyCode::Char(c)
+            if !(key.modifiers.contains(KeyModifiers::CONTROL)
+                ^ key.modifiers.contains(KeyModifiers::ALT)) =>
+        {
             app.vi.record_inserted_char(c);
             app.dynamic_macro.record_char(c);
 
@@ -80,24 +83,56 @@ pub(crate) fn handle_insert_mode(app: &mut App, key: KeyEvent) {
             }
         }
         KeyCode::Tab => {
-            let c = '\t';
-            app.vi.record_inserted_char(c);
-            app.dynamic_macro.record_char(c);
-
-            if app.keisen_mode.is_active {
-                if !vivivi_modes::KeisenMode::insert_char_protected(
-                    &mut app.buffer,
-                    &mut app.cursor.pos,
-                    c,
-                ) {
-                    app.status_message =
-                        Some("罫線保護: 枠内に余白がないため挿入できません".to_string());
+            if app.config.editing.expand_tab {
+                let cur = app.cursor_pos();
+                let vcol = app.visual_col_at(cur.line, cur.col);
+                let tab_w = app.tab_width.max(1);
+                let spaces = tab_w - (vcol % tab_w);
+                if app.keisen_mode.is_active {
+                    for _ in 0..spaces {
+                        app.vi.record_inserted_char(' ');
+                        app.dynamic_macro.record_char(' ');
+                        if !vivivi_modes::KeisenMode::insert_char_protected(
+                            &mut app.buffer,
+                            &mut app.cursor.pos,
+                            ' ',
+                        ) {
+                            app.status_message =
+                                Some("罫線保護: 枠内に余白がないため挿入できません".to_string());
+                            break;
+                        }
+                    }
+                } else {
+                    let pos = app.buffer.cursor_to_position(cur);
+                    app.buffer.open_undo_block();
+                    for _ in 0..spaces {
+                        app.vi.record_inserted_char(' ');
+                        app.dynamic_macro.record_char(' ');
+                    }
+                    app.buffer.insert_text(pos, &" ".repeat(spaces));
+                    app.buffer.close_undo_block();
+                    app.cursor.pos.col += spaces;
                 }
             } else {
-                let cur = app.cursor_pos();
-                let pos = app.buffer.cursor_to_position(cur);
-                app.buffer.insert_char(pos, c);
-                app.cursor.pos.col += 1;
+                let c = '\t';
+                app.vi.record_inserted_char(c);
+                app.dynamic_macro.record_char(c);
+
+                if app.keisen_mode.is_active {
+                    if !vivivi_modes::KeisenMode::insert_char_protected(
+                        &mut app.buffer,
+                        &mut app.cursor.pos,
+                        c,
+                    ) {
+                        app.status_message =
+                            Some("罫線保護: 枠内に余白がないため挿入できません".to_string());
+                    }
+                } else {
+                    let cur = app.cursor_pos();
+                    let pos = app.buffer.cursor_to_position(cur);
+                    app.buffer.insert_char(pos, c);
+                    app.cursor.pos.col += 1;
+                }
             }
         }
         KeyCode::Enter => {
@@ -213,7 +248,10 @@ pub(crate) fn handle_replace_mode(app: &mut App, key: KeyEvent) {
             // Vim互換: リプレースモード中に Insert キーを押すと挿入モードへトグル復帰
             app.vi.set_mode(vivivi_vi::ViMode::Insert);
         }
-        KeyCode::Char(c) => {
+        KeyCode::Char(c)
+            if !(key.modifiers.contains(KeyModifiers::CONTROL)
+                ^ key.modifiers.contains(KeyModifiers::ALT)) =>
+        {
             app.vi.record_inserted_char(c);
             app.dynamic_macro.record_char(c);
 
@@ -408,7 +446,10 @@ pub(crate) fn handle_command_line_mode(app: &mut App, key: KeyEvent) {
                 app.feed_vi_char('\n');
             }
         }
-        KeyCode::Char(c) => {
+        KeyCode::Char(c)
+            if !(key.modifiers.contains(KeyModifiers::CONTROL)
+                ^ key.modifiers.contains(KeyModifiers::ALT)) =>
+        {
             app.feed_vi_char(c);
         }
         _ => {}

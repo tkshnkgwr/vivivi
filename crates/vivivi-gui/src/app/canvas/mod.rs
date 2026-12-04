@@ -27,6 +27,7 @@ impl ViviviGuiApp {
                 i.raw.hovered_files.clone(),
             )
         });
+        self.egui_wants_keyboard = ctx.wants_keyboard_input();
         self.process_egui_events_without_wheel(&events, current_modifiers);
         self.handle_drag_and_drop_files(&dropped_files);
         self.core.sync_treesitter_if_dirty();
@@ -74,7 +75,7 @@ impl ViviviGuiApp {
                     available_rect.min,
                     Vec2::new(editor_width, available_rect.height()),
                 );
-                let minimap_rect_opt = if self.minimap_open {
+                let minimap_rect_opt = if self.minimap_open && !self.core.is_large_file_mode {
                     Some(Rect::from_min_size(
                         Pos2::new(editor_rect.max.x, available_rect.min.y),
                         Vec2::new(minimap_width, available_rect.height()),
@@ -257,14 +258,17 @@ impl ViviviGuiApp {
                 // 対応括弧ペアの計算
                 let total_lines = self.core.buffer.line_count();
                 let active_cur_offset = self.core.buffer.cursor_to_position(self.core.cursor_pos());
-                let paren_positions =
+                let paren_positions = if self.core.config.editing.match_paren {
                     vivivi_core::get_cursor_matching_paren(&self.core.buffer, active_cur_offset)
                         .map(|(p1, p2)| {
                             (
                                 self.core.buffer.position_to_cursor(p1),
                                 self.core.buffer.position_to_cursor(p2),
                             )
-                        });
+                        })
+                } else {
+                    None
+                };
 
                 // 各分割ウィンドウを Painter で描画
                 let window_count = window_rects.len();
@@ -314,7 +318,9 @@ impl ViviviGuiApp {
                             ui.close_menu();
                         }
                         if ui.button("📄 貼り付け (Ctrl+V)").clicked() {
-                            if let Some(clip_text) = self.core.get_clipboard_text() {
+                            if !self.core.guard_read_only()
+                                && let Some(clip_text) = self.core.get_clipboard_text()
+                            {
                                 if self.core.mode().is_visual() {
                                     self.core.delete_selected_text();
                                 }
@@ -355,7 +361,15 @@ impl ViviviGuiApp {
                         self.last_active_text_origin,
                         Vec2::new(2.0, line_height),
                     );
-                    let cursor_rect = active_cursor_screen_rect.unwrap_or(fallback_rect);
+                    let is_cmd_ime =
+                        matches!(mode, ViMode::CommandLine) || self.core.is_migemo_search;
+                    let cursor_rect = if is_cmd_ime {
+                        self.last_cmdline_cursor_rect
+                            .or(active_cursor_screen_rect)
+                            .unwrap_or(fallback_rect)
+                    } else {
+                        active_cursor_screen_rect.unwrap_or(fallback_rect)
+                    };
                     ctx.output_mut(|o| {
                         o.ime = Some(egui::output::IMEOutput {
                             rect: cursor_rect,

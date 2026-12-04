@@ -1977,3 +1977,546 @@ fn test_gui_and_tui_help_markdown_preview_toggle() {
     assert!(md_app.help_title.contains("note.md"));
     assert_eq!(md_app.help_lines[0], "# メモ");
 }
+
+#[test]
+fn test_gui_preview_modal_keyboard_scroll_and_pdf_export() {
+    use egui::{Event, Key, Modifiers};
+
+    let tmp_dir =
+        std::env::temp_dir().join(format!("vivivi_gui_preview_test_{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&tmp_dir);
+    let src_path = tmp_dir.join("preview_sample.txt");
+    let pdf_path = tmp_dir.join("preview_sample.pdf");
+    let _ = std::fs::remove_file(&pdf_path);
+
+    let content = (1..=40)
+        .map(|i| format!("Line {i}: preview scroll test content"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut app = App::new(
+        &content,
+        Some(src_path),
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    app.execute_ex("preview");
+    assert!(app.show_preview);
+    assert_eq!(app.preview_scroll, 0);
+    assert!(app.preview_lines.len() >= 40);
+
+    let mut gui = ViviviGuiApp::from_core(app);
+    let ctx = egui::Context::default();
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.render_modals(ctx);
+    });
+
+    // j / J / k / K による1行スクロール
+    gui.process_egui_events(&[Event::Text("j".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.preview_scroll, 1);
+    gui.process_egui_events(&[Event::Text("J".to_string())], Modifiers::SHIFT);
+    assert_eq!(gui.core.preview_scroll, 2);
+    gui.process_egui_events(&[Event::Text("k".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.preview_scroll, 1);
+    gui.process_egui_events(&[Event::Text("K".to_string())], Modifiers::SHIFT);
+    assert_eq!(gui.core.preview_scroll, 0);
+
+    // d / u による10行スクロール、G / g による末尾・先頭移動
+    gui.process_egui_events(&[Event::Text("d".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.preview_scroll, 10);
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.render_modals(ctx);
+    });
+    assert_eq!(gui.core.preview_scroll, 10);
+
+    gui.process_egui_events(&[Event::Text("u".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.preview_scroll, 0);
+
+    let max_scroll = gui.core.preview_lines.len().saturating_sub(1);
+    gui.process_egui_events(&[Event::Text("G".to_string())], Modifiers::SHIFT);
+    assert_eq!(gui.core.preview_scroll, max_scroll);
+    gui.process_egui_events(&[Event::Text("g".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.preview_scroll, 0);
+
+    // p キーで PDF 保存が実行されること
+    gui.process_egui_events(&[Event::Text("p".to_string())], Modifiers::NONE);
+    assert!(
+        pdf_path.exists(),
+        "p キーで PDF ファイルが出力されること: status={:?}",
+        gui.core.status_message
+    );
+
+    // q キー（Text + Key 同時発火）でモーダルが閉じ、後続イベントが本文へ漏れないこと
+    gui.process_egui_events(
+        &[
+            Event::Text("q".to_string()),
+            Event::Key {
+                key: Key::Q,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            },
+        ],
+        Modifiers::NONE,
+    );
+    assert!(!gui.core.show_preview);
+    assert!(!gui.core.is_recording_macro);
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}
+
+#[test]
+fn test_gui_preview_modal_width_configuration_and_rewrap() {
+    use egui::{Event, Modifiers};
+
+    // 100桁の長い1行テキストを用意（既定80桁では折り返され、120桁では1行に収まる）
+    let long_line = "A".repeat(100);
+    let mut app = App::new(&long_line, None, CharEncoding::Utf8, NewlineType::Lf);
+    app.execute_ex("preview");
+    assert!(app.show_preview);
+    assert!(app.preview_is_print);
+    assert_eq!(app.preview_columns, 80);
+
+    // 80桁時は本文が折り返されるため、100文字連続した行は含まれない
+    assert!(!app.preview_lines.iter().any(|l| l.contains(&long_line)));
+
+    let mut gui = ViviviGuiApp::from_core(app);
+    let ctx = egui::Context::default();
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.render_modals(ctx);
+    });
+
+    // + キーを4回押して 80 -> 120 桁へ広げる
+    for _ in 0..4 {
+        gui.process_egui_events(&[Event::Text("+".to_string())], Modifiers::NONE);
+    }
+    assert_eq!(gui.core.preview_columns, 120);
+    assert!(
+        gui.core
+            .preview_lines
+            .iter()
+            .any(|l| l.contains(&long_line))
+    );
+
+    // GUI 再描画がパニックせず通ること
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.render_modals(ctx);
+    });
+
+    // - キーで 120 -> 110 -> 100、さらに :preview 160 で直接指定できること
+    gui.process_egui_events(&[Event::Text("-".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.preview_columns, 110);
+
+    gui.core.execute_ex("preview 160");
+    assert_eq!(gui.core.preview_columns, 160);
+    assert!(
+        gui.core
+            .preview_lines
+            .iter()
+            .any(|l| l.contains(&long_line))
+    );
+
+    // 範囲外指定は 40〜240 にクランプされること
+    gui.core.set_preview_columns(10);
+    assert_eq!(gui.core.preview_columns, App::PREVIEW_MIN_COLUMNS);
+    gui.core.set_preview_columns(999);
+    assert_eq!(gui.core.preview_columns, App::PREVIEW_MAX_COLUMNS);
+}
+
+#[test]
+fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
+    use egui::{Event, Key, Modifiers};
+    use vivivi_modes::hex::HexPane;
+
+    // 1. Hex モード: 矢印キー1回＝1バイト/16バイト移動、Tab＝ペイン切替、Esc＝終了しない（ニブルリセットのみ）
+    let data = (0..64)
+        .map(|i| format!("row{i:02}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut app = App::new(&data, None, CharEncoding::Utf8, NewlineType::Lf);
+    app.execute_ex("hex");
+    assert!(app.is_hex_mode);
+    let mut gui = ViviviGuiApp::from_core(app);
+    let ctx = egui::Context::default();
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.render_central_panel(ctx);
+    });
+
+    // 右矢印1回で offset 0 -> 1（二重発火して 2 にならないこと）
+    let right_ev = Event::Key {
+        key: Key::ArrowRight,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![right_ev],
+            ..Default::default()
+        },
+        |ctx| {
+            gui.render_central_panel(ctx);
+        },
+    );
+    assert_eq!(gui.core.hex_cursor.offset, 1);
+
+    // 下矢印1回で offset 1 -> 17（二重発火して 33 にならないこと）
+    let down_ev = Event::Key {
+        key: Key::ArrowDown,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![down_ev],
+            ..Default::default()
+        },
+        |ctx| {
+            gui.render_central_panel(ctx);
+        },
+    );
+    assert_eq!(gui.core.hex_cursor.offset, 17);
+
+    // Tab 1回で Hex -> Ascii（二重発火で元に戻らないこと）
+    let tab_ev = Event::Key {
+        key: Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![tab_ev],
+            ..Default::default()
+        },
+        |ctx| {
+            gui.render_central_panel(ctx);
+        },
+    );
+    assert_eq!(gui.core.hex_cursor.pane, HexPane::Ascii);
+
+    // Esc で Hex モードが強制終了しないこと
+    let esc_ev = Event::Key {
+        key: Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![esc_ev],
+            ..Default::default()
+        },
+        |ctx| {
+            gui.render_central_panel(ctx);
+        },
+    );
+    assert!(gui.core.is_hex_mode);
+    gui.core.toggle_hex_mode();
+
+    // 2. 可視化グラフ・LSP ホバー・LSP 診断パネルがモーダルとしてキー突き抜けを防ぎ、一括クローズで全クリアされること
+    gui.core.show_visualize_graph = true;
+    assert!(gui.is_any_modal_open());
+    gui.process_egui_events(&[Event::Text("x".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.buffer.to_string(), data);
+    gui.close_all_modals();
+    assert!(!gui.core.show_visualize_graph);
+
+    gui.core.lsp_show_hover = true;
+    gui.core.lsp_hover_text = Some("fn demo()".to_string());
+    assert!(gui.is_any_modal_open());
+    gui.close_all_modals();
+    assert!(!gui.core.lsp_show_hover);
+    assert!(gui.core.lsp_hover_text.is_none());
+
+    gui.core.lsp_show_diagnostics_panel = true;
+    assert!(gui.is_any_modal_open());
+    gui.close_all_modals();
+    assert!(!gui.core.lsp_show_diagnostics_panel);
+
+    // 3. F1 / F6 / F7 でモーダルをトグル開閉できること
+    let f1_ev = Event::Key {
+        key: Key::F1,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    gui.process_egui_events(std::slice::from_ref(&f1_ev), Modifiers::NONE);
+    assert!(gui.core.show_help);
+    gui.process_egui_events(&[f1_ev], Modifiers::NONE);
+    assert!(!gui.core.show_help);
+
+    let f6_ev = Event::Key {
+        key: Key::F6,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    gui.process_egui_events(std::slice::from_ref(&f6_ev), Modifiers::NONE);
+    assert!(gui.core.show_clipboard_hist);
+    gui.process_egui_events(&[f6_ev], Modifiers::NONE);
+    assert!(!gui.core.show_clipboard_hist);
+
+    // 4. アウトラインタブでない間は Tab を押しても outline_focus に入らないこと
+    gui.core.show_outline = true;
+    gui.sidebar_open = false;
+    gui.sync_sidebar_requests();
+    assert!(!gui.core.show_outline);
+    assert!(!gui.core.outline_focus);
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.render_modals(ctx);
+    });
+}
+
+#[test]
+fn test_gui_batch_b_config_sync_shortcuts_and_ro_protection() {
+    use egui::{Event, Key, Modifiers};
+
+    let app = App::new("10\nul\n", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(app);
+
+    // 1. :set 変更が Ctrl+, 経由の設定ダイアログに同期されること（先祖返り防止）
+    gui.core.execute_ex("set nonumber");
+    gui.core.execute_ex("set ruler");
+    assert!(!gui.core.show_line_numbers);
+    assert!(gui.core.show_ruler);
+
+    let ctrl_comma = Event::Key {
+        key: Key::Comma,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::CTRL,
+    };
+    gui.process_egui_events(std::slice::from_ref(&ctrl_comma), Modifiers::CTRL);
+    assert!(gui.settings_dialog.is_open);
+    assert!(!gui.settings_dialog.draft_config.appearance.line_number);
+    assert!(gui.settings_dialog.draft_config.appearance.ruler);
+
+    // 2. テーマ変更適用後の Esc キャンセルで egui テーマ再適用フラグが立ち、active_theme が復元されること
+    let original_theme = gui.active_theme.meta.name.clone();
+    gui.settings_dialog.draft_config.appearance.theme = if original_theme.contains("light") {
+        "tokyo-night".to_string()
+    } else {
+        "vivivi-light".to_string()
+    };
+    let ctx = egui::Context::default();
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.apply_dialog_config(ctx);
+    });
+    assert_ne!(gui.active_theme.meta.name, original_theme);
+
+    let esc_ev = Event::Key {
+        key: Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    gui.process_egui_events(&[esc_ev], Modifiers::NONE);
+    assert!(!gui.settings_dialog.is_open);
+    assert_eq!(gui.active_theme.meta.name, original_theme);
+
+    // 3. Insert モード中の Ctrl+, は設定画面ではなく Zen-Coding 展開として動くこと
+    gui.process_egui_events(&[Event::Text("i".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.mode(), ViMode::Insert);
+    // Insert モードで Ctrl+B を押しても 'b' が挿入されないこと
+    gui.process_egui_events(
+        &[Event::Key {
+            key: Key::B,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::CTRL,
+        }],
+        Modifiers::CTRL,
+    );
+    assert_eq!(gui.core.buffer.to_string(), "10\nul\n");
+
+    // 2行目 ("ul") 末尾に移動して Ctrl+, で <ul></ul> に展開されること
+    gui.core.cursor.pos = vivivi_core::CursorPosition::new(1, 2);
+    gui.process_egui_events(&[ctrl_comma], Modifiers::CTRL);
+    assert!(!gui.settings_dialog.is_open);
+    assert!(gui.core.buffer.to_string().contains("<ul></ul>"));
+
+    // 4. expand_tab = true のとき Tab でスペースが挿入されること
+    gui.core.config.editing.expand_tab = true;
+    gui.core.tab_width = 4;
+    gui.core.cursor.pos = vivivi_core::CursorPosition::new(0, 0);
+    gui.process_egui_events(
+        &[Event::Key {
+            key: Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+        Modifiers::NONE,
+    );
+    assert!(gui.core.buffer.get_line(0).unwrap().starts_with("    10"));
+
+    // 5. Read-Only 時の Event::Cut がブロックされること
+    gui.core.handle_key(vivivi_app::AppKeyEvent::new(
+        vivivi_app::KeyCode::Esc,
+        vivivi_app::KeyModifiers::NONE,
+    ));
+    gui.core.set_read_only(true);
+    let before_ro = gui.core.buffer.to_string();
+    gui.process_egui_events(&[Event::Text("v".to_string())], Modifiers::NONE);
+    gui.process_egui_events(&[Event::Cut], Modifiers::NONE);
+    assert_eq!(gui.core.buffer.to_string(), before_ro);
+
+    // 6. 編集可能状態で Visual 時の Event::Cut + Key(Ctrl+X) 同時発火で二重実行されないこと
+    gui.core.handle_key(vivivi_app::AppKeyEvent::new(
+        vivivi_app::KeyCode::Esc,
+        vivivi_app::KeyModifiers::NONE,
+    ));
+    gui.core.set_read_only(false);
+    gui.core.cursor.pos = vivivi_core::CursorPosition::new(0, 4); // "    10" の '1'
+    gui.process_egui_events(&[Event::Text("v".to_string())], Modifiers::NONE);
+    gui.process_egui_events(
+        &[
+            Event::Cut,
+            Event::Key {
+                key: Key::X,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::CTRL,
+            },
+        ],
+        Modifiers::CTRL,
+    );
+    // '1' だけが切り取られて "    0" になり、Ctrl+X (デクリメント) が誤爆して "-1" にならないこと
+    assert_eq!(gui.core.buffer.get_line(0).unwrap(), "    0");
+}
+
+#[test]
+fn test_gui_batch_c_fold_ime_list_csv_and_minimap_parity() {
+    use egui::{Event, Modifiers, PointerButton, Pos2};
+
+    // 1. 折りたたみ (nowrap) 時のクリック座標が隠し行をスキップした論理行になること
+    let code = "fn main() {\n    let a = 1;\n    let b = 2;\n    let c = 3;\n}\n";
+    let mut app = App::new(code, None, CharEncoding::Utf8, NewlineType::Lf);
+    app.execute_ex("fold");
+    app.cursor.pos.line = 1;
+    app.feed_vi_char('z');
+    app.feed_vi_char('c');
+    assert!(app.vi.fold_manager.is_line_hidden(2));
+    assert!(app.vi.fold_manager.is_line_hidden(3));
+    assert!(app.vi.fold_manager.is_line_hidden(4));
+
+    let mut gui = ViviviGuiApp::from_core(app);
+    let ctx = egui::Context::default();
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.render_central_panel(ctx);
+    });
+
+    // 可視行 1 (折り畳みヘッダ 0 の直下 = "}" の論理行 4) をクリック
+    let click_pos = Pos2::new(
+        gui.last_active_text_origin.x + gui.last_char_width,
+        gui.last_active_text_origin.y + 1.5 * gui.line_height,
+    );
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![
+                Event::PointerMoved(click_pos),
+                Event::PointerButton {
+                    pos: click_pos,
+                    button: PointerButton::Primary,
+                    pressed: true,
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            gui.render_central_panel(ctx);
+        },
+    );
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![Event::PointerButton {
+                pos: click_pos,
+                button: PointerButton::Primary,
+                pressed: false,
+                modifiers: Modifiers::NONE,
+            }],
+            ..Default::default()
+        },
+        |ctx| {
+            gui.render_central_panel(ctx);
+        },
+    );
+    assert_eq!(gui.core.cursor.pos.line, 4);
+
+    // 2. コマンドライン入力中の IME 座標が本文ではなく bottom_bar のコマンドライン矩形になること
+    gui.process_egui_events(&[Event::Text(":".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.mode(), ViMode::CommandLine);
+    let output = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.render_bottom_panel(ctx);
+        gui.render_central_panel(ctx);
+    });
+    let ime_out = output
+        .platform_output
+        .ime
+        .expect("CommandLine 中に IME 矩形が出力されること");
+    assert!(
+        ime_out.cursor_rect.top() > gui.last_active_text_origin.y,
+        "IME 候補座標がコマンドライン側にあること: {:?}",
+        ime_out.cursor_rect
+    );
+    gui.core.handle_key(vivivi_app::AppKeyEvent::new(
+        vivivi_app::KeyCode::Esc,
+        vivivi_app::KeyModifiers::NONE,
+    ));
+
+    // 3. :set list 有効時のタブ展開マッピングと :set nonu + :set ruler 描画、CSV 描画が安全に通ること
+    let mut tab_app = App::new(
+        "\tlet x = (1);\n10,hello\n20,world\n",
+        None,
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    tab_app.execute_ex("set list");
+    tab_app.execute_ex("set nonumber");
+    tab_app.execute_ex("set ruler");
+    tab_app.cursor.pos = vivivi_core::CursorPosition::new(0, 1);
+    let ranges = vivivi_modes::map_original_to_invisible_ranges(
+        "\tlet x = (1);",
+        tab_app.tab_width,
+        &tab_app.list_chars_config,
+    );
+    assert_eq!(ranges[0], (0, 4));
+    assert_eq!(ranges[1], (4, 5));
+
+    let mut tab_gui = ViviviGuiApp::from_core(tab_app);
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        tab_gui.render_central_panel(ctx);
+        tab_gui.render_bottom_panel(ctx);
+    });
+
+    // CSV モード非アクティブ行選択＆クリック描画も安全に通ること
+    tab_gui.core.execute_ex("csv");
+    tab_gui.core.cursor.pos = vivivi_core::CursorPosition::new(0, 0);
+    tab_gui.process_egui_events(&[Event::Text("v".to_string())], Modifiers::NONE);
+    tab_gui.core.cursor.pos = vivivi_core::CursorPosition::new(1, 3);
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        tab_gui.render_central_panel(ctx);
+    });
+
+    // 4. is_large_file_mode = true 時はミニマップ領域が None（構築スキップ）になること
+    tab_gui.minimap_open = true;
+    tab_gui.core.is_large_file_mode = true;
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        tab_gui.render_central_panel(ctx);
+    });
+    assert!(tab_gui.last_minimap_rect.is_none());
+}

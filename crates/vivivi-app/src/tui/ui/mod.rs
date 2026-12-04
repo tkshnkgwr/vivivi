@@ -301,21 +301,117 @@ fn set_terminal_cursor(
 
     let cur = app.cursor_pos();
     let ruler_rows = usize::from((app.show_ruler || app.is_csv_active) && editor_area.height > 1);
-    let screen_row = cur.line.saturating_sub(app.scroll.0) + ruler_rows;
+    let content_width = (editor_area.width as usize)
+        .saturating_sub(prefix_width)
+        .max(1);
+    let tab_w = app.tab_width.max(1);
 
-    // カレント行のカーソル表示カラム位置（全角2, 半角1, タブ幅）を計算
-    let cur_visual_col = app.visual_col_at(cur.line, cur.col);
+    let line_display_text = |line_i: usize| -> String {
+        let raw = app.buffer.get_line(line_i).unwrap_or_default();
+        let disp = if app.is_csv_active {
+            app.csv_mode.format_line(&raw, line_i == cur.line)
+        } else {
+            raw
+        };
+        if let Some(ph) = app.vi.fold_manager.get_fold_placeholder(line_i + 1, &disp) {
+            ph
+        } else if app.list_chars_config.enabled && !app.is_csv_active {
+            vivivi_modes::format_line_invisibles(&disp, tab_w, &app.list_chars_config)
+                .into_iter()
+                .map(|c| c.ch)
+                .collect()
+        } else {
+            disp
+        }
+    };
+
+    let count_wrapped_rows = |text: &str| -> usize {
+        if !app.wrap {
+            return 1;
+        }
+        let mut rows = 1usize;
+        let mut local_col = 0usize;
+        let mut visual_x = 0usize;
+        for ch in text.chars() {
+            let ch_w = if ch == '\t' {
+                tab_w - (visual_x % tab_w)
+            } else {
+                unicode_width::UnicodeWidthChar::width(ch).unwrap_or(1)
+            };
+            if local_col > 0 && local_col + ch_w > content_width {
+                rows += 1;
+                local_col = 0;
+            }
+            local_col += ch_w;
+            visual_x += ch_w;
+        }
+        rows
+    };
+
+    let mut screen_row = ruler_rows;
+    for l in app.scroll.0..cur.line {
+        if app.vi.fold_manager.is_line_hidden(l + 1) {
+            continue;
+        }
+        if app.wrap {
+            let text = line_display_text(l);
+            screen_row += count_wrapped_rows(&text);
+        } else {
+            screen_row += 1;
+        }
+    }
 
     if app.wrap {
-        let content_width = (editor_area.width as usize)
-            .saturating_sub(prefix_width)
-            .max(1);
-        let wrapped_row = cur_visual_col / content_width;
-        let col_in_wrapped_row = cur_visual_col % content_width;
+        let cur_raw = app.buffer.get_line(cur.line).unwrap_or_default();
+        let cur_disp = if app.is_csv_active {
+            app.csv_mode.format_line(&cur_raw, true)
+        } else {
+            cur_raw
+        };
+        let (rendered, target_idx) = if app.list_chars_config.enabled && !app.is_csv_active {
+            let map = vivivi_modes::map_original_to_invisible_ranges(
+                &cur_disp,
+                tab_w,
+                &app.list_chars_config,
+            );
+            let inv_str: String =
+                vivivi_modes::format_line_invisibles(&cur_disp, tab_w, &app.list_chars_config)
+                    .into_iter()
+                    .map(|c| c.ch)
+                    .collect();
+            let mapped = map
+                .get(cur.col)
+                .map(|r| r.0)
+                .unwrap_or_else(|| inv_str.chars().count());
+            (inv_str, mapped)
+        } else {
+            (cur_disp, cur.col)
+        };
+
+        let mut wrapped_row = 0usize;
+        let mut local_col = 0usize;
+        let mut visual_x = 0usize;
+        let rendered_chars: Vec<char> = rendered.chars().collect();
+        for (idx, &ch) in rendered_chars.iter().enumerate() {
+            let ch_w = if ch == '\t' {
+                tab_w - (visual_x % tab_w)
+            } else {
+                unicode_width::UnicodeWidthChar::width(ch).unwrap_or(1)
+            };
+            if local_col > 0 && local_col + ch_w > content_width {
+                wrapped_row += 1;
+                local_col = 0;
+            }
+            if idx == target_idx {
+                break;
+            }
+            local_col += ch_w;
+            visual_x += ch_w;
+        }
         let target_screen_row = screen_row + wrapped_row;
 
         if target_screen_row < editor_area.height as usize {
-            let cursor_x = editor_area.x as usize + prefix_width + col_in_wrapped_row;
+            let cursor_x = editor_area.x as usize + prefix_width + local_col;
             let cursor_y = editor_area.y as usize + target_screen_row;
 
             if cursor_x < (editor_area.x + editor_area.width) as usize {
@@ -323,6 +419,8 @@ fn set_terminal_cursor(
             }
         }
     } else {
+        // カレント行のカーソル表示カラム位置（全角2, 半角1, タブ幅）を計算
+        let cur_visual_col = app.visual_col_at(cur.line, cur.col);
         let scroll_x = app.scroll.1;
         if screen_row < editor_area.height as usize && cur_visual_col >= scroll_x {
             let relative_col = cur_visual_col - scroll_x;
@@ -364,5 +462,38 @@ mod tests {
                 assert_eq!(f.buffer_mut()[(6, 5)].symbol(), " ");
             })
             .unwrap();
+    }
+
+    #[test]
+    fn test_tui_wrap_indent_and_rec_badge_rendering() {
+        let long_line = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz0123456789";
+        let mut app = App::new(
+            &format!("{long_line}\nsecond line"),
+            None,
+            Default::default(),
+            Default::default(),
+        );
+        app.wrap = true;
+        app.show_line_numbers = true;
+        app.show_ruler = false;
+        app.is_recording_macro = true;
+
+        // prefix_width = 7, width = 60 -> content_width = 53 -> 1行目は 2サブ行に折り返される
+        let backend = TestBackend::new(60, 8);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| {
+                render(f, &mut app);
+            })
+            .unwrap();
+
+        let buf = terminal.backend().buffer();
+        // 折り返し2行目 (y=1) の左端行番号領域 (x=0..7) が空白で維持されていること
+        for x in 0..7 {
+            assert_eq!(buf[(x, 1)].symbol(), " ");
+        }
+        // 最下部ステータスバー (y=7) に [REC] バッジが出ていること
+        let status_row: String = (0..60).map(|x| buf[(x, 7)].symbol()).collect();
+        assert!(status_row.contains("[REC]"), "status={status_row}");
     }
 }

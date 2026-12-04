@@ -8,7 +8,7 @@ use super::super::ViviviGuiApp;
 
 impl ViviviGuiApp {
     /// 3. ステータスバー ＆ 最下段コマンドラインの描画（`TextEdit` 不使用）
-    pub(crate) fn render_bottom_panel(&mut self, ctx: &egui::Context) {
+    pub fn render_bottom_panel(&mut self, ctx: &egui::Context) {
         let pal = self.palette();
         egui::TopBottomPanel::bottom("bottom_status_panel")
             .frame(Frame::NONE.fill(pal.bg_panel))
@@ -78,20 +78,37 @@ impl ViviviGuiApp {
 
                             if self.core.is_hex_mode {
                                 ui.add_space(4.0);
+                                let hex_text = if let Some(doc) = &self.core.hex_doc {
+                                    let b = doc.get_byte(self.core.hex_cursor.offset).unwrap_or(0);
+                                    let ch_repr = if (0x20..=0x7E).contains(&b) {
+                                        (b as char).to_string()
+                                    } else {
+                                        ".".to_string()
+                                    };
+                                    format!(
+                                        "[HEX: 0x{:08x}/0x{:08x} 0x{:02x} '{}']",
+                                        self.core.hex_cursor.offset,
+                                        doc.len(),
+                                        b,
+                                        ch_repr
+                                    )
+                                } else {
+                                    "[HEX]".to_string()
+                                };
                                 ui.label(
-                                    egui::RichText::new("[HEX]")
+                                    egui::RichText::new(hex_text)
                                         .color(pal.accent_yellow)
                                         .strong()
                                         .size(11.0),
                                 );
                             }
 
-                            if let Some(ref mgr) = self.core.lsp_manager {
+                            if let Some(ref mgr) = self.core.lsp_manager
+                                && mgr.is_running()
+                            {
+                                let sname = mgr.server_name().unwrap_or("LSP");
                                 let (errs, warns) = if let Some(ref path) = self.core.file_path {
-                                    let uri = format!(
-                                        "file:///{}",
-                                        path.to_string_lossy().replace('\\', "/")
-                                    );
+                                    let uri = vivivi_app::tui::app::path_to_file_uri(path);
                                     let diags = mgr.get_diagnostics(&uri).unwrap_or(&[]);
                                     let e = diags
                                         .iter()
@@ -116,9 +133,9 @@ impl ViviviGuiApp {
                                     (0, 0)
                                 };
                                 let lsp_text = if errs > 0 || warns > 0 {
-                                    format!("[LSP E:{errs} W:{warns}]")
+                                    format!("[{sname} E:{errs} W:{warns}]")
                                 } else {
-                                    "[LSP]".to_string()
+                                    format!("[{sname}]")
                                 };
                                 let lsp_color = if errs > 0 {
                                     pal.accent_red
@@ -240,7 +257,29 @@ impl ViviviGuiApp {
                                         _ => {}
                                     }
 
-                                    let lang_str = format!("{:?}", self.core.syntax_lang);
+                                    let lang_str = match self.core.syntax_lang {
+                                        vivivi_modes::SyntaxLang::PlainText => "Text",
+                                        vivivi_modes::SyntaxLang::Rust => "Rust",
+                                        vivivi_modes::SyntaxLang::Cpp => "C/C++",
+                                        vivivi_modes::SyntaxLang::Python => "Python",
+                                        vivivi_modes::SyntaxLang::JavaScript => "JS/TS",
+                                        vivivi_modes::SyntaxLang::Json => "JSON",
+                                        vivivi_modes::SyntaxLang::Markdown => "Markdown",
+                                        vivivi_modes::SyntaxLang::Sql => "SQL",
+                                        vivivi_modes::SyntaxLang::PlSql => "PL/SQL",
+                                        vivivi_modes::SyntaxLang::Java => "Java",
+                                        vivivi_modes::SyntaxLang::Html => "HTML",
+                                        vivivi_modes::SyntaxLang::Bash => "Bash",
+                                        vivivi_modes::SyntaxLang::Go => "Go",
+                                        vivivi_modes::SyntaxLang::Ruby => "Ruby",
+                                        vivivi_modes::SyntaxLang::Toml => "TOML",
+                                        vivivi_modes::SyntaxLang::PowerShell => "PowerShell",
+                                        vivivi_modes::SyntaxLang::Yaml => "YAML",
+                                        vivivi_modes::SyntaxLang::Xml => "XML",
+                                        vivivi_modes::SyntaxLang::Batch => "Batch",
+                                        vivivi_modes::SyntaxLang::Hosts => "Hosts",
+                                        vivivi_modes::SyntaxLang::Cron => "Cron",
+                                    };
                                     ui.label(
                                         egui::RichText::new(lang_str)
                                             .color(pal.fg_dimmed)
@@ -264,8 +303,15 @@ impl ViviviGuiApp {
                                     ui.separator();
 
                                     let cursor = self.core.cursor_pos();
-                                    let pos_str =
-                                        format!("Ln {}, Col {}", cursor.line + 1, cursor.col + 1);
+                                    let total_lines = self.core.buffer.line_count();
+                                    let percent = ((cursor.line + 1) * 100)
+                                        .checked_div(total_lines)
+                                        .unwrap_or(100);
+                                    let pos_str = format!(
+                                        "Ln {}, Col {} ({percent}%)",
+                                        cursor.line + 1,
+                                        cursor.col + 1
+                                    );
                                     ui.label(
                                         egui::RichText::new(pos_str)
                                             .color(pal.fg_text)
@@ -284,7 +330,7 @@ impl ViviviGuiApp {
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             if self.core.is_migemo_search {
-                                ui.label(
+                                let resp = ui.label(
                                     egui::RichText::new(format!(
                                         "g/{}{}",
                                         self.core.migemo_query, self.ime_preedit
@@ -292,6 +338,12 @@ impl ViviviGuiApp {
                                     .color(pal.accent_yellow)
                                     .family(egui::FontFamily::Monospace),
                                 );
+                                let c_rect = egui::Rect::from_min_size(
+                                    egui::Pos2::new(resp.rect.right() + 1.0, resp.rect.top() + 1.0),
+                                    egui::Vec2::new(2.0, (resp.rect.height() - 2.0).max(12.0)),
+                                );
+                                ui.painter().rect_filled(c_rect, 0.0, pal.accent_yellow);
+                                self.last_cmdline_cursor_rect = Some(c_rect);
                             } else if self.core.mode() == ViMode::CommandLine {
                                 let cmd_str = self
                                     .core
@@ -302,12 +354,19 @@ impl ViviviGuiApp {
                                         format!("{prefix}{buf}{}", self.ime_preedit)
                                     })
                                     .unwrap_or_else(|| ":".to_string());
-                                ui.label(
+                                let resp = ui.label(
                                     egui::RichText::new(cmd_str)
                                         .color(pal.fg_text)
                                         .family(egui::FontFamily::Monospace),
                                 );
+                                let c_rect = egui::Rect::from_min_size(
+                                    egui::Pos2::new(resp.rect.right() + 1.0, resp.rect.top() + 1.0),
+                                    egui::Vec2::new(2.0, (resp.rect.height() - 2.0).max(12.0)),
+                                );
+                                ui.painter().rect_filled(c_rect, 0.0, pal.fg_text);
+                                self.last_cmdline_cursor_rect = Some(c_rect);
                             } else if let Some(ref msg) = self.core.status_message {
+                                self.last_cmdline_cursor_rect = None;
                                 let is_err = msg.contains("未保存")
                                     || msg.contains("エラー")
                                     || msg.contains("見つかりません")
@@ -315,6 +374,7 @@ impl ViviviGuiApp {
                                 let color = if is_err { pal.accent_red } else { pal.fg_text };
                                 ui.label(egui::RichText::new(msg).color(color));
                             } else {
+                                self.last_cmdline_cursor_rect = None;
                                 ui.label(
                                     egui::RichText::new("ready").color(pal.fg_dimmed).size(11.0),
                                 );
