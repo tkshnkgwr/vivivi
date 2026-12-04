@@ -277,8 +277,8 @@ Folds code blocks based on indentation hierarchy.
 - Scans workspace files and generates ctags-compatible `tags` files for instant symbol navigation with `Ctrl-]`.
 
 ### (9) Print Preview & Standalone PDF Export (`:preview`, `:pdf`)
-- **Print Preview**: Run `:preview` or `:print` for a full-screen paginated A4 preview modal with line numbers, headers, and footers. Scroll with `j`/`k` or `d`/`u`, and exit with `Esc` or `q`.
-- **Direct PDF Export**: Run `:pdf [path]` to export standard PDF 1.4 documents directly to disk without any external tools or libraries.
+- **Print Preview**: Run `:preview [width]` or `:print [width]` (40–240 columns, default 80) for a paginated A4 preview modal with line numbers, headers, and footers. Scroll with `j`/`k` (1 line), `d`/`u` (10 lines), `g`/`G` (top/bottom), adjust width dynamically with `-`/`+` (`[`/`]`) or the GUI toolbar (`-10`/numeric input/`+10`/presets) with horizontal scroll, press `p` to export PDF, and exit with `Esc` or `q`.
+- **Direct PDF Export**: Run `:pdf [path]` to export standard PDF 1.4 documents directly to disk using the current preview column width without any external tools or libraries.
 
 ---
 

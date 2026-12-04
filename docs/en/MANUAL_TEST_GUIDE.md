@@ -149,3 +149,69 @@ cargo build --release --workspace
 | 9-12 | Filer d Key File Deletion Dialog                 | Highlight file inside `:filer` and press `d`               | Triggers file deletion confirmation modal without Vi operator conflict        |   [ ]   |
 | 9-13 | Japanese (CJK) PDF Mojibake Resolution           | Run :pdf or press p in :preview on Japanese file           | Renders beautiful Japanese text without mojibake on exact 2:1 monospaced grid |   [ ]   |
 
+---
+
+## 10. GUI Desktop App (`vivivi-gui`), Settings Dialog & History Navigation
+
+| No.  | Test Item                                       | Action / Key Sequence                                                        | Expected Result                                                                            | Checked |
+| :--- | :---------------------------------------------- | :--------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- | :-----: |
+| 10-1 | GUI Launch, Drag & Drop, and Window Persistence | Launch `vivivi-gui.exe`, drag & drop a file, resize/move window, and restart | Dropped file opens immediately; previous window position/size restores on next launch      |   [ ]   |
+| 10-2 | GUI Mouse Selection, Copy & Context Menu        | Drag-select, `Shift+Click`, double/triple-click, `Ctrl+C`, and right-click   | Range/word/line selection works; OS clipboard copy/cut/paste behaves properly              |   [ ]   |
+| 10-3 | GUI File Tree Sidebar & Outline View            | Expand folders / single-click in Files sidebar; press `F8` for Outline view  | Tree renders with vertical guides, independent scroll, and single-click open/jump          |   [ ]   |
+| 10-4 | Settings Dialog (`:preferences`) & Theme Switch | Open `:preferences` (or `Ctrl+,`) in TUI/GUI and change theme/cursor options | Changes apply live; `:mkvivivirc` (or Save button) persists cleanly to `config.toml`       |   [ ]   |
+| 10-5 | GUI Minimap, Split Wheel Scroll & Word Wrap     | Click minimap on long file, wheel-scroll split pane, and run `:set wrap`     | Minimap syncs viewport, hovered split pane scrolls independently, and wrap renders cleanly |   [ ]   |
+| 10-6 | Command-Line & Search History Navigation        | Press `Up`/`Down` (`Ctrl+P`/`Ctrl+N`) while typing `:` or `/`; test prefix   | Recalls past entries, filters by typed prefix, and restores draft on downward return       |   [ ]   |
+
+---
+
+## 11. Advanced Editing, Analysis & Developer Tools (v0.9.13–v0.9.26)
+
+| No.  | Test Item                                     | Action / Key Sequence                                                       | Expected Result                                                                    | Checked |
+| :--- | :-------------------------------------------- | :-------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- | :-----: |
+| 11-1 | Binary / Hex Editor Mode (`:hex`)             | Run `:hex`, switch pane with `Tab`, edit hex bytes, and return via `:text`  | Dual Hex/ASCII panes work with byte editing and `[HEX]` status indicator           |   [ ]   |
+| 11-2 | Line Sort (`:sort`) & Trailing Trim (`:trim`) | Run `:sort`, `:sort! iu`, `:2,4sort n`, `:trim`, `:trim zenkaku`            | Lines sort per range/flags and trailing half/full-width spaces trim cleanly        |   [ ]   |
+| 11-3 | External Command Integration (`:cmd`, `:r !`) | Open `:cmd` dialog; test `:r !echo test` and `:%!sort`                      | External command output inserts into buffer or filters selected lines              |   [ ]   |
+| 11-4 | Tree-sitter AST & Smart Selection             | Run `:ast` and `:smartselect` (`Alt+Up`/`Alt+Down`) on Rust/Python/JSON     | Displays S-expression AST preview and expands/shrinks syntax node selection        |   [ ]   |
+| 11-5 | LSP Client Integration (`:lsp`)               | Run `:lsp start`, `:lsp hover` (`K`), `:lsp def`, `:lsp comp`/`diag`/`stop` | Hover info, go-to-definition, completion preview, diagnostics panel, and stop work |   [ ]   |
+| 11-6 | Project Dependency Graph (`:graph`)           | Run `:graph` (or `:visualize`) inside workspace                             | Opens force-directed project graph view and closes safely                          |   [ ]   |
+| 11-7 | GUI Inline CSV/TSV Grid View                  | Open `.csv`/`.tsv` (or run `:csv`/`:tsv`) in GUI and move cursor row        | Renders zebra stripes, grid lines, right-aligned numbers; active row edits raw CSV |   [ ]   |
+| 11-8 | Self-Update (`moult-update`) & Version        | Run `:version` and `:checkupdate` (plus `:update` -> `:restart` if found)   | Displays version info and queries GitHub Releases cleanly without errors           |   [ ]   |
+
+---
+
+## 12. Robustness & Modern Features (v0.9.27–v1.0.0)
+
+| No.  | Test Item                                    | Action / Key Sequence                                                                  | Expected Result                                                                         | Checked |
+| :--- | :------------------------------------------- | :------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------- | :-----: |
+| 12-1 | Top Column Ruler & Toggle (`:set ruler`)     | Move horizontally in TUI/GUI and toggle `:set noruler` / `:set ruler`                  | Displays column number and highlighted ruler synced with scroll; toggles immediately    |   [ ]   |
+| 12-2 | Read-Only Mode (`-R` / `:view`)              | Open via `vivivi -R <file>` or `:view`; test editing, `:w`, `:w!`, `:set noro`         | Shows `🔒 READ-ONLY` / `🔒 [RO]`; blocks edits and `:w` while allowing `:w!`            |   [ ]   |
+| 12-3 | Open-Buffer Markdown Preview (`:mdp`)        | Run `:mdpreview` (`:mdp`) or GUI `View -> Markdown Preview` on `.md` buffer            | Renders formatted headings, tables, and code blocks; returns to editor on `Esc`/`q`     |   [ ]   |
+| 12-4 | Help Markdown Preview & Raw Toggle           | Open help via `F1` and press `m` (or click GUI toggle button)                          | Toggles smoothly between formatted Markdown preview and raw Markdown source             |   [ ]   |
+| 12-5 | Lv.2 LargeFile Mode (`:largemode`)           | Open >5MB / >50k-line file or toggle manually with `:largemode`                        | Shows `[LargeFile]` badge and suppresses heavy parsers for smooth scrolling/editing     |   [ ]   |
+| 12-6 | Aggregate Crash Dump (`:crashdump`)          | Run `:crashdump` with unsaved changes; check `%USERPROFILE%\.vivivi\logs\vivicrsh.out` | Dumps all unsaved tabs with `■ <path>` headers and tab-indented lines                   |   [ ]   |
+| 12-7 | TUI Startup Cursor, Bracketed Paste & Sync   | Check initial TUI cursor shape, multi-line terminal paste, and fast scroll             | Starts with block cursor, handles bracketed paste safely, and renders without flicker   |   [ ]   |
+| 12-8 | Scoped Text Transform & Line Edits (v1.0.1+) | Select with `V`/`v` then run `:zenkaku` / `:insbeg // `; test `:2,5zenkaku`            | Applies conversion/insertion strictly to selection or line range (whole buffer if none) |   [ ]   |
+
+---
+
+## 13. GUI / TUI Parity, Print Preview & Quality Fixes (v1.0.2+)
+
+| No.   | Test Item                                                 | Action / Key Sequence                                                                               | Expected Result                                                                                           | Checked |
+| :---- | :-------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- | :-----: |
+| 13-1  | Print Preview Controls & Width (`:preview`)               | Run `:preview` / `:preview 120`; press `j`/`k`/`d`/`u`/`g`/`G`/`p`/`-`/`+`/`q`/`Esc`                | All keys work in GUI; 40–240 column width controls update wrapping, horizontal scroll, and PDF output     |   [ ]   |
+| 13-2  | GUI External Command Input (`:cmd`)                       | Open `:cmd` in GUI, click the command `TextEdit`, type a command, and press `Enter`                 | Focus is preserved without per-frame stealing; typing and `Enter` execution work properly                 |   [ ]   |
+| 13-3  | GUI Hex Mode Input & Scroll (`:hex`)                      | Open `:hex` in GUI; press arrows once, `Tab`, scroll vertically, and press `Esc`                    | Arrows move 1B/16B (no double move); `Tab` toggles Hex/ASCII frames; scroll coordinates stay aligned      |   [ ]   |
+| 13-4  | GUI 2-Pane Filer Controls (`:filer`)                      | Open `:filer` in GUI; test `Backspace`/`h`/`Left`/`Right`/`Space`/`c`/`d`/`x`/`Del`/click           | All keys and click/double-click work; `[✓]` selection marks show and scroll follows cursor                |   [ ]   |
+| 13-5  | GUI History Modals & Function Key Toggle (`F1`/`F6`/`F7`) | Open/close via `F1`/`F6`/`F7`, double-click paste in `F6`, click/`Del` in `F7`                      | Function keys toggle modals; `F6` pastes; `F7` enforces E37 unsaved guard on click and deletes via `Del`  |   [ ]   |
+| 13-6  | GUI Modal Bleed-Through & Outline Sync                    | Test keys/clicks during `:graph`/LSP hover/`:lsp diag`, `q` after `×`, `Tab` after `F8`             | Background buffer stays protected; closing hover via `×` clears flags; closing `F8` never locks editor    |   [ ]   |
+| 13-7  | `:set` Runtime Sync & Theme Cancel Restore                | Run `:set nonu`/`ruler` then `Ctrl+,`; apply a theme change and cancel with `Esc`                   | Preferences dialog reflects current `:set` values; `Esc` cancel restores full `egui` theme visuals        |   [ ]   |
+| 13-8  | Shortcut Priority & Unhandled Modifier Guard              | Press `Ctrl+,` (Zen-Coding) and `Ctrl+B` in Insert; press `Ctrl+E` inside modals                    | Insert `Ctrl+,` expands Zen-Coding; `Ctrl+B` inserts nothing; modal `Ctrl+E` is blocked                   |   [ ]   |
+| 13-9  | Read-Only Guard & `Ctrl+X` Deduplication                  | Test `Ctrl+X`/context-menu paste under `:set ro`; cut Visual selection on number with `Ctrl+X`      | RO blocks cuts/pastes; editable Visual cut does not trigger extra Normal-mode `Ctrl+X` decrement          |   [ ]   |
+| 13-10 | Config Option Wiring & TUI `:set bg`                      | Toggle `expand_tab`, `match_paren`, `ruler`, `invisibles.tab`, `keymap.preset`; TUI `:set bg=light` | Runtime behavior matches config and keymap preset UI; TUI `:set bg` updates theme immediately             |   [ ]   |
+| 13-11 | Folded-Line Click & Cursor Coordinates (`:fold`/`zc`)     | Collapse block with `zc`; click below fold in GUI `nowrap` and check TUI physical cursor            | GUI click lands on true logical line; TUI physical cursor matches visible screen row                      |   [ ]   |
+| 13-12 | GUI Command-Line Cursor & IME Position                    | Enter `:` or `g/` in GUI and activate Japanese IME                                                  | Vertical cursor renders at prompt end and OS IME candidate window anchors at command line                 |   [ ]   |
+| 13-13 | Invisible Chars (`:set list`) Tab Alignment               | Enable `:set list` on tabbed lines; check syntax, search, brackets, Visual, and cursor              | Highlights, matches, selections, and cursor align accurately past `▸---` tab expansions                   |   [ ]   |
+| 13-14 | GUI CSV Selection/Click & `:set nonu` Ruler               | Click/Visual-select cells on inactive CSV rows; check `:set nonu` + `:set ruler`                    | Cell click resolves column accurately; selection highlights cells; gutter column number stops overlapping |   [ ]   |
+| 13-15 | TUI Word Wrap Indentation & Cursor (`:set wrap`)          | Enable `:set wrap` + `:set nu` in TUI on long lines and move cursor across wrapped rows             | Continuation rows indent cleanly past line-number gutter; physical cursor stays on actual glyph           |   [ ]   |
+| 13-16 | Status Bar Parity, LargeFile Minimap & Help MD Scroll     | Check Hex/LSP/`[REC]` status badges, LargeFile minimap, and wheel+`j`/`k` in MD help                | GUI shows Hex/LSP/lang/`%`; TUI shows `[REC]`; LargeFile skips minimap; MD help scroll stays stable       |   [ ]   |
+

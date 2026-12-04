@@ -384,10 +384,10 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - Accurately captures visibility and async modifiers such as `async fn`, `pub(crate) fn`, and `pub(super) fn`.
 
 ### 11.9 Print Preview & Standalone PDF Export (`print.rs`)
-- **Commands**: `:preview` / `:print`, `:pdf [path]`
+- **Commands**: `:preview [width]` / `:print [width]`, `:pdf [path]`
 - **Specification**:
-  - **Print Preview**: Standard A4 pagination (60 lines/page, line numbers, header with filename, footer with page numbers). Rendered in a full-screen modal UI with scroll navigation (`j`/`k`, `d`/`u`). Includes safety guards against infinite pagination loops and OOM when `lines_per_page <= 4`.
-  - **Direct PDF Export**: Zero-dependency standalone PDF 1.4 binary generator (Courier Type 1 font, page stream operators, xref table) written in pure Rust.
+  - **Print Preview**: Standard A4 pagination (60 lines/page, 40–240 columns with default 80, line numbers, header with filename, footer with page numbers). Rendered in TUI/GUI modals with vertical/horizontal scroll (`j`/`k`, `d`/`u`, `g`/`G`), live width adjustment (`-`/`+`, `[`/`]`, and GUI numeric/preset controls), and `p` for PDF export. Includes safety guards against infinite pagination loops and OOM when `lines_per_page <= 4`.
+  - **Direct PDF Export**: Zero-dependency standalone PDF 1.4 binary generator (Courier Type 1 font, page stream operators, xref table) written in pure Rust, respecting the configured preview column width.
 
 ---
 
