@@ -797,26 +797,12 @@ impl ViviviGuiApp {
         let mut abs_col: usize = 0;
         let mut sub_row: usize = 0;
         let mut local_col: usize = 0;
-        let mut text_batch: Option<(String, f32, f32, Color32)> = None;
         let mut cursor_vis_pos: Option<(usize, usize)> = None;
-
-        let flush_text_batch = |batch: &mut Option<(String, f32, f32, Color32)>| {
-            if let Some((b_text, b_x, b_y, b_fg)) = batch.take() {
-                painter.text(
-                    Pos2::new(b_x, b_y),
-                    Align2::LEFT_TOP,
-                    b_text,
-                    font_id.clone(),
-                    b_fg,
-                );
-            }
-        };
 
         for idx in 0..=chars.len() {
             // カーソル位置への IME Preedit インライン挿入
             if ctx.is_active_window && ctx.is_current_line && idx == ctx.mapped_cur_col {
                 if !self.ime_preedit.is_empty() {
-                    flush_text_batch(&mut text_batch);
                     let mut ul_sub_row = sub_row;
                     let mut ul_start_col = local_col;
                     for pch in self.ime_preedit.chars() {
@@ -892,9 +878,7 @@ impl ViviviGuiApp {
 
             let ch = chars[idx];
             let ch_cols = char_display_width(ch, abs_col, ctx.tab_width);
-            if advance_wrap_cursor(&mut sub_row, &mut local_col, ch_cols, geom.wrap_cols) {
-                flush_text_batch(&mut text_batch);
-            }
+            advance_wrap_cursor(&mut sub_row, &mut local_col, ch_cols, geom.wrap_cols);
 
             let sub_y = geom.text_start_y + ((ctx.vis_row + sub_row) as f32) * geom.line_height;
             if ctx.vis_row + sub_row < geom.visible_lines && local_col >= ctx.scroll_col {
@@ -942,39 +926,22 @@ impl ViviviGuiApp {
                     );
                 }
 
-                // 文字種の描画（罫線はベクター描画、半角文字は同色バッチで一括描画）
-                if ch != '\t' {
+                // 文字種の描画（罫線はベクター描画、通常文字は厳密な等幅グリッド座標へ1文字ずつ描画）
+                if ch != '\t' && ch != ' ' {
                     let fg = bufs.char_colors.get(idx).copied().unwrap_or(pal.fg_text);
                     if vivivi_modes::keisen::char_to_keisen_state(ch).is_some()
                         || matches!(ch, '╭' | '╮' | '╯' | '╰')
                     {
-                        flush_text_batch(&mut text_batch);
                         draw_keisen_glyph(painter, cell_rect, ch, fg);
-                    } else if ch_cols == 1 {
-                        if let Some((ref mut text, _, _, cur_fg)) = text_batch {
-                            if cur_fg == fg {
-                                text.push(ch);
-                            } else {
-                                flush_text_batch(&mut text_batch);
-                                text_batch = Some((String::from(ch), char_x, sub_y, fg));
-                            }
-                        } else {
-                            text_batch = Some((String::from(ch), char_x, sub_y, fg));
-                        }
                     } else {
-                        flush_text_batch(&mut text_batch);
-                        if ch != ' ' {
-                            painter.text(
-                                Pos2::new(char_x, sub_y),
-                                Align2::LEFT_TOP,
-                                ch.encode_utf8(&mut [0u8; 4]),
-                                font_id.clone(),
-                                fg,
-                            );
-                        }
+                        painter.text(
+                            Pos2::new(char_x, sub_y),
+                            Align2::LEFT_TOP,
+                            ch.encode_utf8(&mut [0u8; 4]),
+                            font_id.clone(),
+                            fg,
+                        );
                     }
-                } else {
-                    flush_text_batch(&mut text_batch);
                 }
             }
 
@@ -982,7 +949,6 @@ impl ViviviGuiApp {
             abs_col += ch_cols;
         }
 
-        flush_text_batch(&mut text_batch);
         (sub_row, cursor_vis_pos)
     }
 

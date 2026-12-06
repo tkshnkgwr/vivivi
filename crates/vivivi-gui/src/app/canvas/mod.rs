@@ -86,10 +86,20 @@ impl ViviviGuiApp {
                 self.last_editor_rect = Some(editor_rect);
                 self.last_minimap_rect = minimap_rect_opt;
 
-                // 等幅フォントメトリクスの算出
+                // 等幅フォントメトリクスの算出（glyph_width と実レイアウト幅の大きい方を採用）
                 let font_id = FontId::monospace(self.font_size);
                 let char_width = ui
-                    .fonts(|f| f.glyph_width(&font_id, 'M'))
+                    .fonts(|f| {
+                        let sample_w =
+                            f.layout_no_wrap(
+                                "MMMMMMMMMM".to_owned(),
+                                font_id.clone(),
+                                Color32::WHITE,
+                            )
+                            .size()
+                            .x / 10.0;
+                        f.glyph_width(&font_id, 'M').max(sample_w)
+                    })
                     .max(self.font_size * 0.5);
                 let line_height = self.line_height;
                 let padding = 6.0;
