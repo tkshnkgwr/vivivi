@@ -15,6 +15,7 @@
 
 pub mod app;
 pub mod fonts;
+pub mod ime_ctrl;
 pub mod particles;
 pub mod theme;
 pub mod visualize;

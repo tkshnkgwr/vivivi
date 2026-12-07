@@ -369,11 +369,14 @@ impl ViviviGuiApp {
                             );
                         } else {
                             let cursor_line = self.core.cursor.pos.line;
-                            let active_outline_idx = self
-                                .core
-                                .outline_items
-                                .iter()
-                                .rposition(|item| item.line_idx <= cursor_line);
+                            let active_outline_idx = if self.core.outline_focus {
+                                Some(self.core.selected_outline_idx)
+                            } else {
+                                self.core
+                                    .outline_items
+                                    .iter()
+                                    .rposition(|item| item.line_idx <= cursor_line)
+                            };
                             let mut jump_line = None;
                             ui.scope(|ui| {
                                 ui.spacing_mut().item_spacing.y = 0.0;

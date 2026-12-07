@@ -796,3 +796,73 @@ fn test_gui_batch_c_fold_ime_list_csv_and_minimap_parity() {
     });
     assert!(tab_gui.last_minimap_rect.is_none());
 }
+
+/// GUI 固有の IME ガード・JIS キー変換・IME 自動復元設定のデフォルト値を検証する。
+#[test]
+fn test_gui_ime_guards_jis_keys_and_auto_restore_config() {
+    use egui::ImeEvent;
+    use vivivi_app::{KeyCode, KeyModifiers};
+    use vivivi_gui::egui_key_to_app_key;
+
+    let app = App::new("hello", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(app);
+
+    // 1. ime_auto_restore のデフォルト値が true であること
+    assert!(gui.core.config.appearance.gui.ime_auto_restore);
+
+    // 2. IME 変換中（ime_preedit 非空）に F6 / F7 / Tab を押してもモーダルが開かず文字も貫通しないこと
+    gui.process_egui_events(&[Event::Text("i".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.mode(), ViMode::Insert);
+    gui.process_egui_events(
+        &[Event::Ime(ImeEvent::Preedit("にほんご".to_string()))],
+        Modifiers::NONE,
+    );
+    assert_eq!(gui.ime_preedit, "にほんご");
+
+    let key_event = |key: Key| Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    gui.process_egui_events(
+        &[key_event(Key::F6), key_event(Key::F7), key_event(Key::Tab)],
+        Modifiers::NONE,
+    );
+    assert!(!gui.is_any_modal_open());
+    assert!(!gui.core.show_clipboard_hist);
+    assert_eq!(gui.core.buffer.to_string(), "hello");
+
+    // 3. ImeEvent::Commit と同一フレーム内に Key::Enter が来ても不要な改行が挿入されないこと
+    let lines_before = gui.core.buffer.line_count();
+    gui.process_egui_events(
+        &[
+            Event::Ime(ImeEvent::Commit("日本語".to_string())),
+            key_event(Key::Enter),
+        ],
+        Modifiers::NONE,
+    );
+    assert!(gui.ime_preedit.is_empty());
+    assert_eq!(gui.core.buffer.line_count(), lines_before);
+    assert_eq!(gui.core.buffer.to_string(), "日本語hello");
+
+    // 4. Event::WindowFocused(false) で ime_preedit がクリアされること
+    gui.process_egui_events(
+        &[Event::Ime(ImeEvent::Preedit("へんかん".to_string()))],
+        Modifiers::NONE,
+    );
+    assert!(!gui.ime_preedit.is_empty());
+    gui.process_egui_events(&[Event::WindowFocused(false)], Modifiers::NONE);
+    assert!(gui.ime_preedit.is_empty());
+
+    // 5. egui_key_to_app_key で Key::Num6 + SHIFT が '^' に誤変換されないこと（CONTROL 時のみ '^'）
+    assert!(egui_key_to_app_key(Key::Num6, Modifiers::SHIFT).is_none());
+    let alt_shift_6 = egui_key_to_app_key(Key::Num6, Modifiers::ALT | Modifiers::SHIFT)
+        .expect("Alt+Shift+6 は変換されること");
+    assert_eq!(alt_shift_6.code, KeyCode::Char('6'));
+    let ctrl_6 =
+        egui_key_to_app_key(Key::Num6, Modifiers::CTRL).expect("Ctrl+6 は '^' に変換されること");
+    assert_eq!(ctrl_6.code, KeyCode::Char('^'));
+    assert!(ctrl_6.modifiers.contains(KeyModifiers::CONTROL));
+}

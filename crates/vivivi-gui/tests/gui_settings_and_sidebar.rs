@@ -586,28 +586,34 @@ fn test_gui_outline_sidebar_auto_syncs_on_render() {
 #[test]
 fn test_gui_outline_toggle_command_and_f8_syncs_sidebar() {
     let core = App::new(
-        "fn main() {}\n",
+        "fn main() {}\nfn helper() {}\n",
         Some(std::path::PathBuf::from("main.rs")),
         CharEncoding::Utf8,
         NewlineType::Lf,
     );
     let mut gui = ViviviGuiApp::from_core(core);
 
-    // 初期状態は Files タブが開いているため、:outline で Outline タブへ切り替わる
+    // 初期状態は Files タブが開いているため、:outline で Outline タブへ切り替わりフォーカスも移る
     gui.sidebar_open = true;
     gui.sidebar_tab = SidebarTab::Files;
     gui.core.execute_ex("outline");
     gui.sync_sidebar_requests();
     assert!(gui.sidebar_open);
     assert_eq!(gui.sidebar_tab, SidebarTab::Outline);
-    assert!(!gui.core.outline_focus);
+    assert!(gui.core.outline_focus);
 
-    // Outline タブ表示中にもう一度 F8 を押すとサイドバーが閉じる
+    // Outline フォーカス中に j キーで選択行が移動すること
+    let j_key = vivivi_app::AppKeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE);
+    gui.core.handle_key(j_key);
+    assert_eq!(gui.core.selected_outline_idx, 1);
+
+    // Outline タブ表示中にもう一度 F8 を押すとサイドバーが閉じ、フォーカスも解除される
     let f8 = vivivi_app::AppKeyEvent::new(KeyCode::F(8), KeyModifiers::NONE);
     gui.core.handle_key(f8);
     gui.sync_sidebar_requests();
     assert!(!gui.sidebar_open);
     assert!(!gui.core.show_outline);
+    assert!(!gui.core.outline_focus);
 
     // 閉じた状態から F8 で再度 Outline タブとして開く
     gui.core.handle_key(f8);

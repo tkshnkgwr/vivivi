@@ -73,11 +73,20 @@ pub fn execute_ex_command(app: &mut App, cmd: &str) {
                 }
             }
         }
-        "q" | "qa" | "qall" => {
-            // カレントバッファおよび他タブのいずれかに未保存変更があれば終了を中断
-            let has_modified_tab =
-                app.buffer.is_modified() || app.tabs.iter().any(|t| t.buffer.is_modified());
-            if has_modified_tab {
+        "q" => {
+            if app.tabs.len() > 1 {
+                if app.buffer.is_modified() {
+                    app.status_message = Some(
+                        "E37: 前回の変更が保存されていません (! を追加して :q! で強制終了)"
+                            .to_string(),
+                    );
+                } else {
+                    app.remove_swap_file();
+                    if let Err(e) = app.close_tab_forced(false) {
+                        app.status_message = Some(e.to_string());
+                    }
+                }
+            } else if app.buffer.is_modified() {
                 app.status_message = Some(
                     "E37: 前回の変更が保存されていません (! を追加して :q! または :qa! で強制終了)"
                         .to_string(),
@@ -87,7 +96,31 @@ pub fn execute_ex_command(app: &mut App, cmd: &str) {
                 app.should_quit = true;
             }
         }
-        "q!" | "qa!" | "qall!" => {
+        "q!" => {
+            app.remove_swap_file();
+            if app.tabs.len() > 1 {
+                if let Err(e) = app.close_tab_forced(true) {
+                    app.status_message = Some(e.to_string());
+                }
+            } else {
+                app.should_quit = true;
+            }
+        }
+        "qa" | "qall" => {
+            // カレントバッファおよび他タブのいずれかに未保存変更があれば終了を中断
+            let has_modified_tab =
+                app.buffer.is_modified() || app.tabs.iter().any(|t| t.buffer.is_modified());
+            if has_modified_tab {
+                app.status_message = Some(
+                    "E37: 前回の変更が保存されていません (! を追加して :qa! で強制終了)"
+                        .to_string(),
+                );
+            } else {
+                app.remove_swap_file();
+                app.should_quit = true;
+            }
+        }
+        "qa!" | "qall!" => {
             app.remove_swap_file();
             app.should_quit = true;
         }
@@ -96,12 +129,46 @@ pub fn execute_ex_command(app: &mut App, cmd: &str) {
                 app.status_message = Some(format!("保存エラー: {e}"));
             } else {
                 app.remove_swap_file();
-                app.should_quit = true;
+                if app.tabs.len() > 1 {
+                    if let Err(e) = app.close_tab_forced(true) {
+                        app.status_message = Some(e.to_string());
+                    }
+                } else {
+                    app.should_quit = true;
+                }
             }
         }
         "wq!" | "x!" => {
             if let Err(e) = app.save_file_force() {
                 app.status_message = Some(format!("強制保存エラー: {e}"));
+            } else {
+                app.remove_swap_file();
+                if app.tabs.len() > 1 {
+                    if let Err(e) = app.close_tab_forced(true) {
+                        app.status_message = Some(e.to_string());
+                    }
+                } else {
+                    app.should_quit = true;
+                }
+            }
+        }
+        "wqa" | "wqall" | "xa" | "xall" => {
+            let tab_count = app.tabs.len();
+            let mut save_err: Option<String> = None;
+            for idx in 0..tab_count {
+                if tab_count > 1 {
+                    app.switch_tab_1based(idx + 1);
+                }
+                if app.buffer.is_modified() {
+                    if let Err(e) = app.save_file() {
+                        save_err = Some(format!("保存エラー: {e}"));
+                        break;
+                    }
+                    app.remove_swap_file();
+                }
+            }
+            if let Some(msg) = save_err {
+                app.status_message = Some(msg);
             } else {
                 app.remove_swap_file();
                 app.should_quit = true;

@@ -16,7 +16,16 @@ impl ViviviGuiApp {
 
         let row_height = 20.0_f32;
         let font_id = FontId::monospace(14.0);
-        let char_w = ui.fonts(|f| f.glyph_width(&font_id, '0')).max(8.0);
+        let char_w = ui
+            .fonts(|f| {
+                let sample_w = f
+                    .layout_no_wrap("0000000000".to_owned(), font_id.clone(), Color32::WHITE)
+                    .size()
+                    .x
+                    / 10.0;
+                f.glyph_width(&font_id, '0').max(sample_w)
+            })
+            .max(self.font_size * 0.5);
         let total_rows = vivivi_modes::hex::calculate_row_count(hex_doc.len());
 
         let cursor_offset = self.core.hex_cursor.offset;
@@ -70,23 +79,31 @@ impl ViviviGuiApp {
                     pal.accent_blue,
                 );
 
-                // 2. 16進ダンプ列
-                painter.text(
-                    Pos2::new(hex_x, y),
-                    Align2::LEFT_TOP,
-                    &row_data.hex_dump,
-                    font_id.clone(),
-                    pal.fg_text,
-                );
+                // 2. 16進ダンプ列（等幅グリッド座標へ1文字ずつ配置）
+                for (i, ch) in row_data.hex_dump.chars().enumerate() {
+                    if ch != ' ' {
+                        painter.text(
+                            Pos2::new(hex_x + (i as f32) * char_w, y),
+                            Align2::LEFT_TOP,
+                            ch.encode_utf8(&mut [0u8; 4]),
+                            font_id.clone(),
+                            pal.fg_text,
+                        );
+                    }
+                }
 
-                // 3. ASCII列
-                painter.text(
-                    Pos2::new(ascii_x, y),
-                    Align2::LEFT_TOP,
-                    &row_data.ascii_dump,
-                    font_id.clone(),
-                    pal.accent_green,
-                );
+                // 3. ASCII列（等幅グリッド座標へ1文字ずつ配置）
+                for (i, ch) in row_data.ascii_dump.chars().enumerate() {
+                    if ch != ' ' {
+                        painter.text(
+                            Pos2::new(ascii_x + (i as f32) * char_w, y),
+                            Align2::LEFT_TOP,
+                            ch.encode_utf8(&mut [0u8; 4]),
+                            font_id.clone(),
+                            pal.accent_green,
+                        );
+                    }
+                }
 
                 // カーソルハイライト（Hex・ASCII 双方向連動）
                 if is_cursor_row && cursor_col < row_data.byte_count {

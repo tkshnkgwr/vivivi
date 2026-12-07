@@ -125,6 +125,11 @@ pub struct ViviviGuiApp {
     pub(crate) last_help_scroll: Option<usize>,
     /// 直近フレームで egui 側ウィジェットがキーボード入力を要求しているか（DragValue 手入力等の保護）
     pub(crate) egui_wants_keyboard: bool,
+    pub(crate) inputs_processed_this_frame: bool,
+    pub(crate) last_vi_mode: vivivi_vi::ViMode,
+    pub(crate) saved_ime_open: bool,
+    /// `winit` の `set_ime_allowed(true)` 完了を待って IME ON を復元するための残りリトライ回数
+    pub(crate) pending_ime_restore_frames: u8,
     /// 直近フレームで GUI Hex エディタへ反映済みのカーソル行（自動スクロール追従用）
     pub(crate) last_hex_cursor_row: Option<usize>,
     /// 設定キャンセル等で egui テーマビジュアルの再適用が必要か
@@ -212,6 +217,10 @@ impl ViviviGuiApp {
             last_preview_scroll: None,
             last_help_scroll: None,
             egui_wants_keyboard: false,
+            inputs_processed_this_frame: false,
+            last_vi_mode: vivivi_vi::ViMode::Normal,
+            saved_ime_open: false,
+            pending_ime_restore_frames: 0,
             last_hex_cursor_row: None,
             needs_theme_reapply: false,
             last_cmdline_cursor_rect: None,
@@ -296,18 +305,20 @@ impl ViviviGuiApp {
                 self.sidebar_tab = SidebarTab::Outline;
                 self.core.show_outline = true;
                 self.core.sync_outline_if_dirty();
+                self.core.outline_focus = true;
             } else {
                 self.sidebar_open = false;
                 self.core.show_outline = false;
+                self.core.outline_focus = false;
             }
-            // GUI サイドバーではエディタ側のキー操作を阻害しないようフォーカスフラグを解除
-            self.core.outline_focus = false;
             self.core.toggle_outline_request = false;
         }
 
-        // GUI版はサイドバーでアウトラインを描画するため、TUI用のアウトラインフォーカスロックを抑止し状態を同期
+        // サイドバーのアウトライン表示状態と同期（閉じているときのみフォーカスを確実に解除）
         self.core.show_outline = self.sidebar_open && self.sidebar_tab == SidebarTab::Outline;
-        self.core.outline_focus = false;
+        if !self.core.show_outline {
+            self.core.outline_focus = false;
+        }
     }
 }
 
@@ -347,8 +358,11 @@ impl eframe::App for ViviviGuiApp {
             ctx.request_repaint();
         }
 
-        // LSP バックグラウンドメッセージのポーリング
+        // LSP バックグラウンドメッセージのポーリングと定期再描画スケジュール
         self.core.poll_lsp();
+        if self.core.lsp_manager.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(150));
+        }
 
         // Exコマンド (:tree, :explore, :outline, F8) によるサイドバー連動
         self.sync_sidebar_requests();
@@ -397,6 +411,15 @@ impl eframe::App for ViviviGuiApp {
             ctx.memory_mut(|m| m.surrender_focus(focused_id));
         }
 
+        // 0.5 入力イベント（キー・テキスト・IME・D&D）の先行ディスパッチ
+        // トップ/ボトム/サイドパネル描画より先に処理することで、コマンドラインやステータス表示の1フレーム遅延を防ぐ
+        self.inputs_processed_this_frame = false;
+        self.process_frame_inputs(ctx);
+        if self.core.show_preferences_dialog {
+            self.settings_dialog.open(&self.core.config);
+            self.core.show_preferences_dialog = false;
+        }
+
         // 1. トップパネル（メニューバー ＆ マルチタブバー）
         self.render_top_panel(ctx);
 
@@ -406,7 +429,7 @@ impl eframe::App for ViviviGuiApp {
         // 3. サイドパネル（ファイルツリー / アウトライン）
         self.render_sidebar(ctx);
 
-        // 4. セントラルパネル（入力ディスパッチ、Painter描画、カーソル＆IME座標通知、ミニマップ）
+        // 4. セントラルパネル（Painter描画、カーソル＆IME座標通知、ミニマップ）
         self.render_central_panel(ctx);
 
         // 5. モーダルウィンドウ（ヘルプ、印刷プレビュー、履歴、ファイラー等）

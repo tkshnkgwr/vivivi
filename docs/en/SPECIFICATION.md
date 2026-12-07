@@ -472,6 +472,11 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - **Tab Bar UI**: Automatically drawn at the top line when tab count $\ge 2$. Active tab is highlighted; unsaved modified buffers display a `[+]` badge.
 - **State Synchronization**: `sync_active_tab_state` persists active editor states to the tab before switching, and `load_tab_state` restores target tab states, ensuring complete isolation across tabs.
 - **Keybindings & Commands**: `gt`, `gT`, `[count]gt`, `:tabnew [file]`, `:tabclose`, `:tabnext`, `:tabprev`, `:tabonly`.
+- **Quit Command Separation (`:q` vs `:qa` / `:wqa`)**:
+  - `:q` / `:q!` / `:wq` / `:wq!` / `:x` / `:x!` closes only the current tab when multiple tabs are open, and exits the application when on the last remaining tab.
+  - `:qa` / `:qall` / `:qa!` / `:qall!` / `:wqa` / `:wqall` / `:xa` / `:xall` closes all tabs and exits the application.
+- **Multi-File CLI Startup**:
+  - `vivivi [OPTIONS] [FILE...]` and `vivivi-gui [OPTIONS] [FILE...]` open each specified file in its own tab and activate the first tab. Passing `-R` applies read-only mode to all opened tabs.
 
 ### 14.2 Visual Block Column Operations (`VisualBlock`)
 - **Column-wise Manipulation**: Operates on rectangular regions across multiple lines selected via `Ctrl-v`.
@@ -483,7 +488,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - **Location**: `%USERPROFILE%\.vivivi\config.toml` (or `~/.vivivi/config.toml`).
 - **Configuration Schema (6 Core Categories)**:
   - `[general]`: `default_encoding`, `default_fileformat`, `clipboard`, `crash_recovery`, `check_update`
-  - `[appearance]`: `theme`, `line_number`, `relative_number`, `wrap`, `gutter_markers`, `[appearance.gui]` (`show_minimap`, `enable_gravity_drop`, `reactive_idle_sleep`, `cursor_shape`, `cursor_corner_radius`, etc.)
+  - `[appearance]`: `theme`, `line_number`, `relative_number`, `wrap`, `gutter_markers`, `[appearance.gui]` (`show_minimap`, `enable_gravity_drop`, `reactive_idle_sleep`, `cursor_shape`, `cursor_corner_radius`, `ime_auto_restore`, etc.)
   - `[invisibles]`: `enabled`, `zenkaku_space`, `space`, `tab`, `eol`
   - `[editing]`: `tab_width`, `expand_tab`, `keisen_protect`, `match_paren`, `dabbrev_ignorecase`, `ignorecase`, `smartcase`, `trim_on_save`
   - `[tools]`: `grep_ignore_dirs`, `difflog_enabled`, `persistent_undo`, `template_dir`

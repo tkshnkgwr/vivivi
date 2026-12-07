@@ -46,12 +46,26 @@ impl ViviviGuiApp {
             return;
         }
 
+        let prev_active_tab = self.core.active_tab;
+        let prev_tab_count = self.core.tabs.len();
+        let prev_active_window = self.core.active_window;
+        let prev_file_path = self.core.file_path.clone();
         let prev_len = self.core.buffer.len();
         let prev_line_count = self.core.buffer.line_count();
         let prev_cur_line = self.core.cursor.pos.line;
         let prev_line_str = self.core.buffer.get_line(prev_cur_line).unwrap_or_default();
 
         self.core.handle_key(key);
+
+        // タブ切替 (gt/gT/:q)・ウィンドウ切替 (Ctrl-W)・別ファイル読込 (:e 等) でバッファ自体が
+        // 切り替わった場合は削除ではないためパーティクルを発火しない
+        if self.core.active_tab != prev_active_tab
+            || self.core.tabs.len() != prev_tab_count
+            || self.core.active_window != prev_active_window
+            || self.core.file_path != prev_file_path
+        {
+            return;
+        }
 
         let new_len = self.core.buffer.len();
         if new_len >= prev_len {
@@ -247,17 +261,40 @@ impl ViviviGuiApp {
         // 設定ダイアログ表示中は、エディタへのキー入力を完全に遮断（操作不能化＆モーダル保護）
         if self.settings_dialog.is_open {
             for event in events {
-                if let Event::Key {
-                    key,
-                    pressed: true,
-                    modifiers,
-                    ..
-                } = event
-                {
-                    // Esc キー または Ctrl+, で設定ダイアログをキャンセルして閉じる
-                    if *key == Key::Escape || (modifiers.ctrl && *key == Key::Comma) {
-                        self.cancel_settings_dialog(None);
+                match event {
+                    Event::Ime(ime_event) => match ime_event {
+                        ImeEvent::Enabled => {
+                            self.ime_enabled = true;
+                        }
+                        ImeEvent::Preedit(text) => {
+                            if text != "\n" && text != "\r" {
+                                self.ime_enabled = true;
+                                self.ime_preedit = text.clone();
+                            }
+                        }
+                        ImeEvent::Commit(_) | ImeEvent::Disabled => {
+                            self.ime_preedit.clear();
+                            self.ime_enabled = false;
+                        }
+                    },
+                    Event::WindowFocused(false) => {
+                        self.ime_preedit.clear();
+                        self.mouse_drag_window = None;
                     }
+                    Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } => {
+                        // Esc キー（IME 変換中でない場合のみ）または Ctrl+, で設定ダイアログをキャンセルして閉じる
+                        if (*key == Key::Escape && self.ime_preedit.is_empty())
+                            || (modifiers.ctrl && *key == Key::Comma)
+                        {
+                            self.cancel_settings_dialog(None);
+                        }
+                    }
+                    _ => {}
                 }
             }
             return;
@@ -267,6 +304,7 @@ impl ViviviGuiApp {
         let is_text_widget_modal = self.core.show_cmd_exec_dialog
             || self.settings_dialog.is_open
             || (self.core.show_preview && self.egui_wants_keyboard);
+        let has_copy_event = events.iter().any(|e| matches!(e, Event::Copy));
         let has_paste_event = events.iter().any(|e| matches!(e, Event::Paste(_)));
         let has_visual_cut =
             self.core.mode().is_visual() && events.iter().any(|e| matches!(e, Event::Cut));
@@ -281,9 +319,16 @@ impl ViviviGuiApp {
                 } if modifiers.ctrl && !modifiers.shift && !modifiers.alt
             )
         });
+        let mut ime_committed_this_frame = false;
 
         for event in events {
             match event {
+                // 0. ウィンドウフォーカス喪失時の状態クリーンアップ
+                Event::WindowFocused(false) => {
+                    self.ime_preedit.clear();
+                    self.mouse_drag_window = None;
+                }
+
                 // 1. 日本語 IME イベントの処理
                 Event::Ime(ime_event) => match ime_event {
                     ImeEvent::Enabled => {
@@ -298,6 +343,7 @@ impl ViviviGuiApp {
                     ImeEvent::Commit(text) => {
                         self.ime_preedit.clear();
                         self.ime_enabled = false;
+                        ime_committed_this_frame = true;
                         if is_modal_active {
                             continue;
                         }
@@ -315,11 +361,11 @@ impl ViviviGuiApp {
 
                 // 2. 確定テキスト入力イベント（通常キー打鍵）
                 Event::Text(text) => {
-                    // IME 変換中（未確定文字列が存在する間）または Ctrl/Alt 押下時は Text イベントを無視
+                    // IME 確定直後の同一フレーム、IME 変換中、または Ctrl/Alt 押下時は Text イベントを無視
                     let is_ctrl_or_alt = current_modifiers.ctrl
                         || current_modifiers.alt
                         || current_modifiers.command;
-                    if !self.ime_preedit.is_empty() || is_ctrl_or_alt {
+                    if ime_committed_this_frame || !self.ime_preedit.is_empty() || is_ctrl_or_alt {
                         continue;
                     }
 
@@ -446,6 +492,11 @@ impl ViviviGuiApp {
                     modifiers,
                     ..
                 } => {
+                    // 同一フレーム内で IME 確定直後の Enter による誤改行を防止
+                    if ime_committed_this_frame && *key == Key::Enter {
+                        continue;
+                    }
+
                     // IME 未確定文字列の変換中は、OS 側の IME 操作と競合する編集キーを無視
                     if !self.ime_preedit.is_empty()
                         && matches!(
@@ -458,6 +509,17 @@ impl ViviviGuiApp {
                                 | Key::ArrowRight
                                 | Key::ArrowUp
                                 | Key::ArrowDown
+                                | Key::Tab
+                                | Key::Delete
+                                | Key::Home
+                                | Key::End
+                                | Key::PageUp
+                                | Key::PageDown
+                                | Key::F6
+                                | Key::F7
+                                | Key::F8
+                                | Key::F9
+                                | Key::F10
                         )
                     {
                         continue;
@@ -502,8 +564,9 @@ impl ViviviGuiApp {
                     }
 
                     // GUI 版では Ctrl+C でアプリを終了させず、選択テキストのコピーのみを実行する
+                    // （同一フレームに Event::Copy がある場合は二重発火を防止）
                     if modifiers.ctrl && !modifiers.shift && !modifiers.alt && *key == Key::C {
-                        if !is_modal_active {
+                        if !is_modal_active && !has_copy_event {
                             self.copy_selection_to_clipboard();
                         }
                         continue;
@@ -540,7 +603,9 @@ impl ViviviGuiApp {
                                 continue;
                             }
                             if app_key.code == KeyCode::Esc {
-                                self.close_all_modals();
+                                if !(is_text_widget_modal && !self.ime_preedit.is_empty()) {
+                                    self.close_all_modals();
+                                }
                             } else if !is_text_widget_modal
                                 && (matches!(
                                     app_key.code,
@@ -727,7 +792,7 @@ pub fn egui_key_to_app_key(key: Key, modifiers: Modifiers) -> Option<AppKeyEvent
         Key::Num4 => '4',
         Key::Num5 => '5',
         Key::Num6 => {
-            if mods.contains(KeyModifiers::CONTROL) || mods.contains(KeyModifiers::SHIFT) {
+            if mods.contains(KeyModifiers::CONTROL) {
                 '^'
             } else {
                 '6'
@@ -741,8 +806,16 @@ pub fn egui_key_to_app_key(key: Key, modifiers: Modifiers) -> Option<AppKeyEvent
         Key::Comma => ',',
         Key::Period => '.',
         Key::Slash => '/',
+        Key::Backslash => '\\',
+        Key::Backtick => '`',
+        Key::Quote => '\'',
+        Key::Pipe => '|',
+        Key::Questionmark => '?',
+        Key::Exclamationmark => '!',
         Key::OpenBracket => '[',
         Key::CloseBracket => ']',
+        Key::OpenCurlyBracket => '{',
+        Key::CloseCurlyBracket => '}',
         Key::Minus => '-',
         Key::Equals => '=',
         Key::Plus => '+',

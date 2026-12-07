@@ -173,6 +173,7 @@ vivivi/
 │   │   └── src/tui/         (Ratatui / Crossterm 専用描画・イベント層)
 │   └── vivivi-gui           (Phase 5: egui / eframe 専用デスクトップGUIフロントエンド)
 │       ├── src/main.rs      (GUI エントリポイント: vivivi-gui.exe)
+│       ├── src/ime_ctrl.rs  (Windows IME 自動 OFF / Insert 復帰時自動復元制御)
 │       └── src/app/         (egui ウィジェット・Painter 描画層: canvas/, panels/, settings_dialog/ 等)
 ```
 
@@ -233,7 +234,7 @@ TODO リストの Phase 5 で計画されている主要機能を、egui のコ�
 egui 標準の `TextEdit` ウィジェットを使わずに `Painter` で独自描画する場合、そのままだと OS の日本語 IME が機能しない。以下の IME 統合プロトコルを必ず実装する：
 1. **IME 座標通知**: `ViMode::Insert` またはコマンドライン入力中、毎フレームのカーソルピクセル座標から `ctx.output_mut(|o| o.ime = Some(egui::output::IMEOutput { rect, cursor_rect }))` を出力し、OS の変換候補ウィンドウをカーソル直下に追従させる。
 2. **プリエディット（未確定文字列）のインライン描画**: `egui::Event::Key` だけでなく、確定文字列 `egui::Event::Text(String)` と変換中イベント `egui::Event::Ime(egui::ImeEvent::Preedit(String))` を捕捉し、未確定文字列をカーソル位置へ下線付きでインライン描画する。
-3. **Normal モード復帰時の IME 自動リセット**: `Esc` キーで `ViMode::Normal` へ戻った瞬間、`o.ime = None` として IME 状態を解除し、ノーマルモードでの日本語誤入力（あいうえお暴発）を防止する。
+3. **Normal モード復帰時の IME 自動 OFF ＆ Insert 復帰時自動復元 (`ime_ctrl.rs`)**: `Esc` キーで `ViMode::Normal` へ戻った瞬間、`o.ime = None` とするとともに `ime_ctrl.rs`（Win32 IMM API）で Windows の IME を確実に OFF へ切り替え、ノーマルモードでの日本語誤入力（あいうえお暴発）を防止する。さらに設定項目 `appearance.gui.ime_auto_restore`（既定 `true`）が有効な場合は、次回 Insert/Replace モード復帰時に前回の IME 状態を自動復元する。
 
 ### 8.6 バイナリモード（Hex Editor）＆ プロジェクト可視化グラフ（Visualize）
 * **バイナリモード**: `CentralPanel` の描画モードを切り替えることで、「アドレスオフセット列」「16進ダンプ列（16バイト折返し）」「ASCII表示列」の3列同期グリッドを `Painter` で高速描画し、バイト単位のカーソル移動・直接編集を行う。

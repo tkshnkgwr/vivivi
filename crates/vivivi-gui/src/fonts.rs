@@ -98,12 +98,6 @@ fn collect_candidate_paths() -> Vec<(String, PathBuf)> {
         candidates.push(("MS-Gothic".to_string(), msgothic));
     }
 
-    // Meiryo
-    let meiryo = win_font_dir.join("meiryo.ttc");
-    if meiryo.is_file() {
-        candidates.push(("Meiryo".to_string(), meiryo));
-    }
-
     candidates
 }
 
@@ -141,9 +135,9 @@ pub fn setup_fonts(ctx: &egui::Context) {
         }
     }
 
-    // 2. PlemolJP が存在しない場合のみ、BIZ UDゴシック -> MS Gothic -> Meiryo の順で 1 つだけフォールバック
+    // 2. PlemolJP が存在しない場合のみ、BIZ UDゴシック -> MS Gothic の順で等幅フォントを 1 つだけフォールバック
     if !has_japanese_font {
-        for fallback_target in &["BIZ-UDGothicR", "MS-Gothic", "Meiryo"] {
+        for fallback_target in &["BIZ-UDGothicR", "MS-Gothic"] {
             if let Some((name, path)) = candidates.iter().find(|(n, _)| n == fallback_target)
                 && let Ok(bytes) = std::fs::read(path)
             {

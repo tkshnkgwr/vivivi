@@ -43,7 +43,7 @@ fn main() -> anyhow::Result<()> {
     if args.iter().skip(1).any(|a| a == "--help" || a == "-h") {
         println!(
             "vivivi {} - OpenViVi reconstructed in Rust (TUI Edition)\n\n\
-            Usage: vivivi [OPTIONS] [FILE]\n\n\
+            Usage: vivivi [OPTIONS] [FILE...]\n\n\
             Options:\n  \
               -R, --readonly   読み込み専用モード (Read-Only) で開く\n  \
               -d, --demo       非対話コンソールデモを実行\n  \
@@ -60,18 +60,22 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
-    // 引数から開くファイルパスを取得
-    let file_arg = args.iter().skip(1).find(|a| !a.starts_with('-'));
-    let (initial_text, file_path, encoding, newline) = if let Some(path_str) = file_arg {
-        let path = PathBuf::from(path_str);
+    // 引数から開くファイルパス一覧を取得（複数指定時は各ファイルをタブで開く）
+    let file_args: Vec<PathBuf> = args
+        .iter()
+        .skip(1)
+        .filter(|a| !a.starts_with('-'))
+        .map(PathBuf::from)
+        .collect();
+    let (initial_text, file_path, encoding, newline) = if let Some(path) = file_args.first() {
         if path.exists() {
-            let bytes = std::fs::read(&path)?;
+            let bytes = std::fs::read(path)?;
             let (content, enc, nl) = vivivi_core::decode_bytes(&bytes);
-            (content, Some(path), enc, nl)
+            (content, Some(path.clone()), enc, nl)
         } else {
             (
                 String::new(),
-                Some(path),
+                Some(path.clone()),
                 CharEncoding::Utf8,
                 NewlineType::default(),
             )
@@ -96,6 +100,17 @@ fn main() -> anyhow::Result<()> {
     let mut app = App::new(&initial_text, file_path, encoding, newline);
     if force_readonly {
         app.set_read_only(true);
+    }
+    if file_args.len() > 1 {
+        for path in file_args.iter().skip(1) {
+            app.new_tab(Some(path.clone()));
+            if force_readonly {
+                app.set_read_only(true);
+            }
+        }
+        app.switch_tab_1based(1);
+    }
+    if force_readonly {
         app.status_message =
             Some("🔒 [RO] 読み込み専用モード (-R) で開きました（解除: :set noro）".to_string());
     }

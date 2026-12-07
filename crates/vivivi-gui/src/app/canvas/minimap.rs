@@ -41,7 +41,12 @@ impl ViviviGuiApp {
             .find(|(idx, _)| *idx == self.core.active_window)
             .map(|(_, r)| r.height as f32)
             .unwrap_or(editor_height);
-        let active_visible_rows = ((active_win_h - padding * 2.0) / line_height)
+        let ruler_h = if self.core.show_ruler || self.core.is_csv_active {
+            line_height
+        } else {
+            0.0
+        };
+        let active_visible_rows = ((active_win_h - padding * 2.0 - ruler_h) / line_height)
             .floor()
             .max(1.0) as usize;
 
@@ -107,8 +112,11 @@ impl ViviviGuiApp {
         // ミニライン構造描画（0行目から最終行まで均等サンプリング・タブおよび全角文字幅対応）
         let expected_samples = total_lines_mm.min(max_mm_rows);
         let buffer_rev = self.core.buffer.revision();
-        let current_key = (self.core.buffer.len(), total_lines_mm);
         let tab_w = self.core.tab_width.max(1);
+        let current_key = (
+            self.core.buffer.len(),
+            total_lines_mm.wrapping_mul(131).wrapping_add(tab_w),
+        );
         if self.minimap_cache_revision != buffer_rev
             || self.minimap_cache_key != current_key
             || self.minimap_cache.len() != expected_samples
@@ -182,7 +190,8 @@ impl ViviviGuiApp {
                     continue;
                 }
                 if let Some(win) = self.core.windows.get(*win_idx) {
-                    let win_vis_rows = ((lrect.height as f32 - padding * 2.0) / line_height)
+                    let win_vis_rows = ((lrect.height as f32 - padding * 2.0 - ruler_h)
+                        / line_height)
                         .floor()
                         .max(1.0) as usize;
                     let win_max_scroll = total_lines_mm.saturating_sub(win_vis_rows);

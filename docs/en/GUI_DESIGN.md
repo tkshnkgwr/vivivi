@@ -172,6 +172,7 @@ vivivi/
 │   │   └── src/tui/         (Ratatui / Crossterm rendering & event handlers)
 │   └── vivivi-gui           (Phase 5: egui / eframe desktop GUI frontend)
 │       ├── src/main.rs      (GUI binary entry: vivivi-gui.exe)
+│       ├── src/ime_ctrl.rs  (Windows IME auto-off & Insert/Replace auto-restore control)
 │       └── src/app/         (egui widgets & Painter rendering layer: canvas/, panels/, settings_dialog/, etc.)
 ```
 
@@ -232,7 +233,7 @@ Layout and container mapping of Phase 5 features within egui:
 When bypassing egui's built-in `TextEdit` in favor of custom `Painter` rendering, OS IME will not function without explicit integration. The following protocol is mandatory:
 1. **IME Cursor Rect Notification**: While in `ViMode::Insert` or ex command input, emit `ctx.output_mut(|o| o.ime = Some(egui::output::IMEOutput { rect, cursor_rect }))` every frame so the OS candidate window tracks the cursor position.
 2. **Inline Preedit Rendering**: Capture not only `egui::Event::Key`, but also committed text `egui::Event::Text(String)` and active composition `egui::Event::Ime(egui::ImeEvent::Preedit(String))`, rendering uncommitted preedit text inline with an underline at the cursor.
-3. **Auto-Reset IME on Normal Mode Return**: Upon pressing `Esc` to return to `ViMode::Normal`, immediately set `o.ime = None` to prevent accidental Japanese composition in Normal mode.
+3. **Auto-Reset IME on Normal Mode Return & Windows Auto-Off / Auto-Restore (`ime_ctrl.rs`)**: Upon pressing `Esc` to return to `ViMode::Normal`, immediately set `o.ime = None` to prevent accidental Japanese composition in Normal mode. On Windows, `crates/vivivi-gui/src/ime_ctrl.rs` always turns the OS IME off when leaving Insert/Replace mode to Normal mode; when `appearance.gui.ime_auto_restore` is enabled (default: `true`), re-entering Insert/Replace mode automatically restores the saved IME state.
 
 ### 8.6 Binary / Hex Editor Mode & Project Visualizer Graph
 * **Binary / Hex Editor Mode**: Switches `CentralPanel` into a 3-column synchronized grid ("Address Offset", "16-Byte Hex Dump", "ASCII Representation") rendered via `Painter` for direct byte-level navigation and editing.

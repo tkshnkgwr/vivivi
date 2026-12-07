@@ -85,6 +85,7 @@ enable_gravity_drop = true     # Character deletion physics animation (OpenViVi)
 reactive_idle_sleep = true     # 0% CPU reactive idle sleep control
 cursor_shape = "auto"          # "auto", "block", "beam", "underline"
 cursor_corner_radius = 0.0     # px (0.0 = right-angled corners)
+ime_auto_restore = true        # Windows: restore previous IME state when re-entering Insert/Replace mode
 
 # ==========================================
 # 3. Invisibles
@@ -213,6 +214,8 @@ operator = "#89ddff"
 | [Reset to Defaults]                         [Cancel]  [Apply]  [Save & Close]|
 +--------------------------------------------------------------------------+
 ```
+
+- The **Tools / OpenViVi** tab also provides a checkbox for `appearance.gui.ime_auto_restore` (default: `true`) to control whether Windows IME state is automatically restored upon re-entering Insert/Replace mode.
 
 ### 5.2 Dynamic Theme Switching & Hot Reload
 

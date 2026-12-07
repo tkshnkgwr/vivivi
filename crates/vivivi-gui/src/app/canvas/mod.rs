@@ -15,24 +15,74 @@ use vivivi_vi::ViMode;
 use super::ViviviGuiApp;
 
 impl ViviviGuiApp {
-    /// 4. 中央エディタ分割ビュー ＆ ミニマップ領域の描画（`ui.painter()` によるカスタム等幅レンダリング）
-    pub fn render_central_panel(&mut self, ctx: &egui::Context) {
-        let pal = self.palette();
-        // 4.1 入力イベント (`Event::Key`, `Event::Text`, `Event::Ime`) の取得とディスパッチ
-        let (events, current_modifiers, dropped_files, hovered_files) = ctx.input(|i| {
-            (
-                i.events.clone(),
-                i.modifiers,
-                i.raw.dropped_files.clone(),
-                i.raw.hovered_files.clone(),
-            )
-        });
+    /// 0.5 入力イベント (`Event::Key`, `Event::Text`, `Event::Ime`, D&D) の先行ディスパッチ
+    pub fn process_frame_inputs(&mut self, ctx: &egui::Context) {
+        self.inputs_processed_this_frame = true;
+        let (events, current_modifiers, dropped_files) =
+            ctx.input(|i| (i.events.clone(), i.modifiers, i.raw.dropped_files.clone()));
         self.egui_wants_keyboard = ctx.wants_keyboard_input();
         self.process_egui_events_without_wheel(&events, current_modifiers);
+        self.sync_ime_mode_transition(ctx);
         self.handle_drag_and_drop_files(&dropped_files);
         self.core.sync_treesitter_if_dirty();
         self.core.sync_csv_widths_if_dirty();
         self.core.sync_crash_dump_snapshot();
+    }
+
+    /// Vi モード遷移に応じて OS の IME ON/OFF 状態を自動制御・復元する。
+    fn sync_ime_mode_transition(&mut self, ctx: &egui::Context) {
+        let current_mode = self.core.mode();
+        let is_text_edit = matches!(current_mode, ViMode::Insert | ViMode::Replace);
+
+        if current_mode != self.last_vi_mode {
+            let was_text_edit = matches!(self.last_vi_mode, ViMode::Insert | ViMode::Replace);
+            if was_text_edit && !is_text_edit {
+                // Insert / Replace → Normal 等へ抜ける際: 現在の IME 状態を記憶して強制 OFF
+                if let Some(open) = crate::ime_ctrl::get_ime_open_status() {
+                    self.saved_ime_open = open;
+                }
+                let _ = crate::ime_ctrl::set_ime_open_status(false);
+                self.ime_preedit.clear();
+                self.pending_ime_restore_frames = 0;
+            } else if !was_text_edit && is_text_edit {
+                // Normal 等 → Insert / Replace へ入る際:
+                // このフレームの末尾で `o.ime = Some(...)` により winit が IME を再有効化するため、
+                // 次フレーム以降で `ImmGetContext` が取得でき次第 ON へ復元する。
+                if self.core.config.appearance.gui.ime_auto_restore && self.saved_ime_open {
+                    self.pending_ime_restore_frames = 4;
+                    ctx.request_repaint();
+                }
+            }
+            self.last_vi_mode = current_mode;
+            return;
+        }
+
+        // `winit` の IME 再有効化完了後に保留していた IME ON 復元を実行する
+        if self.pending_ime_restore_frames > 0 {
+            if is_text_edit && self.core.config.appearance.gui.ime_auto_restore {
+                if crate::ime_ctrl::set_ime_open_status(true) {
+                    self.pending_ime_restore_frames = 0;
+                } else {
+                    self.pending_ime_restore_frames -= 1;
+                    if self.pending_ime_restore_frames > 0 {
+                        ctx.request_repaint();
+                    }
+                }
+            } else {
+                self.pending_ime_restore_frames = 0;
+            }
+        }
+    }
+
+    /// 4. 中央エディタ分割ビュー ＆ ミニマップ領域の描画（`ui.painter()` によるカスタム等幅レンダリング）
+    pub fn render_central_panel(&mut self, ctx: &egui::Context) {
+        if !self.inputs_processed_this_frame {
+            self.process_frame_inputs(ctx);
+        }
+        self.inputs_processed_this_frame = false;
+        let pal = self.palette();
+        let (events, hovered_files) =
+            ctx.input(|i| (i.events.clone(), i.raw.hovered_files.clone()));
 
         egui::CentralPanel::default()
             .frame(Frame::NONE.fill(pal.bg_editor))
@@ -41,6 +91,9 @@ impl ViviviGuiApp {
 
                 // プロジェクト可視化グラフ (Visualize / ViVi 4) の描画
                 if let Some(ref mut graph) = self.visualize_graph {
+                    ctx.output_mut(|o| {
+                        o.ime = None;
+                    });
                     let file_to_open = graph.ui(ui, available_rect);
                     if let Some(path) = file_to_open {
                         if let Err(e) = self.core.open_file(path) {
@@ -58,6 +111,9 @@ impl ViviviGuiApp {
 
                 // バイナリモード (Hex Editor) の描画
                 if self.core.is_hex_mode {
+                    ctx.output_mut(|o| {
+                        o.ime = None;
+                    });
                     self.render_hex_editor(ui, available_rect);
                     return;
                 }
@@ -118,6 +174,13 @@ impl ViviviGuiApp {
                 self.core.window_rects = window_rects.clone();
 
                 // アクティブウィンドウの可視行数・列数に合わせてスクロール位置を自動調整
+                let has_ruler = self.core.show_ruler || self.core.is_csv_active;
+                let calc_visible_rows = |rect_h: f32| -> usize {
+                    let top_inset = if has_ruler { line_height } else { padding };
+                    ((rect_h - top_inset - padding).max(0.0) / line_height)
+                        .floor()
+                        .max(1.0) as usize
+                };
                 if let Some((_, active_lrect)) = window_rects
                     .iter()
                     .find(|(idx, _)| *idx == self.core.active_window)
@@ -128,20 +191,85 @@ impl ViviviGuiApp {
                         2.0
                     };
                     let gutter_px = gutter_cols * char_width;
-                    let ruler_h = if self.core.show_ruler || self.core.is_csv_active {
-                        line_height
-                    } else {
-                        0.0
-                    };
-                    let view_height = ((active_lrect.height as f32 - padding * 2.0 - ruler_h)
-                        / line_height)
-                        .floor()
-                        .max(1.0) as usize;
+                    let view_height = calc_visible_rows(active_lrect.height as f32);
                     let view_width = ((active_lrect.width as f32 - gutter_px - padding * 2.0)
                         / char_width)
                         .floor()
                         .max(1.0) as usize;
                     self.core.adjust_scroll(view_height, view_width);
+
+                    // ソフトラップ有効時: 折り返しによる視覚行数増加を考慮し、カーソル行が画面下に見切れないよう補正
+                    if self.core.wrap && !self.core.is_csv_active {
+                        let cur_line = self.core.cursor.pos.line;
+                        let cur_col = self.core.cursor.pos.col;
+                        let tab_w = self.core.tab_width.max(1);
+                        let wrap_cols = Some(view_width.max(1));
+                        let mut vis_rows = 0usize;
+                        let mut line = self.core.scroll.0;
+                        let mut row_spans: Vec<(usize, usize)> = Vec::new();
+                        while line <= cur_line && line < self.core.buffer.line_count() {
+                            if self.core.vi.fold_manager.is_line_hidden(line) {
+                                line += 1;
+                                continue;
+                            }
+                            let raw_line = self.core.buffer.get_line(line).unwrap_or_default();
+                            let span = if let Some(ph) = self
+                                .core
+                                .vi
+                                .fold_manager
+                                .get_fold_placeholder(line, &raw_line)
+                            {
+                                let ph_chars: Vec<char> = ph.chars().collect();
+                                helpers::count_line_visual_rows(&ph_chars, tab_w, wrap_cols)
+                            } else {
+                                let line_chars: Vec<char> = raw_line.chars().collect();
+                                if line == cur_line && !self.ime_preedit.is_empty() {
+                                    helpers::count_line_visual_rows_with_preedit(
+                                        &line_chars,
+                                        cur_col,
+                                        wrap_cols,
+                                        tab_w,
+                                        &self.ime_preedit,
+                                    )
+                                } else {
+                                    helpers::count_line_visual_rows(&line_chars, tab_w, wrap_cols)
+                                }
+                            };
+                            vis_rows += span;
+                            row_spans.push((line, span));
+                            line += 1;
+                        }
+                        if vis_rows > view_height {
+                            let mut excess = vis_rows - view_height;
+                            for (ln, span) in row_spans {
+                                if ln >= cur_line || excess == 0 {
+                                    break;
+                                }
+                                self.core.scroll.0 = ln + 1;
+                                excess = excess.saturating_sub(span);
+                            }
+                        }
+                    } else if !self.ime_preedit.is_empty() && !self.core.is_csv_active {
+                        // nowrap 時: IME Preedit 入力中に画面右端で見切れないよう横スクロールを追従
+                        let cur_line_str = self
+                            .core
+                            .buffer
+                            .get_line(self.core.cursor.pos.line)
+                            .unwrap_or_default();
+                        let tab_w = self.core.tab_width.max(1);
+                        let mut vcol = 0usize;
+                        for ch in cur_line_str.chars().take(self.core.cursor.pos.col) {
+                            vcol += helpers::char_display_width(ch, vcol, tab_w);
+                        }
+                        for pch in self.ime_preedit.chars() {
+                            vcol += helpers::char_display_width(pch, vcol, tab_w);
+                        }
+                        let right_edge = self.core.scroll.1 + view_width.saturating_sub(1);
+                        if vcol > right_edge {
+                            self.core.scroll.1 = vcol.saturating_sub(view_width.saturating_sub(1));
+                        }
+                    }
+
                     self.core
                         .update_csv_widths_for_visible_range(self.core.scroll.0, view_height);
                 }
@@ -166,11 +294,7 @@ impl ViviviGuiApp {
                                     Vec2::new(lrect.width as f32, lrect.height as f32),
                                 );
                                 if wrect.contains(pos) {
-                                    let vh = ((lrect.height as f32 - padding * 2.0) / line_height)
-                                        .floor()
-                                        .max(1.0)
-                                        as usize;
-                                    Some((*idx, vh))
+                                    Some((*idx, calc_visible_rows(lrect.height as f32)))
                                 } else {
                                     None
                                 }
@@ -182,9 +306,7 @@ impl ViviviGuiApp {
                                 .find(|(idx, _)| *idx == self.core.active_window)
                                 .map(|(_, r)| r.height as f32)
                                 .unwrap_or(editor_rect.height());
-                            let vh = ((active_h - padding * 2.0) / line_height).floor().max(1.0)
-                                as usize;
-                            (self.core.active_window, vh)
+                            (self.core.active_window, calc_visible_rows(active_h))
                         });
 
                     for event in &events {
@@ -362,9 +484,9 @@ impl ViviviGuiApp {
                 // 4.5 OS の IME へカーソル矩形座標を毎フレーム通知
                 self.last_cursor_rect = active_cursor_screen_rect;
                 let mode = self.core.mode();
-                let should_enable_ime =
-                    matches!(mode, ViMode::Insert | ViMode::Replace | ViMode::CommandLine)
-                        || self.core.is_migemo_search;
+                let should_enable_ime = !self.is_any_modal_open()
+                    && (matches!(mode, ViMode::Insert | ViMode::Replace | ViMode::CommandLine)
+                        || self.core.is_migemo_search);
 
                 if should_enable_ime {
                     let fallback_rect = Rect::from_min_size(
@@ -394,6 +516,8 @@ impl ViviviGuiApp {
 
                 // --- 右端ミニマップ領域 ---
                 if let Some(minimap_rect) = minimap_rect_opt {
+                    let prev_scroll = self.core.scroll;
+                    let prev_cursor_pos = self.core.cursor.pos;
                     self.render_minimap(
                         ui,
                         &super::canvas::minimap::MinimapRenderArgs {
@@ -406,6 +530,9 @@ impl ViviviGuiApp {
                             pal: &pal,
                         },
                     );
+                    if self.core.scroll != prev_scroll || self.core.cursor.pos != prev_cursor_pos {
+                        ctx.request_repaint();
+                    }
                 }
 
                 // 4.6 ファイルホバー中のオーバーレイガイダンス

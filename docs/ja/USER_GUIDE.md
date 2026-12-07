@@ -300,6 +300,8 @@ Vi特有のモード体系に加えて、日常的なWindowsショートカッ�
   - `:tabclose` / `:tabc`: カレントタブを閉じる。
   - `:tabnext` / `:tabprev`: 次／前のタブへ切り替え。
   - `:tabonly` / `:tabo`: カレントタブ以外の全タブを閉じる。
+  - `:q` / `:q!` / `:wq` / `:wq!` / `:x` / `:x!`: 複数タブが開いている場合はカレントタブのみを閉じ、最後の1タブ時のみエディタを終了。
+  - `:qa` / `:qall` / `:qa!` / `:qall!` / `:wqa` / `:wqall` / `:xa` / `:xall`: 全タブをまとめて終了（`wqa` / `xa` は保存して全終了）。
 
 ### (2) 矩形選択一括編集 (Visual Block Operations)
 `Ctrl-v` による矩形選択に対し、複数行にわたる列編集を一括実行できます。
@@ -359,8 +361,12 @@ Vi特有のモード体系に加えて、日常的なWindowsショートカッ�
 # ファイルパスを指定せずに起動
 cargo run -p vivivi-gui
 
-# 編集対象のファイルを指定して起動
-cargo run -p vivivi-gui -- path/to/file.rs
+# 編集対象のファイルを指定して起動（複数指定時は各ファイルをタブとして開き、1つ目のタブをアクティブ表示）
+cargo run -p vivivi-gui -- path/to/file1.rs path/to/file2.rs
+
+# 複数ファイルを読み取り専用（-R）で開く（全タブが読み取り専用になります）
+vivivi -R file1.txt file2.txt
+vivivi-gui -R file1.txt file2.txt
 ```
 
 ### (2) 画面構成とマウス・GUI連携操作
@@ -382,6 +388,7 @@ cargo run -p vivivi-gui -- path/to/file.rs
 - **日本語 IME インライン入力**:
   - Insert モード、Replace モード、コマンドラインモード（`:` / `/`）、および Migemo 検索モード（`g/`）において、OS の日本語 IME 変換が自動的に有効化されます。
   - 変換中の未確定文字列（Preedit）はカーソル位置にシアン色の下線付きでインライン表示され、OS の変換候補ウィンドウがカーソル直下に正確に追従します。
+  - **Windows IME 自動 OFF ＆ 自動復元**: `Esc` で Normal モードへ戻ると Windows の IME が自動的に OFF になり、`appearance.gui.ime_auto_restore = true`（既定）の場合は次回 Insert/Replace モード復帰時に前回の IME 状態が自動復元されます（GUI 設定ダイアログ「5. 独自ツール設定」から ON/OFF 切替可能）。
 - **削除文字の落下物理アニメーション**:
   - `x` や `dd` 等で文字を削除すると、文字が重力に従って放物線を描きながら 0.5秒間でフェードアウト落下します（`View` メニューの `💧 Drop Animation` で ON/OFF 切り替え可能）。アニメーション終了後は自動的に再描画を停止し、アイドル時 CPU 0% の省電力待機へ戻ります。
 - **フラットデザイン ＆ カスタムカーソル・Iビームポインタ**:

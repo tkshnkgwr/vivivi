@@ -4,6 +4,7 @@ use eframe::egui;
 use egui::{Color32, Pos2, Rect, Stroke};
 use unicode_width::UnicodeWidthChar;
 
+/// 行テキスト `text` とシンタックス言語 `lang` から行単位ハイライトキャッシュ用の 64bit ハッシュキーを算出します。
 #[inline]
 pub(super) fn compute_line_syntax_key(text: &str, lang: vivivi_modes::SyntaxLang) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
@@ -66,6 +67,67 @@ pub(super) fn count_line_visual_rows(
     sub_row + 1
 }
 
+/// IME Preedit 文字列を `preedit_insert_idx` 位置に挿入した状態で、
+/// 1 論理行が占める視覚サブ行数（最低 1 行）を計算します。
+pub(super) fn count_line_visual_rows_with_preedit(
+    chars: &[char],
+    tab_width: usize,
+    wrap_cols: Option<usize>,
+    preedit_insert_idx: usize,
+    preedit: &str,
+) -> usize {
+    let Some(max_cols) = wrap_cols else {
+        return 1;
+    };
+    if preedit.is_empty() {
+        return count_line_visual_rows(chars, tab_width, Some(max_cols));
+    }
+    let mut sub_row = 0usize;
+    let mut local_col = 0usize;
+    let mut abs_col = 0usize;
+    let insert_idx = preedit_insert_idx.min(chars.len());
+    for idx in 0..=chars.len() {
+        if idx == insert_idx {
+            for pch in preedit.chars() {
+                let pw = UnicodeWidthChar::width(pch).unwrap_or(1).max(1);
+                advance_wrap_cursor(&mut sub_row, &mut local_col, pw, Some(max_cols));
+                local_col += pw;
+                abs_col += pw;
+            }
+        }
+        if idx == chars.len() {
+            break;
+        }
+        let w = char_display_width(chars[idx], abs_col, tab_width);
+        advance_wrap_cursor(&mut sub_row, &mut local_col, w, Some(max_cols));
+        local_col += w;
+        abs_col += w;
+    }
+    sub_row + 1
+}
+
+/// ソフトラップ有効時における指定文字インデックス `target_char_col` のサブ行内ローカル列位置を算出します。
+pub(super) fn compute_wrapped_local_col(
+    line_str: &str,
+    target_char_col: usize,
+    tab_width: usize,
+    wrap_cols: usize,
+) -> usize {
+    let mut sub_row = 0usize;
+    let mut local_col = 0usize;
+    let mut abs_col = 0usize;
+    for (idx, ch) in line_str.chars().enumerate() {
+        if idx == target_char_col {
+            break;
+        }
+        let w = char_display_width(ch, abs_col, tab_width);
+        advance_wrap_cursor(&mut sub_row, &mut local_col, w, Some(wrap_cols));
+        local_col += w;
+        abs_col += w;
+    }
+    local_col
+}
+
 /// ソフトラップ有効時の視覚行内をクリックされた位置から、対象論理行内の文字インデックスを解決します。
 pub(super) fn resolve_wrapped_char_col(
     line_str: &str,
@@ -111,6 +173,8 @@ pub(super) fn resolve_wrapped_char_col(
 ///
 /// 日本語フォールバックフォントでは罫線グリフが全角幅として描画され列ズレや行間隙間が生じるため、
 /// 文字グリフではなくセル境界いっぱいのベクター線分で描画します。
+///
+/// 対象文字を描画した場合は `true`、対象外の文字だった場合は `false` を返します。
 pub(super) fn draw_keisen_glyph(
     painter: &egui::Painter,
     cell_rect: Rect,

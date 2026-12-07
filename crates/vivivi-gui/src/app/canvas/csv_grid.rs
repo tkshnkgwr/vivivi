@@ -200,9 +200,10 @@ pub(super) fn draw_csv_ruler(painter: &egui::Painter, args: &CsvRulerArgs<'_>) {
         .ceil()
         .max(0.0) as usize
         + 1;
-    let mut ruler_text = String::with_capacity(visible_cols);
+    // 1文字ずつ等幅グリッド座標へ配置し、カーソル桁ハイライトや本文列とのズレを防止
     for offset in 0..visible_cols {
-        let col_1based = scroll_col + offset + 1;
+        let col_0based = scroll_col + offset;
+        let col_1based = col_0based + 1;
         let ch = if col_1based.is_multiple_of(10) {
             char::from_digit(((col_1based / 10) % 10) as u32, 10).unwrap_or('0')
         } else if col_1based.is_multiple_of(5) {
@@ -210,38 +211,27 @@ pub(super) fn draw_csv_ruler(painter: &egui::Painter, args: &CsvRulerArgs<'_>) {
         } else {
             '-'
         };
-        ruler_text.push(ch);
-    }
-
-    painter.text(
-        Pos2::new(text_start_x, ruler_rect.min.y),
-        Align2::LEFT_TOP,
-        &ruler_text,
-        font_id.clone(),
-        colors.ruler_fg,
-    );
-
-    // 現在カーソル桁の位置をルーラー上でハイライト
-    if let Some(cur_col) = active_cursor_col
-        && cur_col >= scroll_col
-        && cur_col < scroll_col + visible_cols
-    {
-        let offset = cur_col - scroll_col;
-        let hl_x = text_start_x + (offset as f32) * char_width;
-        let hl_rect = Rect::from_min_size(
-            Pos2::new(hl_x, ruler_rect.min.y),
-            Vec2::new(char_width, ruler_height),
-        );
-        painter.rect_filled(hl_rect, 0.0, pal.accent_yellow);
-        if let Some(ch) = ruler_text.as_bytes().get(offset).map(|&b| b as char) {
-            painter.text(
-                Pos2::new(hl_x, ruler_rect.min.y),
-                Align2::LEFT_TOP,
-                ch.encode_utf8(&mut [0u8; 4]),
-                font_id.clone(),
-                pal.bg_editor,
+        let x = text_start_x + (offset as f32) * char_width;
+        let is_cursor_col = active_cursor_col == Some(col_0based);
+        if is_cursor_col {
+            let hl_rect = Rect::from_min_size(
+                Pos2::new(x, ruler_rect.min.y),
+                Vec2::new(char_width, ruler_height),
             );
+            painter.rect_filled(hl_rect, 0.0, pal.accent_yellow);
         }
+        let fg = if is_cursor_col {
+            pal.bg_editor
+        } else {
+            colors.ruler_fg
+        };
+        painter.text(
+            Pos2::new(x, ruler_rect.min.y),
+            Align2::LEFT_TOP,
+            ch.encode_utf8(&mut [0u8; 4]),
+            font_id.clone(),
+            fg,
+        );
     }
 
     // ルーラー下端の境界線
@@ -368,19 +358,6 @@ pub(super) fn draw_csv_grid_row<F>(
         mark_search_matches(cell.text, &mut matched_flags);
 
         let mut cur_col = draw_start_col;
-        let mut batch: Option<(String, f32)> = None;
-        let flush_batch = |b: &mut Option<(String, f32)>| {
-            if let Some((text, bx)) = b.take() {
-                painter.text(
-                    Pos2::new(bx, row_y),
-                    Align2::LEFT_TOP,
-                    text,
-                    font_id.clone(),
-                    pal.fg_text,
-                );
-            }
-        };
-
         for (ci, &ch) in cell_chars.iter().enumerate() {
             let cw = UnicodeWidthChar::width(ch).unwrap_or(1).max(1);
             if cur_col >= scroll_col && cur_col < scroll_col + max_vis_cols {
@@ -408,30 +385,19 @@ pub(super) fn draw_csv_grid_row<F>(
                     );
                 }
 
-                if cw == 1 {
-                    if let Some((ref mut text, _)) = batch {
-                        text.push(ch);
-                    } else {
-                        batch = Some((String::from(ch), x));
-                    }
-                } else {
-                    flush_batch(&mut batch);
-                    if ch != ' ' {
-                        painter.text(
-                            Pos2::new(x, row_y),
-                            Align2::LEFT_TOP,
-                            ch.encode_utf8(&mut [0u8; 4]),
-                            font_id.clone(),
-                            pal.fg_text,
-                        );
-                    }
+                // 厳密な等幅グリッド座標へ1文字ずつ配置し、ハイライトや縦グリッド線とのズレを防止
+                if ch != ' ' {
+                    painter.text(
+                        Pos2::new(x, row_y),
+                        Align2::LEFT_TOP,
+                        ch.encode_utf8(&mut [0u8; 4]),
+                        font_id.clone(),
+                        pal.fg_text,
+                    );
                 }
-            } else {
-                flush_batch(&mut batch);
             }
             cur_col += cw;
         }
-        flush_batch(&mut batch);
     }
 
     // 3. 縦グリッド線の描画（全列共通の境界位置に1px線を引く）

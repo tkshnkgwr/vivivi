@@ -520,6 +520,11 @@ stateDiagram-v2
 - **タブバー描画**: タブ数が2以上の場合に画面最上部に自動描画。アクティブタブは反転色、未保存変更バッファには `[+]` バッジを付与。
 - **状態同期**: タブ切り替え時にアクティブエディタの現在状態を退避（`sync_active_tab_state`）し、目的タブの状態をロード（`load_tab_state`）することで既存編集ロジックと完全透過動作。
 - **キー・コマンド**: `gt`, `gT`, `[count]gt`, `:tabnew [file]`, `:tabclose`, `:tabnext`, `:tabprev`, `:tabonly`。
+- **終了コマンドのタブ単位／全体分離**:
+  - `:q` / `:q!` / `:wq` / `:wq!` / `:x` / `:x!`: 複数タブが開いている場合はカレントタブのみを閉じ、最後の1タブ時のみアプリケーションを終了。
+  - `:qa` / `:qall` / `:qa!` / `:qall!` / `:wqa` / `:wqall` / `:xa` / `:xall`: 全タブをまとめて終了（`wqa` / `xa` は全タブ保存後に終了）。
+- **起動時の複数ファイル指定 (`[FILE...]`)**:
+  - `vivivi [OPTIONS] [FILE...]` / `vivivi-gui [OPTIONS] [FILE...]` により複数ファイルをそれぞれ個別のタブとして展開し、1つ目のタブをアクティブ表示（`-R` / `--readonly` 指定時は全タブを読み込み専用で開く）。
 
 ### 14.2 矩形選択一括編集仕様 (`VisualBlock`)
 - **列方向編集**: `Ctrl-v` による矩形ブロック選択に対し、各行の選択開始列・終了列に基づき一括編集を実行。
@@ -531,7 +536,7 @@ stateDiagram-v2
 - **格納パス**: `%USERPROFILE%\.vivivi\config.toml`（または `~/.vivivi/config.toml`）。
 - **構成スキーマ (6大カテゴリ)**:
   - `[general]`: `default_encoding`, `default_fileformat`, `clipboard`, `crash_recovery`, `check_update`
-  - `[appearance]`: `theme`, `line_number`, `relative_number`, `wrap`, `gutter_markers`, `[appearance.gui]` (`show_minimap`, `enable_gravity_drop`, `reactive_idle_sleep`, `cursor_shape`, `cursor_corner_radius` 等)
+  - `[appearance]`: `theme`, `line_number`, `relative_number`, `wrap`, `gutter_markers`, `[appearance.gui]` (`show_minimap`, `enable_gravity_drop`, `reactive_idle_sleep`, `cursor_shape`, `cursor_corner_radius`, `ime_auto_restore` 等)
   - `[invisibles]`: `enabled`, `zenkaku_space`, `space`, `tab`, `eol`
   - `[editing]`: `tab_width`, `expand_tab`, `keisen_protect`, `match_paren`, `dabbrev_ignorecase`, `ignorecase`, `smartcase`, `trim_on_save`
   - `[tools]`: `grep_ignore_dirs`, `difflog_enabled`, `persistent_undo`, `template_dir`
@@ -595,7 +600,7 @@ stateDiagram-v2
   - `egui` 標準の `TextEdit` ウィジェットは一切使用せず、`ctx.input` から `Event::Key`、`Event::Text`、`Event::Ime(Preedit/Commit)` を直接捕捉して共通 `App` コアへディスパッチ。
   - IME 変換中（`Preedit` 非空）は `Backspace` / `Enter` / `Escape` 等の制御キーをエディタ側で消費せず OS の IME 変換操作として保護。
   - 可視行のみを計算して `ui.painter()` で行番号、変更追跡ガターマーカー（未保存黄・保存済緑）、コード折り畳み、CSV整列、不可視文字・全角スペース強調、対応括弧、ビジュアル選択、検索マッチ、および IME 未確定文字列（シアン下線付き）を等幅セル単位で描画。
-  - モード連動（Normal/Visual=ブロック、Insert=Iビーム縦線、Replace=下線）または明示設定可能なカーソル形状（`CursorShape`: `auto`/`block`/`beam`/`underline`）と角丸半径（`cursor_corner_radius`, 既定 `0.0px`）を描画し、テキスト入力モード時は `ctx.output_mut(|o| o.ime = ...)` でカーソル矩形座標を毎フレーム OS の IME へ通知。
+  - モード連動（Normal/Visual=ブロック、Insert=Iビーム縦線、Replace=下線）または明示設定可能なカーソル形状（`CursorShape`: `auto`/`block`/`beam`/`underline`）と角丸半径（`cursor_corner_radius`, 既定 `0.0px`）を描画し、テキスト入力モード時は `ctx.output_mut(|o| o.ime = ...)` でカーソル矩形座標を毎フレーム OS の IME へ通知。さらに Windows 環境では `ime_ctrl.rs` により `Esc` での Normal 復帰時に IME を自動 OFF にし、`appearance.gui.ime_auto_restore = true`（既定）時は次回 Insert/Replace 復帰時に前回の IME 状態を自動復元。
 
 ### 15.4 削除文字落下アニメーション ＆ 省電力ハイブリッド制御 (`particles.rs`)
 - **2D 物理パーティクル (`ParticleManager`)**:

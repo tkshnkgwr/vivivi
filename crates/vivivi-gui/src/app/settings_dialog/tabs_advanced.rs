@@ -108,6 +108,23 @@ impl ViviviGuiApp {
         );
 
         ui.add_space(5.0);
+        ui.checkbox(
+            &mut self
+                .settings_dialog
+                .draft_config
+                .appearance
+                .gui
+                .ime_auto_restore,
+            "Insert モード復帰時に前回の IME 状態を自動復元する (IME Auto-Restore)",
+        );
+        ui.label(
+            egui::RichText::new(
+                "  ※Esc で Normal モードへ戻ると IME は自動 OFF になります。ON の場合、次回編集時に前回の日本語入力状態を復帰します。",
+            )
+            .color(pal.fg_dimmed),
+        );
+
+        ui.add_space(5.0);
         ui.separator();
         ui.label(egui::RichText::new("【インテリジェント入力支援機能】").strong());
         ui.label("• ローマ字日本語検索 (Migemo): 'g/' キーでローマ字のまま漢字バッファを検索");

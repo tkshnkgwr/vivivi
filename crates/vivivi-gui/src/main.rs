@@ -34,7 +34,7 @@ fn main() -> eframe::Result {
     if args.iter().skip(1).any(|a| a == "--help" || a == "-h") {
         println!(
             "vivivi-gui {} - OpenViVi reconstructed in Rust (Desktop GUI Edition)\n\n\
-            Usage: vivivi-gui [OPTIONS] [FILE]\n\n\
+            Usage: vivivi-gui [OPTIONS] [FILE...]\n\n\
             Options:\n  \
               -R, --readonly   読み込み専用モード (Read-Only) で開く\n  \
               -h, --help       このヘルプメッセージを表示\n  \
@@ -43,13 +43,14 @@ fn main() -> eframe::Result {
         );
         return Ok(());
     }
-    let file_path = args
+    let file_args: Vec<PathBuf> = args
         .iter()
         .skip(1)
-        .find(|a| !a.starts_with('-'))
-        .map(PathBuf::from);
+        .filter(|a| !a.starts_with('-'))
+        .map(PathBuf::from)
+        .collect();
 
-    let (initial_text, file_path_opt, encoding, newline) = if let Some(ref path) = file_path {
+    let (initial_text, file_path_opt, encoding, newline) = if let Some(path) = file_args.first() {
         if path.is_file() {
             match std::fs::read(path) {
                 Ok(bytes) => {
@@ -79,6 +80,17 @@ fn main() -> eframe::Result {
     let mut core_app = App::new(&initial_text, file_path_opt, encoding, newline);
     if force_readonly {
         core_app.set_read_only(true);
+    }
+    if file_args.len() > 1 {
+        for path in file_args.iter().skip(1) {
+            core_app.new_tab(Some(path.clone()));
+            if force_readonly {
+                core_app.set_read_only(true);
+            }
+        }
+        core_app.switch_tab_1based(1);
+    }
+    if force_readonly {
         core_app.status_message =
             Some("🔒 [RO] 読み込み専用モード (-R) で開きました（解除: :set noro）".to_string());
     }

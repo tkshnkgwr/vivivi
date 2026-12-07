@@ -295,6 +295,10 @@ Work with multiple files and buffers across dedicated tab pages. When two or mor
   - `:tabclose` / `:tabc`: Close current tab page.
   - `:tabnext` / `:tabprev`: Switch to next / previous tab.
   - `:tabonly` / `:tabo`: Close all tab pages except the current one.
+  - `:q` / `:q!` / `:wq` / `:wq!` / `:x` / `:x!`: When multiple tabs are open, closes only the current tab; when on the last remaining tab, exits the application.
+  - `:qa` / `:qall` / `:qa!` / `:qall!` / `:wqa` / `:wqall` / `:xa` / `:xall`: Closes all open tabs and exits the application.
+- **Multi-File CLI Startup**:
+  - Launching with multiple file arguments (`vivivi [OPTIONS] [FILE...]`) opens each specified file in its own tab and activates the first tab. Passing `-R` applies read-only mode to all opened tabs.
 
 ### (2) Visual Block Column Operations
 Perform multi-line columnar editing on `Ctrl-v` block selections:
@@ -356,6 +360,10 @@ cargo run -p vivivi-gui
 
 # Launch opening a target file
 cargo run -p vivivi-gui -- path/to/file.rs
+
+# Launch opening multiple files in separate tabs (first tab active; -R sets read-only on all tabs)
+cargo run -p vivivi-gui -- file1.rs file2.rs
+cargo run -p vivivi-gui -- -R file1.rs file2.rs
 ```
 
 ### (2) Workspace Layout, Mouse & IME Interactions
@@ -372,9 +380,10 @@ cargo run -p vivivi-gui -- path/to/file.rs
 - **Central Split Editor Canvas & Right Minimap**:
   - Renders nested `:split` and `:vsplit` windows with isolated pane wheel scrolling. Clicking inside any split pane switches active window focus and positions the cursor at the clicked cell, dragging with the left button selects a range in Visual mode, and `Shift+Click` extends selection from the current cursor.
   - Clicking or dragging along the right-side Minimap jumps the viewport scroll directly to the line-proportional document position.
-- **Inline Japanese IME Composition**:
+- **Inline Japanese IME Composition & Windows IME Auto-Control**:
   - In Insert, Replace, CommandLine (`:` / `/`), and Migemo (`g/`) modes, OS IME composition is automatically enabled.
   - Uncommitted preedit text is rendered inline at the cursor with a cyan underline, and the OS candidate window tracks the exact cursor coordinates every frame.
+  - **Windows IME Auto-Off & Auto-Restore**: Leaving Insert or Replace mode to Normal mode always turns the Windows IME off automatically. When `appearance.gui.ime_auto_restore` is enabled (default: `true`; configurable via Preferences -> Tools / OpenViVi tab), re-entering Insert or Replace mode automatically restores the previous IME state.
 - **Gravity-Drop Character Deletion Animation**:
   - Deleting characters (`x`, `dd`, `dw`, `Backspace`) spawns 2D physics glyphs that fall and fade out over 0.5 seconds (toggleable via `View` -> `💧 Drop Animation`). Once all particles fade out, rendering automatically returns to `0% CPU` reactive idle mode.
 - **Flat Modern Design, Cursor Customization & I-Beam Pointer**:

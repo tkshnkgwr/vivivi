@@ -190,6 +190,9 @@ pub struct AppearanceGuiConfig {
     /// カーソルの角丸半径 (px: 0.0 で直角)
     #[serde(default = "default_cursor_corner_radius")]
     pub cursor_corner_radius: f32,
+    /// Insert モード復帰時に前回の IME ON/OFF 状態を自動復元するか (Esc 時は常に IME OFF)
+    #[serde(default = "default_true")]
+    pub ime_auto_restore: bool,
 }
 
 impl Default for AppearanceGuiConfig {
@@ -204,6 +207,7 @@ impl Default for AppearanceGuiConfig {
             reactive_idle_sleep: true,
             cursor_shape: CursorShape::Auto,
             cursor_corner_radius: default_cursor_corner_radius(),
+            ime_auto_restore: true,
         }
     }
 }
@@ -680,6 +684,7 @@ enable_gravity_drop = true     # 文字削除時の物理重力落下演出 (Ope
 reactive_idle_sleep = true     # アイドル時CPU 0%省電力制御
 cursor_shape = "auto"          # "auto" (モード連動), "block", "beam", "underline"
 cursor_corner_radius = 0.0     # カーソル角丸 (px: 0.0 で直角)
+ime_auto_restore = true        # Insert 復帰時に前回の IME ON/OFF 状態を自動復元 (Esc 時は常に OFF)
 
 # ==========================================
 # 3. 不可視文字・空白 (Invisibles)

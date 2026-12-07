@@ -67,6 +67,7 @@ enable_gravity_drop = true       # 文字削除時の重力落下演出
 reactive_idle_sleep = true       # アイドル時 CPU 0% 省電力制御
 cursor_shape = "auto"            # カーソル形状 ("auto", "block", "beam", "underline")
 cursor_corner_radius = 0.0       # カーソル角丸半径 (px: 0.0 で直角)
+ime_auto_restore = true          # EscでNormal復帰時にIME自動OFF、次回Insert/Replace時に前回IME状態を自動復元
 
 # ==========================================
 # 3. 不可視文字表示設定 (Invisibles)

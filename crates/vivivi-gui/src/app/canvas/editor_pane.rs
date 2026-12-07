@@ -14,8 +14,9 @@ use super::csv_grid::{
 };
 use super::cursor::CursorRenderArgs;
 use super::helpers::{
-    advance_wrap_cursor, char_display_width, compute_line_syntax_key, count_line_visual_rows,
-    draw_keisen_glyph, resolve_wrapped_char_col,
+    advance_wrap_cursor, char_display_width, compute_line_syntax_key, compute_wrapped_local_col,
+    count_line_visual_rows, count_line_visual_rows_with_preedit, draw_keisen_glyph,
+    resolve_wrapped_char_col,
 };
 
 /// エディタキャンバスへ渡すマウスポインター入力状態。
@@ -113,6 +114,16 @@ struct LineCellRenderContext<'a> {
     mapped_cur_col: usize,
 }
 
+/// 不可視文字展開後の表示文字インデックスを元の論理行の文字インデックスへ逆マップします。
+fn map_display_col_to_original(orig_to_disp: &[(usize, usize)], disp_idx: usize) -> usize {
+    for (orig_idx, &(ds, de)) in orig_to_disp.iter().enumerate() {
+        if disp_idx < de || (disp_idx == ds && ds == de) {
+            return orig_idx;
+        }
+    }
+    orig_to_disp.len()
+}
+
 /// 指定行・列位置の単語範囲 `(start_col, end_col)`（両端含む）を返します。
 fn resolve_word_range(line_str: &str, col: usize) -> (usize, usize) {
     let chars: Vec<char> = line_str.chars().collect();
@@ -180,10 +191,10 @@ impl ViviviGuiApp {
                 (win_rect.height() - ruler_height).max(0.0),
             ),
         );
-        let visible_lines = ((win_rect.bottom() - text_start_y - params.padding)
-            / params.line_height)
-            .floor()
-            .max(1.0) as usize;
+        // 本文領域の上端はルーラー表示時 `win_rect.min.y + ruler_height`、非表示時 `win_rect.min.y + params.padding`、
+        // 下端は共通で `win_rect.bottom() - params.padding` として可視行数を算出します。
+        let text_area_h = (win_rect.bottom() - text_start_y - params.padding).max(0.0);
+        let visible_lines = (text_area_h / params.line_height).floor().max(1.0) as usize;
 
         PaneGeometry {
             win_rect,
@@ -213,18 +224,28 @@ impl ViviviGuiApp {
         let mut rem_rows = clicked_vis_row;
         let max_line_idx = self.core.buffer.line_count().saturating_sub(1);
         let mut target_sub_row = 0usize;
+        let use_invisibles = self.core.list_chars_config.enabled && !self.core.is_csv_active;
         while cur_line < max_line_idx {
             if self.core.vi.fold_manager.is_line_hidden(cur_line + 1) {
                 cur_line += 1;
                 continue;
             }
-            let line_chars: Vec<char> = self
+            let raw_line = self.core.buffer.get_line(cur_line).unwrap_or_default();
+            let line_chars: Vec<char> = if let Some(ph) = self
                 .core
-                .buffer
-                .get_line(cur_line)
-                .unwrap_or_default()
-                .chars()
-                .collect();
+                .vi
+                .fold_manager
+                .get_fold_placeholder(cur_line + 1, &raw_line)
+            {
+                ph.chars().collect()
+            } else if use_invisibles {
+                vivivi_modes::format_line_invisibles(&raw_line, tab_w, &self.core.list_chars_config)
+                    .into_iter()
+                    .map(|c| c.ch)
+                    .collect()
+            } else {
+                raw_line.chars().collect()
+            };
             let row_span = count_line_visual_rows(&line_chars, tab_w, Some(max_cols));
             if rem_rows < row_span {
                 target_sub_row = rem_rows;
@@ -241,7 +262,39 @@ impl ViviviGuiApp {
             .core
             .buffer
             .get_line(cur_line)
-            .map(|s| resolve_wrapped_char_col(&s, tab_w, max_cols, target_sub_row, clicked_vis_col))
+            .map(|s| {
+                let is_fold_start = self
+                    .core
+                    .vi
+                    .fold_manager
+                    .get_fold_placeholder(cur_line + 1, &s)
+                    .is_some();
+                if use_invisibles && !is_fold_start {
+                    let disp_str: String = vivivi_modes::format_line_invisibles(
+                        &s,
+                        tab_w,
+                        &self.core.list_chars_config,
+                    )
+                    .into_iter()
+                    .map(|c| c.ch)
+                    .collect();
+                    let disp_idx = resolve_wrapped_char_col(
+                        &disp_str,
+                        tab_w,
+                        max_cols,
+                        target_sub_row,
+                        clicked_vis_col,
+                    );
+                    let orig_to_disp = vivivi_modes::map_original_to_invisible_ranges(
+                        &s,
+                        tab_w,
+                        &self.core.list_chars_config,
+                    );
+                    map_display_col_to_original(&orig_to_disp, disp_idx)
+                } else {
+                    resolve_wrapped_char_col(&s, tab_w, max_cols, target_sub_row, clicked_vis_col)
+                }
+            })
             .unwrap_or(0);
         (cur_line, resolved)
     }
@@ -272,16 +325,43 @@ impl ViviviGuiApp {
 
         let target_vis_col = self.core.scroll.1 + clicked_vis_col;
         let resolved_col = if let Some(line_str) = self.core.buffer.get_line(target_line) {
+            let is_fold_start = self
+                .core
+                .vi
+                .fold_manager
+                .get_fold_placeholder(target_line + 1, &line_str)
+                .is_some();
             if self.core.is_csv_active
                 && target_line != self.core.cursor_pos().line
-                && self
-                    .core
-                    .vi
-                    .fold_manager
-                    .get_fold_placeholder(target_line + 1, &line_str)
-                    .is_none()
+                && !is_fold_start
             {
                 resolve_csv_grid_char_col(&self.core.csv_mode, &line_str, target_vis_col)
+            } else if self.core.list_chars_config.enabled
+                && !self.core.is_csv_active
+                && !is_fold_start
+            {
+                let inv_chars = vivivi_modes::format_line_invisibles(
+                    &line_str,
+                    tab_w,
+                    &self.core.list_chars_config,
+                );
+                let mut cur_vcol = 0;
+                let mut disp_idx = 0;
+                for (c_idx, item) in inv_chars.iter().enumerate() {
+                    let w = char_display_width(item.ch, cur_vcol, tab_w);
+                    if cur_vcol + w > target_vis_col {
+                        disp_idx = c_idx;
+                        break;
+                    }
+                    cur_vcol += w;
+                    disp_idx = c_idx + 1;
+                }
+                let orig_to_disp = vivivi_modes::map_original_to_invisible_ranges(
+                    &line_str,
+                    tab_w,
+                    &self.core.list_chars_config,
+                );
+                map_display_col_to_original(&orig_to_disp, disp_idx)
             } else {
                 let mut cur_vcol = 0;
                 let mut found_idx = 0;
@@ -335,6 +415,10 @@ impl ViviviGuiApp {
             && win_rect.contains(pos)
         {
             self.core.switch_to_window(win_idx);
+            if pos.x < geom.text_start_x || pos.y < geom.text_start_y {
+                self.mouse_drag_window = None;
+                return;
+            }
             let target = self.resolve_pointer_position(pos, geom);
             let last_col = self
                 .core
@@ -355,6 +439,10 @@ impl ViviviGuiApp {
             && win_rect.contains(pos)
         {
             self.core.switch_to_window(win_idx);
+            if pos.x < geom.text_start_x || pos.y < geom.text_start_y {
+                self.mouse_drag_window = None;
+                return;
+            }
             let target = self.resolve_pointer_position(pos, geom);
             let line_str = self.core.buffer.get_line(target.line).unwrap_or_default();
             let (w_start, w_end) = resolve_word_range(&line_str, target.col);
@@ -370,6 +458,10 @@ impl ViviviGuiApp {
             && win_rect.contains(press_pos)
         {
             self.core.switch_to_window(win_idx);
+            if press_pos.x < geom.text_start_x || press_pos.y < geom.text_start_y {
+                self.mouse_drag_window = None;
+                return;
+            }
             let target = self.resolve_pointer_position(press_pos, geom);
             if pointer.shift_held {
                 if self.core.cursor.anchor.is_none() {
@@ -446,11 +538,15 @@ impl ViviviGuiApp {
                 state.scroll.1
             };
             let active_ruler_col = if state.is_active_window {
-                let raw_vcol = self.core.visual_col_at(state.cur.line, state.cur.col);
                 Some(if let Some(max_c) = geom.wrap_cols {
-                    raw_vcol % max_c.max(1)
+                    let line_str = self
+                        .core
+                        .buffer
+                        .get_line(state.cur.line)
+                        .unwrap_or_default();
+                    compute_wrapped_local_col(&line_str, state.cur.col, state.tab_width, max_c)
                 } else {
-                    raw_vcol
+                    self.core.visual_col_at(state.cur.line, state.cur.col)
                 })
             } else {
                 None
@@ -807,10 +903,10 @@ impl ViviviGuiApp {
                     let mut ul_start_col = local_col;
                     for pch in self.ime_preedit.chars() {
                         let pw = UnicodeWidthChar::width(pch).unwrap_or(1).max(1);
+                        let prev_local_col = local_col;
                         if advance_wrap_cursor(&mut sub_row, &mut local_col, pw, geom.wrap_cols) {
-                            let prev_max_col = geom.wrap_cols.unwrap_or(usize::MAX);
                             if ctx.vis_row + ul_sub_row < geom.visible_lines
-                                && prev_max_col > ctx.scroll_col
+                                && prev_local_col > ctx.scroll_col
                             {
                                 let ul_y = geom.text_start_y
                                     + ((ctx.vis_row + ul_sub_row) as f32) * geom.line_height
@@ -820,7 +916,7 @@ impl ViviviGuiApp {
                                     + ((ul_start_col.max(ctx.scroll_col) - ctx.scroll_col) as f32)
                                         * geom.char_width;
                                 let x2 = geom.text_start_x
-                                    + ((prev_max_col - ctx.scroll_col) as f32) * geom.char_width;
+                                    + ((prev_local_col - ctx.scroll_col) as f32) * geom.char_width;
                                 if x2 > x1 {
                                     painter.line_segment(
                                         [Pos2::new(x1, ul_y), Pos2::new(x2, ul_y)],
@@ -1100,7 +1196,18 @@ impl ViviviGuiApp {
                 &mut bufs,
             );
 
-            let line_sub_rows = count_line_visual_rows(&bufs.chars, tab_width, geom.wrap_cols);
+            let line_sub_rows =
+                if is_current_line && is_active_window && !self.ime_preedit.is_empty() {
+                    count_line_visual_rows_with_preedit(
+                        &bufs.chars,
+                        tab_width,
+                        geom.wrap_cols,
+                        mapped_cur_col,
+                        &self.ime_preedit,
+                    )
+                } else {
+                    count_line_visual_rows(&bufs.chars, tab_width, geom.wrap_cols)
+                };
             if is_current_line && is_active_window {
                 let bg_rows = line_sub_rows.min(geom.visible_lines.saturating_sub(vis_row));
                 if bg_rows > 0 {
