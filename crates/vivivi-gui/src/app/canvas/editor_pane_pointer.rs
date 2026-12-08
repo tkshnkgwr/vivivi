@@ -56,7 +56,11 @@ fn resolve_word_range(line_str: &str, col: usize) -> (usize, usize) {
 
 impl ViviviGuiApp {
     /// ペイン全体の座標・ガター矩形・折り返し列数・可視行数を算出します。
-    pub(super) fn compute_pane_geometry(&self, win_rect: Rect, params: &PaneRenderParams<'_>) -> PaneGeometry {
+    pub(super) fn compute_pane_geometry(
+        &self,
+        win_rect: Rect,
+        params: &PaneRenderParams<'_>,
+    ) -> PaneGeometry {
         let gutter_cols = if self.core.show_line_numbers {
             6.5
         } else {
@@ -353,6 +357,7 @@ impl ViviviGuiApp {
         if let Some(press_pos) = pointer.pressed_pos
             && win_rect.contains(press_pos)
         {
+            self.core.outline_focus = false;
             self.core.switch_to_window(win_idx);
             if press_pos.x < geom.text_start_x || press_pos.y < geom.text_start_y {
                 self.mouse_drag_window = None;
@@ -407,5 +412,4 @@ impl ViviviGuiApp {
             }
         }
     }
-
 }

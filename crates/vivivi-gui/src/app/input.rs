@@ -338,6 +338,7 @@ impl ViviviGuiApp {
         }
 
         let is_modal_active = self.is_any_modal_open();
+        let ime_was_active_at_frame_start = !self.ime_preedit.is_empty();
         let is_text_widget_modal = self.core.show_cmd_exec_dialog
             || self.settings_dialog.is_open
             || (self.core.show_preview && self.egui_wants_keyboard);
@@ -513,6 +514,11 @@ impl ViviviGuiApp {
                                 KeyModifiers::CONTROL,
                             ));
                         }
+                    } else if is_vi_nav_mode {
+                        // Normal/Visual 系モードでの貼り付け（Windows プリセット Ctrl+V 等）は
+                        // Vi コマンド暴走を防ぎ、Read-Only 保護付きで安全にテキスト挿入する
+                        let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+                        self.core.insert_text_at_cursor(&normalized);
                     } else {
                         for ch in text.chars() {
                             if ch == '\n' {
@@ -645,7 +651,14 @@ impl ViviviGuiApp {
                                 continue;
                             }
                             if app_key.code == KeyCode::Esc {
-                                if !(is_text_widget_modal && !self.ime_preedit.is_empty()) {
+                                if self.core.show_filer && self.core.filer_confirm_delete {
+                                    self.core.filer_confirm_delete = false;
+                                    self.core.status_message =
+                                        Some("削除をキャンセルしました".to_string());
+                                } else if !(is_text_widget_modal
+                                    && (!self.ime_preedit.is_empty()
+                                        || ime_was_active_at_frame_start))
+                                {
                                     self.close_all_modals();
                                 }
                             } else if !is_text_widget_modal

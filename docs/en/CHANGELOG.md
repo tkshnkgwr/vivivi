@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.1.2] - 2026-12-08
+
+### Fixed
+- **Comprehensive End-to-End Audit Fixes (`MANUAL_TEST_GUIDE.md`) & E2E Regression Suite**:
+  - **Crash, Data-Loss & Input-Lock Fixes**:
+    - Fixed a divide-by-zero panic in GUI `:set wrap` + IME preedit caused by swapped arguments in `count_line_visual_rows_with_preedit`, and fixed 0/1-based fold line index mismatch.
+    - Fixed unnamed buffer `:wq` silently quitting without saving (now blocks with `E32`).
+    - Fixed false `E37` on `:qa` after saving in multi-tab workflows via `sync_active_tab_state()`.
+    - Enabled entering command line via `:` from Hex mode (`:text` / `:w` / `:q`), preserved `is_modified` and undo history when returning to text mode, and enforced Read-Only guards.
+    - Fixed invisible-modal input lock on empty LSP hover responses and prevented Vi command execution on Normal-mode `Ctrl+V` paste under the `windows` keymap preset.
+  - **Vi Engine, Editing, Clipboard & Ex Command Fixes**:
+    - Prevented Visual-mode command hijacking while the parser is waiting for arguments (`r<ch>`, `vi<`, named registers, `f`/`t`).
+    - Fixed line-wise `yy`/`p`/`P` joining without newline at EOF, last-line `dd` leaving an empty line, `x` deleting newlines on empty lines, and dot-repeat `current_insert_cmd` state leak.
+    - Fixed `get_clipboard_text()` missing OS `.fetch()` and normalized Windows CRLF on clipboard/shell command input.
+    - Restored `Alt+Up/Down` drawing in Keisen mode, fixed multi-cell `:align` border corruption, guarded `Shift+Arrow` in CommandLine mode, fixed `:trim?`/`:2,4trim zenkaku`/`:r!cmd` parsing, `:config` forcing Keisen mode ON, `:recover` dirty flag, TUI ruler 1-col offset, `invisibles.tab` sync, and missing Read-Only guards (`:sort`/`:trim`/`:r!`/`:%!`/`F6` paste).
+  - **GUI UX & Formatting**:
+    - Fixed window size growth across restarts (`inner_rect` persistence), unsaved-buffer protection on sidebar/graph open, Outline click focus release, `:filer` delete-confirmation `Esc` handling, same-frame IME `Preedit("")`+`Esc` guard, 1-frame state sync lag, Markdown help wheel sync, and `F7` delete index clamping.
+    - Unified workspace formatting via `cargo fmt --all` and added 7 E2E regression tests (`gui_manual_audit_e2e.rs`).
+
+---
+
 ## [1.1.1] - 2026-12-08
 
 ### Fixed

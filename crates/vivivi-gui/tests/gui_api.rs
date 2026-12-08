@@ -865,10 +865,8 @@ fn test_gui_alt_menu_keyboard_navigation_and_action() {
 
 #[test]
 fn test_gui_open_file_and_folder_path() {
-    let temp_dir = std::env::temp_dir().join(format!(
-        "vivivi_gui_open_test_{}",
-        std::process::id()
-    ));
+    let temp_dir =
+        std::env::temp_dir().join(format!("vivivi_gui_open_test_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&temp_dir);
     std::fs::create_dir_all(&temp_dir).unwrap();
     let sample_file = temp_dir.join("sample.txt");

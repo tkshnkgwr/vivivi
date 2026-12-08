@@ -251,15 +251,23 @@ impl ViEngine {
 
             ViCommand::DeleteChar(count) => {
                 self.last_change = Some(crate::engine::RepeatableChange::Command(cmd.clone()));
-                buffer.open_undo_block();
-                let pos = buffer.cursor_to_position(cursor.pos);
-                let deleted = buffer.delete_text(pos, *count, false);
-                buffer.close_undo_block();
-                if !deleted.is_empty() {
-                    self.registers
-                        .set(None, RegisterContent::CharacterWise(deleted));
+                let line_len = buffer
+                    .line_text(cursor.pos.line)
+                    .map(|s| s.chars().count())
+                    .unwrap_or(0);
+                let rem = line_len.saturating_sub(cursor.pos.col);
+                let del_len = (*count).min(rem);
+                if del_len > 0 {
+                    buffer.open_undo_block();
+                    let pos = buffer.cursor_to_position(cursor.pos);
+                    let deleted = buffer.delete_text(pos, del_len, false);
+                    buffer.close_undo_block();
+                    if !deleted.is_empty() {
+                        self.registers
+                            .set(None, RegisterContent::CharacterWise(deleted));
+                    }
+                    self.last_edit_pos = Some(cursor.pos);
                 }
-                self.last_edit_pos = Some(cursor.pos);
                 self.clamp_cursor(buffer, cursor);
                 result.need_redraw = true;
             }
@@ -645,6 +653,8 @@ impl ViEngine {
                                     buffer.position_to_cursor(pos + char_cnt.saturating_sub(1));
                                 buffer.close_undo_block();
                             }
+                            self.current_insert_cmd = None;
+                            self.current_insert_chars.clear();
                             self.mode = ViMode::Normal;
                         }
                     }

@@ -111,7 +111,7 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
         if prefix_w > 0 {
             let gutter_label = if let Some(c) = active_col {
                 if app.show_line_numbers {
-                    format!("{:>4} │", c + 1)
+                    format!("{:>4} │ ", c + 1)
                 } else {
                     " ".repeat(prefix_w)
                 }

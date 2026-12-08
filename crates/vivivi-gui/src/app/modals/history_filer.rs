@@ -256,9 +256,11 @@ impl ViviviGuiApp {
                 .show(ctx, |ui| {
                     ui.label("選択中（またはカーソル位置）のファイル・フォルダを削除しますか？");
                     ui.label(
-                        egui::RichText::new("※この操作は取り消せません（y / Enter: 削除、n / Esc: キャンセル）")
-                            .small()
-                            .color(pal.accent_red),
+                        egui::RichText::new(
+                            "※この操作は取り消せません（y / Enter: 削除、n / Esc: キャンセル）",
+                        )
+                        .small()
+                        .color(pal.accent_red),
                     );
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {

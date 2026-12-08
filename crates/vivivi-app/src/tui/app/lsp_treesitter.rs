@@ -165,7 +165,6 @@ impl App {
                 self.cursor.pos.line as u32,
                 self.cursor.pos.col as u32,
             );
-            self.lsp_show_hover = true;
             self.status_message = Some("LSP ホバー情報を要求中...".to_string());
         } else {
             self.status_message = Some("LSP サーバーが起動していません (:lsp start)".to_string());
@@ -214,6 +213,7 @@ impl App {
             mgr.poll_events();
             if let Some(hover) = mgr.take_latest_hover() {
                 self.lsp_hover_text = Some(hover.contents);
+                self.lsp_show_hover = true;
             }
             completions_received = mgr.take_latest_completions();
             if let Some(loc) = mgr.latest_definition() {

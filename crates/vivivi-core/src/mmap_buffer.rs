@@ -135,10 +135,8 @@ mod tests {
 
     #[test]
     fn test_mapped_file_buffer_reads_lines_on_demand() {
-        let temp_path = std::env::temp_dir().join(format!(
-            "vivivi_mmap_test_{}.log",
-            std::process::id()
-        ));
+        let temp_path =
+            std::env::temp_dir().join(format!("vivivi_mmap_test_{}.log", std::process::id()));
         std::fs::write(&temp_path, "first line\r\n日本語の2行目\r\nthird line").unwrap();
 
         let mapped = MappedFileBuffer::open(&temp_path).expect("mmap open should succeed");

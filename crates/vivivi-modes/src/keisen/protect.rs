@@ -49,7 +49,7 @@ impl KeisenMode {
         let chars: Vec<char> = line_text.chars().collect();
         let mut new_chars = chars.clone();
 
-        for window in vertical_indices.windows(2) {
+        for window in vertical_indices.windows(2).rev() {
             let left_v = window[0];
             let right_v = window[1];
             if right_v <= left_v + 1 {

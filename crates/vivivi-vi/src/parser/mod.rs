@@ -487,10 +487,14 @@ impl CommandParser {
         }
 
         // Visual モード（Visual, VisualLine, VisualBlock）中のキー処理
-        if matches!(
-            mode,
-            ViMode::Visual | ViMode::VisualLine | ViMode::VisualBlock
-        ) && let Some(res) = self.feed_visual_mode_char(ch, mode)
+        // ※ Idle 以外の待ち状態（レジスタ選択・文字置換 r<ch>・テキストオブジェクト i/a<ch>・f/t 検索）
+        //    の途中では横取りせず後続のステートマシンへ渡す
+        if matches!(self.state, ParserState::Idle)
+            && matches!(
+                mode,
+                ViMode::Visual | ViMode::VisualLine | ViMode::VisualBlock
+            )
+            && let Some(res) = self.feed_visual_mode_char(ch, mode)
         {
             return res;
         }

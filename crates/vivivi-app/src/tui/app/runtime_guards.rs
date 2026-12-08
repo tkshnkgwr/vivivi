@@ -1,6 +1,8 @@
 //! 読み込み専用保護・大容量軽量モード・CSV幅同期・クラッシュダンプ管理モジュール。
 
-use super::{App, LARGE_FILE_CSV_SAMPLE_LINES, LARGE_FILE_THRESHOLD_BYTES, LARGE_FILE_THRESHOLD_LINES};
+use super::{
+    App, LARGE_FILE_CSV_SAMPLE_LINES, LARGE_FILE_THRESHOLD_BYTES, LARGE_FILE_THRESHOLD_LINES,
+};
 use std::path::PathBuf;
 use vivivi_core::TextBuffer;
 use vivivi_modes::ChangeTracker;
@@ -297,5 +299,4 @@ impl App {
             .unwrap_or_else(crate::panic_log::default_crash_dump_path);
         crate::panic_log::write_crash_dump_to_path(&target, &entries)
     }
-
 }

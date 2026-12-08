@@ -132,21 +132,6 @@ fn dispatch_key_event(app: &mut App, key: KeyEvent) {
         return;
     }
 
-    // Alt + Up / Alt + Down / Alt + '+' / Alt + '-': Tree-sitter スマート構文木選択 (拡大・縮小)
-    if key.modifiers.contains(KeyModifiers::ALT) {
-        match key.code {
-            KeyCode::Up | KeyCode::Char('+') | KeyCode::Char('=') => {
-                app.expand_smart_selection();
-                return;
-            }
-            KeyCode::Down | KeyCode::Char('-') => {
-                app.shrink_smart_selection();
-                return;
-            }
-            _ => {}
-        }
-    }
-
     // F1: ヘルプを開く
     if key.code == KeyCode::F(1) {
         if app.show_help {
@@ -216,12 +201,31 @@ fn dispatch_key_event(app: &mut App, key: KeyEvent) {
             KeyCode::Backspace => {
                 app.migemo_query.pop();
             }
-            KeyCode::Char(c) => {
+            KeyCode::Char(c)
+                if !key.modifiers.contains(KeyModifiers::CONTROL)
+                    && !key.modifiers.contains(KeyModifiers::ALT) =>
+            {
                 app.migemo_query.push(c);
             }
             _ => {}
         }
         return;
+    }
+
+    // Alt + Up / Alt + Down / Alt + '+' / Alt + '-': Tree-sitter スマート構文木選択 (拡大・縮小)
+    // ※ モーダル・Migemo検索・罫線モード（Alt+矢印で縦罫線描画）中は横取りしない
+    if key.modifiers.contains(KeyModifiers::ALT) && !app.keisen_mode.is_active {
+        match key.code {
+            KeyCode::Up | KeyCode::Char('+') | KeyCode::Char('=') => {
+                app.expand_smart_selection();
+                return;
+            }
+            KeyCode::Down | KeyCode::Char('-') => {
+                app.shrink_smart_selection();
+                return;
+            }
+            _ => {}
+        }
     }
 
     // F2 / F8: アウトライン表示のトグル

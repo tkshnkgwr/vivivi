@@ -384,10 +384,12 @@ impl eframe::App for ViviviGuiApp {
         }
 
         // 0. ウィンドウ位置・サイズ・最大化状態の追跡
-        let (outer_rect, is_maximized) = ctx.input(|i| {
+        // ※ 位置は outer_rect.min、サイズは with_inner_size と整合する inner_rect を保存して再起動膨張を防ぐ
+        let (outer_rect, inner_rect, is_maximized) = ctx.input(|i| {
             let info = i.viewport();
             (
-                info.outer_rect.or(info.inner_rect),
+                info.outer_rect,
+                info.inner_rect,
                 info.maximized.unwrap_or(false),
             )
         });
@@ -396,16 +398,19 @@ impl eframe::App for ViviviGuiApp {
             self.window_state.is_maximized = true;
         } else {
             self.window_state.is_maximized = false;
-            if let Some(rect) = outer_rect
-                && rect.width() >= crate::window_state::MIN_WINDOW_WIDTH
-                && rect.height() >= crate::window_state::MIN_WINDOW_HEIGHT
-                && rect.min.x.is_finite()
-                && rect.min.y.is_finite()
+            if let Some(pos_rect) = outer_rect.or(inner_rect)
+                && pos_rect.min.x.is_finite()
+                && pos_rect.min.y.is_finite()
             {
-                self.window_state.x = rect.min.x;
-                self.window_state.y = rect.min.y;
-                self.window_state.width = rect.width();
-                self.window_state.height = rect.height();
+                self.window_state.x = pos_rect.min.x;
+                self.window_state.y = pos_rect.min.y;
+            }
+            if let Some(size_rect) = inner_rect.or(outer_rect)
+                && size_rect.width() >= crate::window_state::MIN_WINDOW_WIDTH
+                && size_rect.height() >= crate::window_state::MIN_WINDOW_HEIGHT
+            {
+                self.window_state.width = size_rect.width();
+                self.window_state.height = size_rect.height();
             }
         }
         // テキスト入力系モーダル（設定・外部コマンド・プレビュー横幅）が開いていない通常編集時は、
@@ -425,6 +430,19 @@ impl eframe::App for ViviviGuiApp {
         if self.core.show_preferences_dialog {
             self.settings_dialog.open(&self.core.config);
             self.core.show_preferences_dialog = false;
+        }
+        // 入力直後のサイドバー・テーマ・グラフ変更を同一フレーム内に即時同期して 1 フレーム遅延を防止
+        self.sync_sidebar_requests();
+        if self.core.show_visualize_graph && self.visualize_graph.is_none() {
+            self.visualize_graph = Some(crate::visualize::ForceGraph::build_from_dir(
+                &self.current_dir,
+            ));
+        } else if !self.core.show_visualize_graph && self.visualize_graph.is_some() {
+            self.visualize_graph = None;
+        }
+        if self.needs_theme_reapply {
+            crate::theme::apply_theme(ctx, &self.active_theme);
+            self.needs_theme_reapply = false;
         }
 
         // 1. トップパネル（メニューバー ＆ マルチタブバー）

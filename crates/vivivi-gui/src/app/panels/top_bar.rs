@@ -51,7 +51,8 @@ impl ViviviGuiApp {
         }
 
         // 1. Alt キーの押下・解放トラッキング（単押しでメニューバーへフォーカス）
-        let alt_now = current_modifiers.alt && !current_modifiers.ctrl && !current_modifiers.command;
+        let alt_now =
+            current_modifiers.alt && !current_modifiers.ctrl && !current_modifiers.command;
         if alt_now && !self.menu_bar.alt_was_down {
             self.menu_bar.alt_was_down = true;
             self.menu_bar.alt_used_with_other_key = false;
@@ -149,10 +150,9 @@ impl ViviviGuiApp {
                     }
                     Key::ArrowUp | Key::K => {
                         if self.menu_bar.dropdown_open && self.menu_bar.last_item_count > 0 {
-                            self.menu_bar.selected_item = (self.menu_bar.selected_item
-                                + self.menu_bar.last_item_count
-                                - 1)
-                                % self.menu_bar.last_item_count;
+                            self.menu_bar.selected_item =
+                                (self.menu_bar.selected_item + self.menu_bar.last_item_count - 1)
+                                    % self.menu_bar.last_item_count;
                         }
                     }
                     Key::Enter | Key::Space => {
@@ -649,8 +649,12 @@ impl ViviviGuiApp {
                                     self.core.relative_number;
                                 should_close = true;
                             }
-                            if menu_ctx.toggle_item(ui, &mut self.core.wrap, "Word Wrap", ":set wrap")
-                            {
+                            if menu_ctx.toggle_item(
+                                ui,
+                                &mut self.core.wrap,
+                                "Word Wrap",
+                                ":set wrap",
+                            ) {
                                 self.core.config.appearance.wrap = self.core.wrap;
                                 should_close = true;
                             }

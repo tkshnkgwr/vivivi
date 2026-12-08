@@ -12,8 +12,8 @@ pub fn handle_windows_shortcuts(app: &mut App, key: &AppKeyEvent) -> bool {
     let has_shift = key.modifiers.contains(KeyModifiers::SHIFT);
     let has_ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
 
-    // 1. Shift + 矢印キー（Left/Right/Up/Down）による選択開始 & 拡張
-    if has_shift && !has_ctrl {
+    // 1. Shift + 矢印キー（Left/Right/Up/Down）による選択開始 & 拡張（コマンドライン中は無視）
+    if has_shift && !has_ctrl && app.mode() != ViMode::CommandLine {
         match key.code {
             KeyCode::Left | KeyCode::Right | KeyCode::Up | KeyCode::Down => {
                 let mode = app.mode();

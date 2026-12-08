@@ -515,8 +515,9 @@ impl RegisterMgr {
         if should_fetch_system
             && let Some(ref provider) = self.clipboard_provider
             && let Ok(mut lock) = provider.lock()
-            && let Ok(text) = lock.get_text()
+            && let Ok(raw_text) = lock.get_text()
         {
+            let text = raw_text.replace("\r\n", "\n").replace('\r', "\n");
             let content = if text.ends_with('\n') {
                 RegisterContent::LineWise(text)
             } else {

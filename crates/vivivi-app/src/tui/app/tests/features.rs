@@ -617,7 +617,7 @@ fn test_two_pane_filer_delete_with_d_key() {
         .expect("test_delete.txt should exist in filer");
     app.filer.as_mut().unwrap().left.cursor = target_idx;
 
-    // 'd' キーを押して削除実行
+    // 'd' キーを押すと即削除されず削除確認ダイアログが起動すること
     crate::tui::event::handle_key_event(
         &mut app,
         crossterm::event::KeyEvent::new(
@@ -625,9 +625,24 @@ fn test_two_pane_filer_delete_with_d_key() {
             crossterm::event::KeyModifiers::empty(),
         ),
     );
+    assert!(app.filer_confirm_delete);
+    assert!(file_path.exists(), "file should remain until confirmed");
+
+    // 'y' キーで削除を確定実行
+    crate::tui::event::handle_key_event(
+        &mut app,
+        crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Char('y'),
+            crossterm::event::KeyModifiers::empty(),
+        ),
+    );
+    assert!(!app.filer_confirm_delete);
 
     // ファイルがファイルシステムから削除されたことを検証
-    assert!(!file_path.exists(), "file should be deleted by 'd' key");
+    assert!(
+        !file_path.exists(),
+        "file should be deleted after 'y' confirmation"
+    );
     assert_eq!(
         app.status_message.as_deref(),
         Some("1 件のファイルを削除しました")

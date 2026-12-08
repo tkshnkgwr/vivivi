@@ -35,6 +35,7 @@ impl App {
     /// 2ペインファイラーを閉じます。
     pub fn close_filer(&mut self) {
         self.show_filer = false;
+        self.filer_confirm_delete = false;
         self.filer = None;
     }
 
@@ -230,7 +231,6 @@ impl App {
         self.relative_number = cfg.appearance.relative_number;
         self.show_ruler = cfg.appearance.ruler;
         self.tab_width = cfg.editing.tab_width;
-        self.keisen_mode.is_active = cfg.editing.keisen_protect;
         self.wrap = cfg.appearance.wrap;
         self.change_tracker.enabled = cfg.appearance.gutter_markers;
         self.list_chars_config.enabled = cfg.invisibles.enabled;

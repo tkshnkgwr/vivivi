@@ -411,8 +411,12 @@ impl App {
             }
         }
 
+        let mut tab_chars = config.invisibles.tab.chars();
+        let tab_head = tab_chars.next().unwrap_or('▸');
+        let tab_fill = tab_chars.next().unwrap_or('-');
         let list_chars_config = ListCharsConfig {
             enabled: config.invisibles.enabled,
+            tab: (tab_head, tab_fill),
             zenkaku_space: config.invisibles.zenkaku_space.clone().into(),
             space: config.invisibles.space,
             eol: config.invisibles.eol,

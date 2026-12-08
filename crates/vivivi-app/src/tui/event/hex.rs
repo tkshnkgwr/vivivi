@@ -11,6 +11,16 @@ pub(super) fn handle_hex_mode_key(app: &mut App, key: KeyEvent, is_esc: bool) {
         return;
     }
 
+    // Hex ペイン時の `:` でコマンドラインモードへ遷移（:text / :hex / :w / :q を実行可能にする）
+    if key.code == KeyCode::Char(':')
+        && app.hex_cursor.pane == vivivi_modes::hex::HexPane::Hex
+        && !key.modifiers.contains(KeyModifiers::CONTROL)
+        && !key.modifiers.contains(KeyModifiers::ALT)
+    {
+        app.feed_vi_char(':');
+        return;
+    }
+
     let doc_len = app.hex_doc.as_ref().map(|d| d.len()).unwrap_or(0);
     if doc_len == 0 {
         return;
@@ -94,6 +104,9 @@ pub(super) fn handle_hex_mode_key(app: &mut App, key: KeyEvent, is_esc: bool) {
         }
         // 削除 (x)
         KeyCode::Char('x') if key.modifiers == KeyModifiers::NONE => {
+            if app.guard_read_only() {
+                return;
+            }
             if let Some(ref mut doc) = app.hex_doc {
                 doc.delete_bytes(app.hex_cursor.offset, 1);
                 if app.hex_cursor.offset >= doc.len() && !doc.is_empty() {
@@ -105,6 +118,9 @@ pub(super) fn handle_hex_mode_key(app: &mut App, key: KeyEvent, is_esc: bool) {
         KeyCode::Char(ch) => match app.hex_cursor.pane {
             vivivi_modes::hex::HexPane::Hex => {
                 if let Some(digit) = ch.to_digit(16) {
+                    if app.guard_read_only() {
+                        return;
+                    }
                     let hex_val = digit as u8;
                     let offset = app.hex_cursor.offset;
                     let nibble = app.hex_cursor.nibble;
@@ -126,6 +142,9 @@ pub(super) fn handle_hex_mode_key(app: &mut App, key: KeyEvent, is_esc: bool) {
             }
             vivivi_modes::hex::HexPane::Ascii => {
                 if ch.is_ascii() {
+                    if app.guard_read_only() {
+                        return;
+                    }
                     let byte_val = ch as u8;
                     let offset = app.hex_cursor.offset;
                     if let Some(ref mut doc) = app.hex_doc {

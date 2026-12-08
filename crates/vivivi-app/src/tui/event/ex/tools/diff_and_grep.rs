@@ -4,10 +4,12 @@ use crate::tui::app::App;
 
 /// 外部コマンドパイプ、末尾空白削除、ToDo、差分比較、および Grep 検索コマンドを処理します。
 pub(super) fn handle(app: &mut App, trimmed: &str) -> bool {
-    // :r !<cmd> または :read !<cmd>
+    // :r !<cmd> / :r!<cmd> / :read !<cmd> / :read!<cmd>
     if let Some(cmd) = trimmed
         .strip_prefix("r !")
+        .or_else(|| trimmed.strip_prefix("r!"))
         .or_else(|| trimmed.strip_prefix("read !"))
+        .or_else(|| trimmed.strip_prefix("read!"))
     {
         let cmd = cmd.trim();
         match app.read_command_into_buffer(cmd, None) {
@@ -57,12 +59,26 @@ pub(super) fn handle(app: &mut App, trimmed: &str) -> bool {
         return true;
     }
 
-    // --- 末尾空白一括削除 (:trim, :%trim, :'<,'>trim, :10,20trim) ---
-    if trimmed.starts_with("trim")
-        || trimmed.starts_with("%trim")
-        || trimmed.starts_with("'<,'>trim")
-        || (trimmed.ends_with("trim") && trimmed.contains(','))
-    {
+    // --- 末尾空白一括削除 (:trim, :%trim, :'<,'>trim, :10,20trim [zenkaku|half]) ---
+    // ※ :trim? や :trim_on_save 等の設定コマンドを乗っ取らないよう厳密に境界判定する
+    let is_trim_cmd = |s: &str| -> bool {
+        if let Some(rest) = s
+            .strip_prefix("%trim")
+            .or_else(|| s.strip_prefix("'<,'>trim"))
+            .or_else(|| s.strip_prefix("trim"))
+        {
+            return rest.is_empty() || rest.starts_with(' ');
+        }
+        if let Some((range_part, rest)) = s.split_once("trim") {
+            let valid_range = range_part.contains(',')
+                && range_part
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || c == ',' || c == ' ');
+            return valid_range && (rest.is_empty() || rest.starts_with(' '));
+        }
+        false
+    };
+    if is_trim_cmd(trimmed) {
         let (range_opt, rest) = if let Some(r) = trimmed.strip_prefix("%trim") {
             (None, r.trim())
         } else if let Some(r) = trimmed.strip_prefix("'<,'>trim") {

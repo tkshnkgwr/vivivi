@@ -351,6 +351,9 @@ impl App {
     /// app.paste_clipboard_item(0);
     /// ```
     pub fn paste_clipboard_item(&mut self, index: usize) {
+        if self.guard_read_only() {
+            return;
+        }
         if let Some(item) = self.vi.registers().history().get(index).cloned() {
             let pos = self.buffer.cursor_to_position(self.cursor.pos);
             match item.content {

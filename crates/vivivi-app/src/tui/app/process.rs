@@ -124,11 +124,11 @@ impl App {
         );
     }
 
-    /// クリップボードからテキストを取得します。
+    /// クリップボードからテキストを取得します（OS クリップボード優先）。
     pub fn get_clipboard_text(&mut self) -> Option<String> {
         self.vi
             .registers_mut()
-            .get(Some('+'))
+            .fetch(Some('+'))
             .map(|c| c.as_str().to_string())
     }
 
@@ -164,8 +164,15 @@ impl App {
             .output()
             .map_err(|e| format!("コマンド実行失敗: {e}"))?;
 
-        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&output.stdout)
+            .replace("\r\n", "\n")
+            .replace('\r', "\n")
+            .trim_end_matches('\n')
+            .to_string();
+        let stderr = String::from_utf8_lossy(&output.stderr)
+            .replace("\r\n", "\n")
+            .trim()
+            .to_string();
         if output.status.success() {
             if stdout.is_empty() && !stderr.is_empty() {
                 Ok(stderr)
@@ -216,8 +223,15 @@ impl App {
         let output = child
             .wait_with_output()
             .map_err(|e| format!("コマンド実行待機失敗: {e}"))?;
-        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&output.stdout)
+            .replace("\r\n", "\n")
+            .replace('\r', "\n")
+            .trim_end_matches('\n')
+            .to_string();
+        let stderr = String::from_utf8_lossy(&output.stderr)
+            .replace("\r\n", "\n")
+            .trim()
+            .to_string();
         if output.status.success() {
             Ok(stdout)
         } else {
@@ -238,6 +252,9 @@ impl App {
         cmd: &str,
         target_line: Option<usize>,
     ) -> Result<usize, String> {
+        if self.guard_read_only() {
+            return Err("読み込み専用モードのため変更できません".to_string());
+        }
         let output = self.execute_shell_command(cmd)?;
         if output.is_empty() {
             return Ok(0);
@@ -287,6 +304,9 @@ impl App {
         start_line: usize,
         end_line: usize,
     ) -> Result<usize, String> {
+        if self.guard_read_only() {
+            return Err("読み込み専用モードのため変更できません".to_string());
+        }
         let line_count = self.buffer.line_count();
         if line_count == 0 {
             return Err("バッファが空です".to_string());

@@ -216,9 +216,7 @@ pub fn generate_print_html(
                 "<tr><td class=\"ln\">{line_no}</td><td class=\"code\">{line_html}</td></tr>\n"
             ));
         } else {
-            body_rows.push_str(&format!(
-                "<tr><td class=\"code\">{line_html}</td></tr>\n"
-            ));
+            body_rows.push_str(&format!("<tr><td class=\"code\">{line_html}</td></tr>\n"));
         }
     }
 
@@ -343,7 +341,12 @@ fn find_headless_browser() -> Option<PathBuf> {
     }
     #[cfg(not(windows))]
     {
-        for bin in ["google-chrome", "chromium", "chromium-browser", "microsoft-edge"] {
+        for bin in [
+            "google-chrome",
+            "chromium",
+            "chromium-browser",
+            "microsoft-edge",
+        ] {
             if Command::new("which")
                 .arg(bin)
                 .output()
@@ -365,10 +368,8 @@ pub fn try_export_rich_pdf(html: &str, output_path: &Path) -> Result<bool, Strin
         return Ok(false);
     };
 
-    let temp_html = std::env::temp_dir().join(format!(
-        "vivivi_pdf_src_{}.html",
-        std::process::id()
-    ));
+    let temp_html =
+        std::env::temp_dir().join(format!("vivivi_pdf_src_{}.html", std::process::id()));
     std::fs::write(&temp_html, html)
         .map_err(|e| format!("一時HTMLファイルの書き出しに失敗しました: {e}"))?;
 
@@ -385,10 +386,7 @@ pub fn try_export_rich_pdf(html: &str, output_path: &Path) -> Result<bool, Strin
         let _ = std::fs::create_dir_all(parent);
     }
 
-    let file_url = format!(
-        "file:///{}",
-        temp_html.to_string_lossy().replace('\\', "/")
-    );
+    let file_url = format!("file:///{}", temp_html.to_string_lossy().replace('\\', "/"));
     let pdf_arg = format!("--print-to-pdf={}", abs_out.display());
 
     let status = Command::new(&browser)
@@ -412,10 +410,7 @@ pub fn try_export_rich_pdf(html: &str, output_path: &Path) -> Result<bool, Strin
 /// 印刷用 HTML を一時ファイルへ書き出し、OS 既定ブラウザで開いて
 /// OS ネイティブの印刷ダイアログを起動します。
 pub fn open_os_print_dialog(html: &str) -> Result<PathBuf, String> {
-    let temp_html = std::env::temp_dir().join(format!(
-        "vivivi_print_{}.html",
-        std::process::id()
-    ));
+    let temp_html = std::env::temp_dir().join(format!("vivivi_print_{}.html", std::process::id()));
     std::fs::write(&temp_html, html)
         .map_err(|e| format!("印刷用HTMLの書き出しに失敗しました: {e}"))?;
 

@@ -99,7 +99,9 @@ impl ViviviGuiApp {
                     });
                     let file_to_open = graph.ui(ui, available_rect);
                     if let Some(path) = file_to_open {
-                        if let Err(e) = self.core.open_file(path) {
+                        if self.core.buffer.is_modified() {
+                            self.core.new_tab(Some(path));
+                        } else if let Err(e) = self.core.open_file(path) {
                             self.core.status_message = Some(format!("ファイル読込エラー: {e}"));
                         }
                         self.visualize_graph = None;
@@ -211,7 +213,7 @@ impl ViviviGuiApp {
                         let mut line = self.core.scroll.0;
                         let mut row_spans: Vec<(usize, usize)> = Vec::new();
                         while line <= cur_line && line < self.core.buffer.line_count() {
-                            if self.core.vi.fold_manager.is_line_hidden(line) {
+                            if self.core.vi.fold_manager.is_line_hidden(line + 1) {
                                 line += 1;
                                 continue;
                             }
@@ -220,7 +222,7 @@ impl ViviviGuiApp {
                                 .core
                                 .vi
                                 .fold_manager
-                                .get_fold_placeholder(line, &raw_line)
+                                .get_fold_placeholder(line + 1, &raw_line)
                             {
                                 let ph_chars: Vec<char> = ph.chars().collect();
                                 helpers::count_line_visual_rows(&ph_chars, tab_w, wrap_cols)
@@ -229,9 +231,9 @@ impl ViviviGuiApp {
                                 if line == cur_line && !self.ime_preedit.is_empty() {
                                     helpers::count_line_visual_rows_with_preedit(
                                         &line_chars,
-                                        cur_col,
-                                        wrap_cols,
                                         tab_w,
+                                        wrap_cols,
+                                        cur_col,
                                         &self.ime_preedit,
                                     )
                                 } else {

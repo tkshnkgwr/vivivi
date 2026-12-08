@@ -209,7 +209,7 @@ pub(super) fn handle_primary_modals(app: &mut App, key: KeyEvent, is_esc: bool) 
     }
 
     // LSP ホバー表示中のキーハンドリング
-    if app.lsp_show_hover {
+    if app.lsp_show_hover || app.lsp_hover_text.is_some() {
         if is_esc || matches!(key.code, KeyCode::Char('q') | KeyCode::Char('Q')) {
             app.lsp_show_hover = false;
             app.lsp_hover_text = None;
@@ -233,8 +233,8 @@ pub(super) fn handle_primary_modals(app: &mut App, key: KeyEvent, is_esc: bool) 
         return true;
     }
 
-    // バイナリモード (Hex Editor) のキーハンドリング
-    if app.is_hex_mode {
+    // バイナリモード (Hex Editor) のキーハンドリング（コマンドライン入力中はバイパスして :text / :w / :q を許可）
+    if app.is_hex_mode && app.mode() != vivivi_vi::ViMode::CommandLine {
         handle_hex_mode_key(app, key, is_esc);
         return true;
     }
@@ -305,6 +305,18 @@ pub(super) fn handle_secondary_modals(app: &mut App, key: KeyEvent, is_esc: bool
                     }
                     let p = crate::tui::app::get_recent_file_path();
                     let _ = app.recent_manager.save_to_file(&p);
+                    let remaining = app.recent_manager.favorite_files.len()
+                        + app
+                            .recent_manager
+                            .recent_files
+                            .iter()
+                            .filter(|r| !app.recent_manager.is_favorite(r))
+                            .count();
+                    if remaining == 0 {
+                        app.selected_recent_idx = 0;
+                    } else if app.selected_recent_idx >= remaining {
+                        app.selected_recent_idx = remaining - 1;
+                    }
                     app.status_message = Some(format!("履歴から削除: {:?}", target_path));
                 }
             }

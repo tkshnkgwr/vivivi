@@ -107,7 +107,8 @@ pub fn execute_ex_command(app: &mut App, cmd: &str) {
             }
         }
         "qa" | "qall" => {
-            // カレントバッファおよび他タブのいずれかに未保存変更があれば終了を中断
+            // アクティブタブの最新状態を同期した上で、未保存変更があれば終了を中断
+            app.sync_active_tab_state();
             let has_modified_tab =
                 app.buffer.is_modified() || app.tabs.iter().any(|t| t.buffer.is_modified());
             if has_modified_tab {

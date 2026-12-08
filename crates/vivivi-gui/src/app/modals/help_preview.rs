@@ -70,7 +70,7 @@ impl ViviviGuiApp {
                             );
                         }
                     });
-                    if scroll_changed || self.core.help_markdown_preview {
+                    if scroll_changed {
                         self.last_help_scroll = Some(self.core.help_scroll);
                     } else {
                         let max_scroll = self.core.help_lines.len().saturating_sub(1);

@@ -178,7 +178,10 @@ impl ViEngine {
         }
 
         if matches!(op, Operator::Yank | Operator::Delete | Operator::Change) {
-            let text = buffer.get_text(start_pos, len);
+            let mut text = buffer.get_text(start_pos, len);
+            if !text.ends_with('\n') {
+                text.push('\n');
+            }
             self.registers.set(reg, RegisterContent::LineWise(text));
         }
 
@@ -188,7 +191,15 @@ impl ViEngine {
             }
             Operator::Delete => {
                 buffer.open_undo_block();
-                buffer.delete_text(start_pos, len, false);
+                // 末尾改行なしの最終行を削除する場合は手前の改行も同時に削除する
+                if end_pos == buffer.len()
+                    && start_pos > 0
+                    && !buffer.get_text(start_pos, len).ends_with('\n')
+                {
+                    buffer.delete_text(start_pos - 1, len + 1, false);
+                } else {
+                    buffer.delete_text(start_pos, len, false);
+                }
                 buffer.close_undo_block();
                 self.clamp_cursor(buffer, cursor);
             }
@@ -248,20 +259,37 @@ impl ViEngine {
         for _ in 0..count {
             match &content {
                 RegisterContent::LineWise(text) => {
+                    let normalized = if text.ends_with('\n') {
+                        text.clone()
+                    } else {
+                        format!("{text}\n")
+                    };
                     if after {
                         let insert_pos = buffer.line_start_position(cursor.pos.line + 1);
-                        buffer.insert_text(insert_pos, text);
+                        let at_eof_without_nl = insert_pos == buffer.len()
+                            && insert_pos > 0
+                            && buffer.get_text(insert_pos - 1, 1) != "\n";
+                        if at_eof_without_nl {
+                            let body = normalized.trim_end_matches('\n');
+                            buffer.insert_text(insert_pos, &format!("\n{body}"));
+                        } else {
+                            buffer.insert_text(insert_pos, &normalized);
+                        }
                         cursor.pos.line += 1;
                         cursor.pos.col = self.find_first_non_blank(buffer, cursor.pos.line);
                     } else {
                         let insert_pos = buffer.line_start_position(cursor.pos.line);
-                        buffer.insert_text(insert_pos, text);
+                        buffer.insert_text(insert_pos, &normalized);
                         cursor.pos.col = self.find_first_non_blank(buffer, cursor.pos.line);
                     }
                 }
                 RegisterContent::CharacterWise(text) => {
                     let cur_pos = buffer.cursor_to_position(cursor.pos);
-                    let insert_pos = if after {
+                    let line_len = buffer
+                        .line_text(cursor.pos.line)
+                        .map(|s| s.chars().count())
+                        .unwrap_or(0);
+                    let insert_pos = if after && cursor.pos.col < line_len {
                         (cur_pos + 1).min(buffer.len())
                     } else {
                         cur_pos

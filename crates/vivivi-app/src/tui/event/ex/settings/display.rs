@@ -209,6 +209,10 @@ pub(super) fn handle_display_set_command(app: &mut App, trimmed: &str) -> bool {
                     match k.trim() {
                         "tab" => {
                             app.config.invisibles.tab = v.to_string();
+                            let mut tc = v.chars();
+                            let head = tc.next().unwrap_or('▸');
+                            let fill = tc.next().unwrap_or('-');
+                            app.list_chars_config.tab = (head, fill);
                         }
                         "zenkaku" => {
                             app.config.invisibles.zenkaku_space = v.to_string();

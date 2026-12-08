@@ -1,7 +1,7 @@
 //! 罫線操作・スクロール・テキスト一括整形（トリム/ソート）・Hexモード切替モジュール。
 
 use super::App;
-use vivivi_core::{CursorPosition, TextBuffer, TextCursor};
+use vivivi_core::{CursorPosition, TextCursor};
 use vivivi_modes::{BoxAlignment, HexCursor, HexDocument, KeisenDirection, KeisenMode};
 use vivivi_vi::ViMode;
 
@@ -165,6 +165,9 @@ impl App {
         range: Option<(usize, usize)>,
         kind: vivivi_modes::trim::TrimKind,
     ) -> usize {
+        if self.guard_read_only() {
+            return 0;
+        }
         let line_count = self.buffer.line_count();
         if line_count == 0 {
             return 0;
@@ -216,6 +219,9 @@ impl App {
         range: Option<(usize, usize)>,
         options: vivivi_modes::SortOptions,
     ) -> usize {
+        if self.guard_read_only() {
+            return 0;
+        }
         let line_count = self.buffer.line_count();
         if line_count == 0 {
             return 0;
@@ -270,12 +276,20 @@ impl App {
     /// バイナリモード (Hex Editor) とテキストモードを切り替えます。
     pub fn toggle_hex_mode(&mut self) {
         if self.is_hex_mode {
-            // テキストモードへ復帰
+            // テキストモードへ復帰（Hex 編集内容を反映しつつ is_modified と Undo 履歴を維持）
             if let Some(ref hex_doc) = self.hex_doc
                 && hex_doc.is_dirty()
             {
                 let updated_text = hex_doc.to_utf8_lossy();
-                self.buffer = TextBuffer::from_text(&updated_text);
+                let old_len = self.buffer.len();
+                self.buffer.open_undo_block();
+                if old_len > 0 {
+                    self.buffer.delete_text(0, old_len, false);
+                }
+                if !updated_text.is_empty() {
+                    self.buffer.insert_text(0, &updated_text);
+                }
+                self.buffer.close_undo_block();
                 self.cursor = TextCursor::new(0, 0);
             }
             self.is_hex_mode = false;

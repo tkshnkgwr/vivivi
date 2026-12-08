@@ -37,10 +37,21 @@ impl App {
             let swp_path = vivivi_core::SwapFile::swap_path_for(path);
             if swp_path.exists() {
                 let rec = vivivi_core::SwapFile::load(&swp_path)?;
-                self.buffer = vivivi_core::TextBuffer::from_text(&rec.content);
+                let old_len = self.buffer.len();
+                self.buffer.open_undo_block();
+                if old_len > 0 {
+                    self.buffer.delete_text(0, old_len, false);
+                }
+                if !rec.content.is_empty() {
+                    self.buffer.insert_text(0, &rec.content);
+                }
+                self.buffer.close_undo_block();
                 self.encoding = rec.encoding;
                 self.newline = rec.newline;
                 self.has_swap_warning = false;
+                self.clamp_cursor();
+                self.refresh_outline();
+                self.sync_treesitter_if_dirty();
                 self.status_message = Some(format!(
                     "スワップファイルから復元しました ({})",
                     swp_path.display()
@@ -140,6 +151,7 @@ impl App {
             self.syntax_lang = SyntaxLang::from_path(&path);
             self.refresh_outline();
             self.sync_treesitter_if_dirty();
+            self.sync_active_tab_state();
 
             self.status_message = Some(format!(
                 "\"{path:?}\" 書込完了 [{}/{}] (DiffLog & Undo永続化)",
@@ -148,9 +160,9 @@ impl App {
             ));
             Ok(())
         } else {
-            self.status_message =
-                Some("ファイル名が指定されていません (:w <ファイル名>)".to_string());
-            Ok(())
+            let msg = "E32: ファイル名が指定されていません (:w <ファイル名>)";
+            self.status_message = Some(msg.to_string());
+            Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, msg))
         }
     }
 

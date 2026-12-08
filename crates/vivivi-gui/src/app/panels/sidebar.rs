@@ -348,10 +348,12 @@ impl ViviviGuiApp {
                         if let Some(target_dir) = dir_to_navigate {
                             self.navigate_sidebar_dir(target_dir);
                         }
-                        if let Some(target_path) = file_to_open
-                            && let Err(e) = self.core.open_file(target_path)
-                        {
-                            self.core.status_message = Some(format!("ファイル読込エラー: {e}"));
+                        if let Some(target_path) = file_to_open {
+                            if self.core.buffer.is_modified() {
+                                self.core.new_tab(Some(target_path));
+                            } else if let Err(e) = self.core.open_file(target_path) {
+                                self.core.status_message = Some(format!("ファイル読込エラー: {e}"));
+                            }
                         }
                     }
                     SidebarTab::Outline => {
@@ -427,12 +429,16 @@ impl ViviviGuiApp {
                                             is_active: active_outline_idx == Some(idx),
                                         },
                                     );
+                                    if active_outline_idx == Some(idx) && self.core.outline_focus {
+                                        row_resp.scroll_to_me(None);
+                                    }
                                     if row_resp.clicked() {
                                         jump_line = Some(item.line_idx);
                                     }
                                 }
                             });
                             if let Some(line) = jump_line {
+                                self.core.outline_focus = false;
                                 self.core.cursor.pos.line = line;
                                 self.core.cursor.pos.col = 0;
                                 self.core.clamp_cursor();
