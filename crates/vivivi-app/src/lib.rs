@@ -6,7 +6,9 @@
 
 pub mod config;
 pub mod panic_log;
+pub mod print_engine;
 pub mod theme;
+pub mod tips;
 pub mod tui;
 pub mod types;
 

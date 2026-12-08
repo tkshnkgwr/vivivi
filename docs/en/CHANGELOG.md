@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.1.0] - 2026-12-08
+
+### Added
+- **GUI Menu Bar `Alt`-Key Navigation & Native Open File/Folder Dialogs (`vivivi-gui`)**:
+  - Implemented Windows-style `Alt` tap menu bar focus, access keys (`Alt+F/E/V/W/T/H`), and keyboard navigation with arrow keys (or `h/j/k/l`), `Enter`, and `Esc`.
+  - Integrated `rfd` for OS-native `File -> Open File... (:e)` and `File -> Open Folder...` dialogs.
+- **OnePointTips Operational Hints Dialog (`vivivi-app`, `vivivi-gui`)**:
+  - Added 20 built-in tips (`tips.rs`), `:tips` / `:onepoint` Ex commands, `Help -> OnePointTips...` menu item, and startup display persistence (`appearance.gui.show_tips_on_startup`).
+- **Full-Featured Print Preview, Japanese PDF Export & OS Print Dialog (`vivivi-app`, `vivivi-gui`)**:
+  - Added `print_engine.rs` supporting paper size (`A4`/`B5`/`Letter`), orientation (Portrait/Landscape), margin presets, headers/footers, line numbers, and color syntax-highlighted print HTML.
+  - Added headless Edge/Chrome Japanese font-embedded PDF export (with built-in PDF fallback), OS native print dialog launcher, and `File -> Print Preview...`.
+- **`memmap2` Fast Read-Only Viewer Mode for 100MB–1GB+ Files — Lv.2.5 (`vivivi-core`, `vivivi-app`)**:
+  - Added `MappedFileBuffer` (`mmap_buffer.rs`) to automatically open files ≥ 100 MB without full memory loading, using OS memory-mapped files, newline byte-offset indexing, and on-demand line decoding (`[LargeFile/mmap]`, Read-Only).
+
+### Fixed
+- **GUI Menu Cursor, Width & Outside-Click Deadlock Fixes (`vivivi-gui`)**:
+  - Unified mouse cursor to arrow (`Default`) while dropdown/context menus are open over the editor canvas.
+  - Fixed menu popup width via `ui.set_width` and resolved a nested `egui::Context` `RwLock` deadlock when clicking outside an open dropdown.
+- **64KB-Boundary UTF-8 Detection Fix (`vivivi-core`)**:
+  - Fixed `detect_encoding()` misclassifying valid >64KB UTF-8 files as Shift_JIS when the 64KB sampling boundary splits a multi-byte character (`Utf8Error::error_len().is_none()`).
+
+---
+
 ## [1.0.3] - 2026-12-04
 
 ### Changed / Refactored

@@ -22,6 +22,7 @@ pub mod cursor;
 pub mod encoding;
 pub mod gap_buffer;
 pub mod line_mgr;
+pub mod mmap_buffer;
 pub mod paren;
 pub mod search;
 pub mod swap;
@@ -34,6 +35,7 @@ pub use encoding::{
     detect_newline, encode_text,
 };
 pub use gap_buffer::GapBuffer;
+pub use mmap_buffer::MappedFileBuffer;
 pub use paren::{
     find_matching_paren, find_matching_paren_in_line, get_cursor_matching_paren, paren_pair,
 };

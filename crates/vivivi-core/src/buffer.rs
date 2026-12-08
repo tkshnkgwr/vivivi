@@ -5,6 +5,7 @@
 
 use crate::cursor::CursorPosition;
 use crate::gap_buffer::GapBuffer;
+use crate::mmap_buffer::MappedFileBuffer;
 use crate::undo::{UndoAction, UndoMgr};
 
 /// 高速な編集処理とトランザクション Undo/Redo を提供するテキストバッファ。
@@ -32,6 +33,8 @@ pub struct TextBuffer {
     line_starts: Vec<usize>,
     /// バッファ内容の変更回数リビジョン（AST 再同期等のダーティ検知用）
     revision: u64,
+    /// 超大容量ファイル（100MB超）向けの読み取り専用メモリマップドバッファ（`Some` 時はオンデマンド参照）
+    mmap: Option<MappedFileBuffer>,
 }
 
 impl TextBuffer {
@@ -63,6 +66,7 @@ impl TextBuffer {
             undo_mgr: UndoMgr::new(),
             line_starts: vec![0],
             revision: 0,
+            mmap: None,
         }
     }
 
@@ -92,9 +96,33 @@ impl TextBuffer {
             undo_mgr,
             line_starts: Vec::new(),
             revision: 0,
+            mmap: None,
         };
         buf.rebuild_line_starts();
         buf
+    }
+
+    /// [`MappedFileBuffer`] から読み取り専用の超大容量 [`TextBuffer`] を生成します。
+    pub fn from_mmap(mapped: MappedFileBuffer) -> Self {
+        let mut undo_mgr = UndoMgr::new();
+        undo_mgr.on_saved();
+        Self {
+            data: GapBuffer::new(),
+            undo_mgr,
+            line_starts: vec![0],
+            revision: 0,
+            mmap: Some(mapped),
+        }
+    }
+
+    /// このバッファが `memmap2` による超大容量閲覧モードかどうかを返します。
+    pub fn is_mmap(&self) -> bool {
+        self.mmap.is_some()
+    }
+
+    /// `mmap` モード時の総バイト数を返します（通常バッファでは `None`）。
+    pub fn mmap_byte_len(&self) -> Option<usize> {
+        self.mmap.as_ref().map(|m| m.byte_len())
     }
 
     /// バッファ内容の変更リビジョン番号を返します（編集・Undo/Redo ごとに増加）。
@@ -113,7 +141,11 @@ impl TextBuffer {
     /// assert_eq!(buf.len(), 5);
     /// ```
     pub fn len(&self) -> usize {
-        self.data.len()
+        if let Some(ref m) = self.mmap {
+            m.byte_len()
+        } else {
+            self.data.len()
+        }
     }
 
     /// バッファが空かどうかを判定します。
@@ -127,7 +159,11 @@ impl TextBuffer {
     /// assert!(buf.is_empty());
     /// ```
     pub fn is_empty(&self) -> bool {
-        self.data.is_empty()
+        if let Some(ref m) = self.mmap {
+            m.byte_len() == 0
+        } else {
+            self.data.is_empty()
+        }
     }
 
     /// 最後の保存時点からバッファが変更されたかどうかを返します。
@@ -612,7 +648,11 @@ impl TextBuffer {
     /// assert_eq!(buf.line_count(), 3);
     /// ```
     pub fn line_count(&self) -> usize {
-        self.line_starts.len().max(1)
+        if let Some(ref m) = self.mmap {
+            m.line_count()
+        } else {
+            self.line_starts.len().max(1)
+        }
     }
 
     /// 0始まりの行番号に対応する先頭文字オフセット位置を算出します。
@@ -711,6 +751,9 @@ impl TextBuffer {
     /// assert_eq!(buf.line_text(2), None);
     /// ```
     pub fn line_text(&self, line: usize) -> Option<String> {
+        if let Some(ref m) = self.mmap {
+            return m.get_line(line);
+        }
         if line >= self.line_count() {
             return None;
         }

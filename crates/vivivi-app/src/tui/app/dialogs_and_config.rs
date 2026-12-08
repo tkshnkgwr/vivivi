@@ -43,14 +43,23 @@ impl App {
     /// 印刷プレビューおよび PDF 出力で指定可能な最大桁数
     pub const PREVIEW_MAX_COLUMNS: usize = 240;
 
-    /// 現在の印刷プレビュー横幅設定（`preview_columns`）を反映した [`vivivi_modes::PrintSettings`] を生成します。
+    /// 現在の印刷プレビュー横幅設定（`preview_columns`）と [`PrintOptions`] を反映した
+    /// [`vivivi_modes::PrintSettings`] を生成します。
     pub fn current_print_settings(&self) -> vivivi_modes::PrintSettings {
-        vivivi_modes::PrintSettings {
+        let mut settings = vivivi_modes::PrintSettings {
             columns_per_line: self
                 .preview_columns
                 .clamp(Self::PREVIEW_MIN_COLUMNS, Self::PREVIEW_MAX_COLUMNS),
+            show_line_numbers: self.print_options.show_line_numbers,
             ..vivivi_modes::PrintSettings::default()
+        };
+        if !self.print_options.show_header {
+            settings.header_format.clear();
         }
+        if !self.print_options.show_footer {
+            settings.footer_format.clear();
+        }
+        settings
     }
 
     /// 印刷プレビュー画面を開きます（`:preview [幅]` / `:print [幅]`）。
@@ -127,13 +136,47 @@ impl App {
         };
 
         let date_str = current_date_str();
-        let settings = self.current_print_settings();
-        let pages = vivivi_modes::paginate_text(&content, doc_name, &date_str, &settings);
-        vivivi_modes::export_to_pdf(&pages, &out_path)?;
+        let html = crate::print_engine::generate_print_html(
+            &content,
+            doc_name,
+            &date_str,
+            self.syntax_lang,
+            &self.print_options,
+            false,
+        );
+        let rich_ok = crate::print_engine::try_export_rich_pdf(&html, &out_path).unwrap_or(false);
+        if !rich_ok {
+            let settings = self.current_print_settings();
+            let pages = vivivi_modes::paginate_text(&content, doc_name, &date_str, &settings);
+            vivivi_modes::export_to_pdf(&pages, &out_path)?;
+        }
 
         let display_path = out_path.display().to_string();
         self.status_message = Some(format!("PDFを出力しました: {display_path}"));
         Ok(out_path)
+    }
+
+    /// 現在のバッファと [`PrintOptions`] から印刷用 HTML を生成し、OS ネイティブの印刷ダイアログを起動します。
+    pub fn open_os_print_dialog(&mut self) -> Result<PathBuf, String> {
+        let content = self.buffer.to_string();
+        let doc_name = self
+            .file_path
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .unwrap_or("Untitled");
+        let date_str = current_date_str();
+        let html = crate::print_engine::generate_print_html(
+            &content,
+            doc_name,
+            &date_str,
+            self.syntax_lang,
+            &self.print_options,
+            true,
+        );
+        let path = crate::print_engine::open_os_print_dialog(&html)?;
+        self.status_message = Some("OS 印刷ダイアログを起動しました".to_string());
+        Ok(path)
     }
 
     /// 指定されたクリップボードプロバイダを注入した [`App`] を初期化します。
@@ -242,6 +285,32 @@ impl App {
     pub fn close_cmd_exec_dialog(&mut self) {
         self.show_cmd_exec_dialog = false;
         self.cmd_exec_output_preview = None;
+    }
+
+    /// OnePointTips（操作ヒント）ダイアログを開きます。
+    pub fn open_tips_dialog(&mut self) {
+        self.show_tips_dialog = true;
+    }
+
+    /// OnePointTips（操作ヒント）ダイアログを閉じます。
+    pub fn close_tips_dialog(&mut self) {
+        self.show_tips_dialog = false;
+    }
+
+    /// 次の OnePointTip へ進みます。
+    pub fn next_tip(&mut self) {
+        let count = crate::tips::tip_count();
+        if count > 0 {
+            self.tips_index = (self.tips_index + 1) % count;
+        }
+    }
+
+    /// 前の OnePointTip へ戻ります。
+    pub fn prev_tip(&mut self) {
+        let count = crate::tips::tip_count();
+        if count > 0 {
+            self.tips_index = (self.tips_index + count - 1) % count;
+        }
     }
 
     /// 外部コマンド実行ダイアログの入力コマンドと選択モードを実行します。

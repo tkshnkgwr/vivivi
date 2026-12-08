@@ -7,7 +7,7 @@ license.workspace = true
 
 [dependencies]
 encoding_rs.workspace = true
-regex.workspace = true
+memmap2 = "0.9"
 
 [dev-dependencies]
 criterion.workspace = true

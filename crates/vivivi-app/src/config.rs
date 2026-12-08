@@ -193,6 +193,9 @@ pub struct AppearanceGuiConfig {
     /// Insert モード復帰時に前回の IME ON/OFF 状態を自動復元するか (Esc 時は常に IME OFF)
     #[serde(default = "default_true")]
     pub ime_auto_restore: bool,
+    /// GUI 起動時に OnePointTips（操作ヒント）ダイアログを表示するか
+    #[serde(default)]
+    pub show_tips_on_startup: bool,
 }
 
 impl Default for AppearanceGuiConfig {
@@ -208,6 +211,7 @@ impl Default for AppearanceGuiConfig {
             cursor_shape: CursorShape::Auto,
             cursor_corner_radius: default_cursor_corner_radius(),
             ime_auto_restore: true,
+            show_tips_on_startup: false,
         }
     }
 }

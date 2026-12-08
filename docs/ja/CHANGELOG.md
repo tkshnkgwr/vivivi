@@ -4,6 +4,29 @@
 
 ---
 
+## [1.1.0] - 2026-12-08
+
+### Added
+- **GUI メニューバーの `Alt` キー操作 ＆ OS ファイル/フォルダ選択ダイアログ (`vivivi-gui`)**:
+  - Windows アプリ標準の `Alt` 単押しによるメニューバーフォーカス、アクセスキー（`Alt+F/E/V/W/T/H`）、および矢印キー（または `h/j/k/l`）・`Enter`・`Esc` によるメニューキーボード操作を実装。
+  - `rfd` クレートを導入し、`File` メニューへ `Open File... (:e)` および `Open Folder...`（OS ネイティブダイアログ）を追加。
+- **OnePointTips・操作ヒントダイアログ (`vivivi-app`, `vivivi-gui`)**:
+  - 組み込み 20 選の操作ヒント（`tips.rs`）、`:tips` / `:onepoint` コマンド、`Help -> OnePointTips...` メニュー、および起動時表示設定（`appearance.gui.show_tips_on_startup`）を実装。
+- **印刷・日本語フォント埋め込み PDF 出力・OS 印刷ダイアログ連携の本格強化 (`vivivi-app`, `vivivi-gui`)**:
+  - 用紙サイズ（`A4`/`B5`/`Letter`）・向き（縦/横）・余白（狭め/標準/広め）・ヘッダー/フッター・行番号・カラー構文ハイライト付き印刷 HTML 生成エンジン（`print_engine.rs`）を追加。
+  - Edge / Chrome ヘッドレス連携による日本語フォント埋め込み PDF 出力（フォールバック付き）、OS ネイティブ印刷ダイアログ起動ボタン、および `File -> Print Preview...` を追加。
+- **超大容量ファイル（100MB〜1GB超）向け `memmap2` 高速閲覧モード Lv.2.5 (`vivivi-core`, `vivivi-app`)**:
+  - `MappedFileBuffer`（`mmap_buffer.rs`）を追加し、100 MB 超のファイルを開いた際に全量メモリ展開を行わず `memmap2` ＋改行バイト索引によるオンデマンド行デコード（自動 Read-Only・`[LargeFile/mmap]`）で即時表示する仕組みを実装。
+
+### Fixed
+- **GUI メニュー操作時のカーソル形状・幅・クリック動作修正 (`vivivi-gui`)**:
+  - メニュー展開中のマウスカーソルがエディタ領域上で I ビームに切り替わる不具合を修正し、矢印（`Default`）で統一。
+  - ポップアップメニューの固定幅（`ui.set_width`）適用、および外側クリック判定時の `egui::Context` ネストロックによるデッドロックを解消。
+- **64KB 超 UTF-8 ファイルの文字コード誤判定修正 (`vivivi-core`)**:
+  - `detect_encoding()` の 64KB サンプリング境界で日本語マルチバイト文字が分断された際、`Utf8Error::error_len().is_none()` を考慮して正当な UTF-8 として判定するよう修正。
+
+---
+
 ## [1.0.3] - 2026-12-04
 
 ### Changed / Refactored

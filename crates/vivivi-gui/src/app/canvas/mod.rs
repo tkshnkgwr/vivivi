@@ -3,6 +3,7 @@
 mod csv_grid;
 mod cursor;
 mod editor_pane;
+mod editor_pane_pointer;
 mod helpers;
 mod hex;
 mod minimap;
@@ -21,7 +22,9 @@ impl ViviviGuiApp {
         let (events, current_modifiers, dropped_files) =
             ctx.input(|i| (i.events.clone(), i.modifiers, i.raw.dropped_files.clone()));
         self.egui_wants_keyboard = ctx.wants_keyboard_input();
-        self.process_egui_events_without_wheel(&events, current_modifiers);
+        if !self.handle_menu_bar_keyboard_input(&events, current_modifiers) {
+            self.process_egui_events_without_wheel(&events, current_modifiers);
+        }
         self.sync_ime_mode_transition(ctx);
         self.handle_drag_and_drop_files(&dropped_files);
         self.core.sync_treesitter_if_dirty();
@@ -336,10 +339,13 @@ impl ViviviGuiApp {
                     .is_some_and(|r| r.context_menu_opened());
 
                 // エディタ中央ペイン領域のマウスホバー連動「Iビーム（テキスト入力）」カーソル変更
+                // ※ ドロップダウンメニューやコンテキストメニュー等の前面レイヤーが重なっている時は
+                //    `hovered()` が false となり、メニュー操作中のカーソルは矢印（Default）に統一される。
                 if !self.is_any_modal_open()
                     && !context_menu_open
-                    && let Some(pos) = ui.input(|i| i.pointer.hover_pos())
-                    && editor_rect.contains(pos)
+                    && !self.menu_bar.dropdown_open
+                    && !ctx.memory(|m| m.any_popup_open())
+                    && editor_response.as_ref().is_some_and(|r| r.hovered())
                 {
                     ctx.set_cursor_icon(egui::CursorIcon::Text);
                 }

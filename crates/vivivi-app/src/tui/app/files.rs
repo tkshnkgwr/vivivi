@@ -177,12 +177,51 @@ impl App {
         self.open_file_with_encoding(path, None)
     }
 
+    /// 指定されたパスのファイルを `memmap2` 高速閲覧モード（読み取り専用）で開きます。
+    pub fn open_file_mmap(&mut self, path: PathBuf) -> Result<(), std::io::Error> {
+        let mapped = vivivi_core::MappedFileBuffer::open(&path)?;
+        let enc = mapped.encoding();
+        let nl = mapped.newline();
+        let bytes_mb = (mapped.byte_len() as f64) / (1024.0 * 1024.0);
+        self.buffer = TextBuffer::from_mmap(mapped);
+        self.is_large_file_mode = true;
+        self.set_read_only(true);
+        self.change_tracker = ChangeTracker::new(&[]);
+        self.change_tracker.enabled = false;
+        if let Some(mut mgr) = self.lsp_manager.take() {
+            mgr.stop_server();
+            self.lsp_doc_version = 0;
+            self.lsp_synced_revision = 0;
+            self.lsp_completions.clear();
+        }
+        crate::panic_log::clear_crash_dump_snapshot();
+        self.crash_dump_signature = 0;
+        self.encoding = enc;
+        self.newline = nl;
+        self.file_path = Some(path.clone());
+        self.cursor = vivivi_core::TextCursor::new(0, 0);
+        self.scroll = (0, 0);
+        self.status_message = Some(format!(
+            "[LargeFile/mmap] 超大容量ファイル ({bytes_mb:.1} MB) を高速閲覧モード（読み取り専用）で開きました"
+        ));
+        Ok(())
+    }
+
     /// 指定された文字エンコーディング（省略時は自動判別）でファイルを開きます。
     pub fn open_file_with_encoding(
         &mut self,
         path: PathBuf,
         forced_encoding: Option<CharEncoding>,
     ) -> Result<(), std::io::Error> {
+        // 100 MB 超の既存ファイルは全量メモリ展開を避け、memmap2 高速閲覧モードで即座に開く
+        if forced_encoding.is_none()
+            && path.exists()
+            && std::fs::metadata(&path)
+                .is_ok_and(|m| m.len() >= crate::tui::app::MMAP_FILE_THRESHOLD_BYTES as u64)
+        {
+            return self.open_file_mmap(path);
+        }
+
         let (content, enc, nl) = if path.exists() {
             let bytes = std::fs::read(&path)?;
             if let Some(forced) = forced_encoding {

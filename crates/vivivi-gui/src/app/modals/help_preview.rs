@@ -99,7 +99,12 @@ impl ViviviGuiApp {
                 .default_size([760.0, 520.0])
                 .show(ctx, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button("Export PDF (p)").clicked()
+                        if ui.button("🖨 印刷 (OSダイアログ)").clicked()
+                            && let Err(e) = self.core.open_os_print_dialog()
+                        {
+                            self.core.status_message = Some(format!("印刷起動エラー: {e}"));
+                        }
+                        if ui.button("📄 PDF出力 (p)").clicked()
                             && let Err(e) = self.core.export_pdf(None)
                         {
                             self.core.status_message = Some(format!("PDF出力エラー: {e}"));
@@ -140,6 +145,81 @@ impl ViviviGuiApp {
                             }
                         }
                     });
+                    if self.core.preview_is_print {
+                        use vivivi_app::print_engine::{
+                            PaperOrientation, PaperSize, PrintMargin,
+                        };
+                        let mut changed = false;
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("用紙:");
+                            for ps in [PaperSize::A4, PaperSize::B5, PaperSize::Letter] {
+                                if ui
+                                    .selectable_label(
+                                        self.core.print_options.paper_size == ps,
+                                        ps.label(),
+                                    )
+                                    .clicked()
+                                {
+                                    self.core.print_options.paper_size = ps;
+                                    changed = true;
+                                }
+                            }
+                            ui.separator();
+                            for ori in [PaperOrientation::Portrait, PaperOrientation::Landscape] {
+                                if ui
+                                    .selectable_label(
+                                        self.core.print_options.orientation == ori,
+                                        ori.label(),
+                                    )
+                                    .clicked()
+                                {
+                                    self.core.print_options.orientation = ori;
+                                    changed = true;
+                                }
+                            }
+                            ui.separator();
+                            ui.label("余白:");
+                            for m in [PrintMargin::Narrow, PrintMargin::Normal, PrintMargin::Wide] {
+                                if ui
+                                    .selectable_label(
+                                        self.core.print_options.margin == m,
+                                        m.label(),
+                                    )
+                                    .clicked()
+                                {
+                                    self.core.print_options.margin = m;
+                                    changed = true;
+                                }
+                            }
+                        });
+                        ui.horizontal_wrapped(|ui| {
+                            if ui
+                                .checkbox(&mut self.core.print_options.show_header, "ヘッダー")
+                                .changed()
+                            {
+                                changed = true;
+                            }
+                            if ui
+                                .checkbox(&mut self.core.print_options.show_footer, "フッター")
+                                .changed()
+                            {
+                                changed = true;
+                            }
+                            if ui
+                                .checkbox(&mut self.core.print_options.show_line_numbers, "行番号")
+                                .changed()
+                            {
+                                changed = true;
+                            }
+                            ui.checkbox(
+                                &mut self.core.print_options.color_syntax,
+                                "カラー構文ハイライト",
+                            );
+                        });
+                        if changed {
+                            self.core.regenerate_print_preview();
+                        }
+                    }
                     ui.label(
                         egui::RichText::new(if self.core.preview_is_print {
                             "（p: PDF保存 / -,+: 横幅変更 / j,k: スクロール / d,u: 半画面 / g,G: 先頭・末尾 / q,Esc: 閉じる）"

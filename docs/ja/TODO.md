@@ -390,14 +390,14 @@
   - デスクトップ GUI (`egui::ViewportBuilder::with_icon`) および Windows `.exe` (`winres`) へのネイティブ組み込み
 - [ ] **【独自】** 巨大ファイル（1GB超）の高速表示・編集（段階的アプローチ）
   - [x] **Lv.2（大容量軽量モード）**: 閾値（5MB超 / 5万行超）で MiniMap・Tree-sitter・LSP・アウトライン・ChangeTracker・CSV全行幅再計算・クラッシュダンプ全行コピーを自動抑制し、`[LargeFile]` バッジを表示（`:largemode` / `:large` 手動切替対応）
-  - [ ] **Lv.2.5（閲覧専用・遅延読み込み）**: 数百MB〜1GB超の巨大ログ向け `memmap2` ＋行オフセット索引による Read-Only 高速ビューアモード（既存の編集・Undo基盤へ影響を与えずに即時表示）
+  - [x] **Lv.2.5（閲覧専用・遅延読み込み）**: 数百MB〜1GB超の巨大ログ向け `memmap2` ＋行オフセット索引による Read-Only 高速ビューアモード（100MB超で自動起動、オンデマンド行デコード、既存の編集・Undo基盤へ影響を与えずに即時表示）
   - [ ] **Lv.3（完全編集対応）**: Piece Tree ＋ `memmap2` による 1GB 超の遅延読み込み・編集・Undo/Redo フル対応
 - [x] **【共通 (Vim / ViVi)】 読み込み専用（Read-Only）モード（`-R` / `:view` / `:set ro`）**
   - OS の読み取り専用属性ファイル自動検知、ステータスバーへの `🔒 [RO]` ＆上部 `READ-ONLY` 警告バナー表示、誤編集・通常 `:w` 保護（`:w!` 強制上書き・`:set noro` / ボタン解除対応）
 - [x] **【補助表示】 編集中 Markdown ファイルの簡易プレビュー（`:mdpreview` / `:mdp`）**
   - ヘルプ用 Markdown プレビュー描画機構（TUI / GUI 共通）を再利用し、編集中の `.md` を清書イメージで確認可能（`m` キー／GUI ボタンで生 Markdown 切替対応）
-- [ ] **【後回し・印刷強化】 印刷・PDF 出力および印刷プレビューの本格強化（優先度：低）**
-  - 用紙サイズ（A4/B5/縦横）・余白・ヘッダー／フッター（ファイル名・日時・ページ番号）・日本語フォント埋め込み PDF 出力・カラー／構文ハイライト付き印刷・OS ネイティブ印刷ダイアログ連携への対応（現状の簡易プレビュー／PDF 出力から本格刷新する後回し枠）
+- [x] **【印刷強化】 印刷・PDF 出力および印刷プレビューの本格強化**
+  - 用紙サイズ（A4/B5/Letter）・向き（縦/横）・余白（狭め/標準/広め）・ヘッダー／フッター（ファイル名・日時・ページ情報）・行番号・カラー構文ハイライト付き印刷用 HTML 生成、ヘッドレスブラウザ（Edge/Chrome）連携による日本語フォント埋め込み PDF 出力（フォールバック付き）、および OS ネイティブ印刷ダイアログ連携を実装（`File -> Print Preview...` / `:preview` / `:pdf`）
 - [x] **【モダン拡張】 構文木ハイライト (Tree-sitter 統合)**
   - 多言語のAST（抽象構文木）解析エンジン `tree-sitter` クレートの統合（`vivivi-modes::treesitter::TreeSitterEngine`、対応 18 言語: Rust / C・C++ / Python / JS・TS / JSON / Markdown / SQL / PL・SQL / Java / HTML / Bash / Go / Ruby / TOML / PowerShell / YAML / XML / Batch）
   - ネストされたスコープ・括弧・識別子の正確なハイライト（現状の内蔵トークナイザーの上位互換・多層レイヤリング描画連携）
@@ -409,7 +409,8 @@
   - JSON-RPC 2.0 / Content-Length 通信ストリーム、バックグラウンド子プロセス（`rust-analyzer`, `clangd`, `pyright-langserver`, `gopls`, `typescript-language-server`, `jdtls`, `solargraph`, `bash-language-server`, `taplo` 等）連携
   - `textDocument/didChange` 自動同期、リアルタイム診断情報収集（`textDocument/publishDiagnostics`）、ホバー（`textDocument/hover`）、別ファイル対応定義ジャンプ（`textDocument/definition`）、コード補完（`textDocument/completion`）
   - TUI/GUIにおける `:lsp start [cmd]`, `:lsp stop`, `:lsp hover` (キー: `K`), `:lsp def` (キー: `gd`), `:lsp comp`, `:lsp diag` コマンド統合
-- [ ] **【独自】** マルチカーソル編集
+- [ ] **【保留】【独自】 マルチカーソル編集**
+  - *※Vi の矩形選択 (`Ctrl-V`)・置換 (`:s`)・ドットリピート (`.`) で実用上代替可能なため一旦保留*
 - [x] **【更新管理・運用】 アプリの更新チェック機能・通知機能・自動更新クライアント基盤 (`moult-update`)（優先度：中）**
   - *(※GitHub Actions 自動リリースパイプライン `.github/workflows/release.yml` の実ファイル配置は Phase 6 で未完了のまま管理)*
   - **1. リリース規約・バージョニング標準の策定**:
@@ -449,8 +450,9 @@
   - macOS環境でのターミナルTUI・キーバインドおよび将来的GUIの動作検証と互換性確保
 - [ ] **【プラットフォーム展開】 Linux 対応（優先度：低）**
   - Linux（X11/Wayland）環境でのターミナルTUIおよび将来的GUIの動作検証と互換性確保
-- [ ] **【ViVi 3 / ViVi 4】 スクリプトエンジン連携 (ViViScript 現代版 / Rhai / Lua 連携)（優先度：中）**
+- [ ] **【保留】【ViVi 3 / ViVi 4】 スクリプトエンジン連携 (ViViScript 現代版 / Rhai / Lua 連携)**
   - エディタ操作自動化・独自マクロ拡張、外部スクリプトによるバッファ操作・プラグイン基盤整備
+  - *※Vi マクロ・ダイナミックマクロ・外部コマンド連携・LSP・TOML 設定で実用上十分であり、単体バイナリの軽量性を優先するため一旦保留*
 
 ---
 
@@ -459,22 +461,27 @@
 
 - [x] **【ViVi 3 / ViVi 4】 外部コマンド実行ダイアログ・パイプ連携 (`cmdExecDlg` / `:!`, `:r!`)**
   - 外部CLIプロセスの実行、選択テキストの標準入力への受け渡し、および実行結果（標準出力）のエディタビューへの直接挿入
-- [ ] **【ViVi 3 / ViVi 4】 文書暗号化・復号化機能 (`cryptDlg` / パスワード保護編集)**
+- [ ] **【保留】【ViVi 3 / ViVi 4】 文書暗号化・復号化機能 (`cryptDlg` / パスワード保護編集)**
   - パスワード入力によるバッファ全体の可逆暗号化・復号化保存（秘密メモ・認証情報の安全保持）
-- [ ] **【ViVi 3 / ViVi 4】 C/C++ 条件付きコンパイル無効行グレーアウト表示 (`defineDlg` / `#ifdef` コメントアウト連動)**
+  - *※現代環境ではパスワードマネージャーや OS 暗号化で代替されるため一旦保留*
+- [ ] **【保留】【ViVi 3 / ViVi 4】 C/C++ 条件付きコンパイル無効行グレーアウト表示 (`defineDlg` / `#ifdef` コメントアウト連動)**
   - `#define` シンボルの有効・無効定義リストを設定し、無効化された `#ifdef` / `#if 0` ブロックの構文色を自動コメントアウト表示
-- [ ] **【ViVi 3 / ViVi 4】 C/C++ 構造体・ポインタメンバ動的補完 (`cpp.html` / `.`・`->` 直後補完)**
+  - *※C/C++ 特化機能のため一旦保留（現代環境では `clangd` 等の LSP 連携で代替可能）*
+- [ ] **【保留】【ViVi 3 / ViVi 4】 C/C++ 構造体・ポインタメンバ動的補完 (`cpp.html` / `.`・`->` 直後補完)**
   - オブジェクトおよびポインタ（`obj.` / `ptr->`）直後での `Ctrl-L` 補完時、型とスコープを認識してメンバー名を優先補完
+  - *※C/C++ 特化機能のため一旦保留（現代環境では `clangd` 等の LSP 連携で代替可能）*
 - [x] **【ViVi 3 / ViVi 4】 末尾空白一括削除・行トリミング (`trimming.html` / `:trim`)**
   - ファイル保存時または明示コマンドによる行末不要スペース・全角空白の自動一括除去
 - [x] **【ViVi 3 / ViVi 4】 クラッシュダンプ集約保存 (`crashFile.html` / `vivicrsh.out` 形式)**
   - 異常終了時にオープン中の全未保存バッファをヘッダー（`■ パス`）＋インデント形式で単一ファイルにダンプ退避（`:crashdump` 手動出力対応）
-- [ ] **【ViVi 3 / ViVi 4】 COM オートメーション・IPC 外部プロセス制御 (`automation.html` / `ViVi.Application`)**
+- [ ] **【保留】【ViVi 3 / ViVi 4】 COM オートメーション・IPC 外部プロセス制御 (`automation.html` / `ViVi.Application`)**
   - 外部スクリプト（Python, PowerShell, WSH等）からローカルIPC経由で ViVi のコマンド実行やドキュメントオープンを遠隔操作
-- [ ] **【ViVi 3 / ViVi 4】 ViViScript 組み込み API 互換レイヤー整備 (`ViViScript.txt` / `vvsbltin.txt`)**
+  - *※レガシーな Windows COM 時代の機能であり、優先度が低いため一旦保留*
+- [ ] **【保留】【ViVi 3 / ViVi 4】 ViViScript 組み込み API 互換レイヤー整備 (`ViViScript.txt` / `vvsbltin.txt`)**
   - `View`（カーソル、選択、Undoブロック、行論理/表示座標変換）、`Document`、`String`、`DateTime`、`File` の標準オブジェクトモデル定義とスクリプトエンジンへのバインディング拡充
-- [ ] **【ViVi 4】 OnePointTips・操作ヒントダイアログ (`onePointTipsDlg`)**
-  - 起動時またはヘルプメニューからのエディタ便利機能・ワンポイント操作解説のポップアップ提示
+  - *※スクリプトエンジン連携の保留に伴い一旦保留*
+- [x] **【ViVi 4】 OnePointTips・操作ヒントダイアログ (`onePointTipsDlg` / `:tips`)**
+  - 起動時またはヘルプメニューからのエディタ便利機能・ワンポイント操作解説のポップアップ提示（20件の組み込み Tips・前後ナビゲーション・起動時表示設定対応）
 
 ---
 

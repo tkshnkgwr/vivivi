@@ -3,6 +3,7 @@
 mod help_preview;
 mod history_filer;
 mod lsp_cmd;
+mod tips;
 
 use eframe::egui;
 
@@ -17,6 +18,7 @@ impl ViviviGuiApp {
             || self.core.show_recent_modal
             || self.core.show_filer
             || self.core.show_cmd_exec_dialog
+            || self.core.show_tips_dialog
             || self.core.show_visualize_graph
             || self.core.lsp_show_hover
             || self.core.lsp_hover_text.is_some()
@@ -43,6 +45,9 @@ impl ViviviGuiApp {
         if self.core.show_cmd_exec_dialog {
             self.core.close_cmd_exec_dialog();
         }
+        if self.core.show_tips_dialog {
+            self.core.close_tips_dialog();
+        }
         self.settings_dialog.close();
     }
 
@@ -54,6 +59,7 @@ impl ViviviGuiApp {
     pub fn render_modals(&mut self, ctx: &egui::Context) {
         let pal = self.palette();
         self.render_help_modal(ctx, &pal);
+        self.render_tips_modal(ctx, &pal);
         self.render_preview_modal(ctx, &pal);
         self.render_clipboard_history_modal(ctx, &pal);
         self.render_recent_files_modal(ctx, &pal);

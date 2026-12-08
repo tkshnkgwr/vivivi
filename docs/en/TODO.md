@@ -391,14 +391,14 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
   - Native embedding into desktop GUI (`egui::ViewportBuilder::with_icon`) and Windows `.exe` binaries (`winres`).
 - [ ] **[Original]** Gigabyte file (1GB+) handling (Phased approach):
   - [x] **Lv.2 (Large-File Lightweight Mode)**: Automatically throttle MiniMap, Tree-sitter, LSP, Outline, ChangeTracker, full-file CSV width scans, and full-buffer crash dump snapshots above a threshold (5MB / 50k lines) with a `[LargeFile]` status badge (manual toggle via `:largemode` / `:large`).
-  - [ ] **Lv.2.5 (Read-Only Lazy Loading)**: Fast `memmap2` + line-offset index read-only viewer mode for multi-hundred-MB to 1GB+ logs without modifying the core editing/undo buffer.
+  - [x] **Lv.2.5 (Read-Only Lazy Loading)**: Fast `memmap2` + line-offset index read-only viewer mode for multi-hundred-MB to 1GB+ logs (auto-activated above 100MB with on-demand line decoding without modifying the core editing/undo buffer).
   - [ ] **Lv.3 (Full Editing Support)**: Piece Tree + `memmap2` backend for 1GB+ lazy loading with full editing and Undo/Redo.
 - [x] **[Common (Vim / ViVi)] Read-Only Mode (`-R` / `:view` / `:set ro`)**:
   - Auto-detect OS read-only file attributes, display `🔒 [RO]` indicator & prominent top `READ-ONLY` banner, and guard against accidental edits/writes (override via `:w!` or `:set noro` / unlock button).
 - [x] **[Utility] Quick Markdown Preview for Open `.md` Buffers (`:mdpreview` / `:mdp`)**:
   - Reuses the shared TUI/GUI help Markdown preview renderer to inspect open Markdown buffers in formatted view (toggleable with raw Markdown via `m` / GUI button).
-- [ ] **[Deferred Printing Overhaul] Full Print / PDF Export & Print Preview Upgrade (Low priority)**:
-  - Upgrade the current basic preview/PDF export with paper size & orientation (A4/B5, portrait/landscape), margins, customizable headers/footers (filename, timestamp, page numbers), embedded Japanese font PDF export, syntax-highlighted printing, and OS native print dialog integration (deferred).
+- [x] **[Print Enhancement] Full Print / PDF Export & Print Preview Upgrade**:
+  - Implemented paper size & orientation (A4/B5/Letter, portrait/landscape), margin presets, header/footer, line numbers, color syntax-highlighted print HTML generation, Japanese font-embedded PDF export via headless Edge/Chrome (with built-in PDF fallback), and OS native print dialog integration (`File -> Print Preview...` / `:preview` / `:pdf`).
 - [x] **[Modern Extension] Tree-sitter Syntax Engine Integration**
   - Integrate AST (Abstract Syntax Tree) parsing engine via `tree-sitter` crate (`vivivi-modes::treesitter::TreeSitterEngine`, supporting 18 languages: Rust, C/C++, Python, JS/TS, JSON, Markdown, SQL, PL/SQL, Java, HTML, Bash, Go, Ruby, TOML, PowerShell, YAML, XML, Batch).
   - Accurate contextual highlighting for nested scopes, blocks, and identifiers (collaborating with builtin tokenizers through layered rendering).
@@ -410,7 +410,8 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
   - JSON-RPC 2.0 / Content-Length communication stream over background stdio child processes (`rust-analyzer`, `clangd`, `pyright-langserver`, `gopls`, `typescript-language-server`, `jdtls`, `solargraph`, `bash-language-server`, `taplo`, etc.).
   - Automatic `textDocument/didChange` syncing, real-time diagnostics (`textDocument/publishDiagnostics`), hover (`textDocument/hover`), cross-file definition navigation (`textDocument/definition`), and completion (`textDocument/completion`).
   - TUI/GUI integration with `:lsp start [cmd]`, `:lsp stop`, `:lsp hover` (key: `K`), `:lsp def` (key: `gd`), `:lsp comp`, and `:lsp diag` Ex commands.
-- [ ] **[Original]** Multi-cursor editing.
+- [ ] **[On Hold] [Original]** Multi-cursor editing.
+  - *Note: Deferred as Vi visual block (`Ctrl-V`), substitution (`:s`), and dot-repeat (`.`) cover most multi-site editing workflows.*
 - [x] **[Update Management & Operations] Update Check, Notification & In-App Self-Update Client (`moult-update`) (Medium priority)**
   - *(Note: actual `.github/workflows/release.yml` CI workflow file creation remains tracked as pending in Phase 6.)*
   - **1. Release Standards & Versioning Conventions**:
@@ -450,8 +451,9 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
   - Validate and ensure compatibility for terminal TUI keybindings and future GUI under macOS.
 - [ ] **[Platform Expansion] Linux Support (Low priority)**
   - Validate and ensure compatibility for terminal TUI and future GUI under Linux (X11/Wayland).
-- [ ] **[ViVi 3 / ViVi 4] Scripting Engine Integration (Modern ViViScript via Rhai / Lua) (Medium priority)**
+- [ ] **[On Hold] [ViVi 3 / ViVi 4] Scripting Engine Integration (Modern ViViScript via Rhai / Lua)**
   - Macro recording/playback, custom automation scripts, and external plugin scripting foundation.
+  - *Note: Deferred to prioritize a lightweight single-binary design, as Vi macros, Dynamic Macro, external command piping, LSP, and TOML configuration cover practical needs.*
 
 ---
 
@@ -460,22 +462,27 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
 
 - [x] **[ViVi 3 / ViVi 4] External Command Execution Dialog & Process Piping (`cmdExecDlg` / `:!`, `:r!`)**
   - Execute external CLI commands, pipe selected text into standard input, and directly capture stdout back into the editor view.
-- [ ] **[ViVi 3 / ViVi 4] Document Encryption & Decryption (`cryptDlg` / Password-Protected Editing)**
+- [ ] **[On Hold] [ViVi 3 / ViVi 4] Document Encryption & Decryption (`cryptDlg` / Password-Protected Editing)**
   - Symmetric password encryption/decryption of document buffers for secure storage of confidential notes and credentials.
-- [ ] **[ViVi 3 / ViVi 4] C/C++ Inactive `#ifdef` Block Dimming / Commenting (`defineDlg`)**
+  - *Note: Deferred as modern workflows typically rely on dedicated password managers or OS-level encryption.*
+- [ ] **[On Hold] [ViVi 3 / ViVi 4] C/C++ Inactive `#ifdef` Block Dimming / Commenting (`defineDlg`)**
   - Define macro symbol configurations to automatically dim or format inactive `#ifdef` / `#if 0` preprocessor code blocks.
-- [ ] **[ViVi 3 / ViVi 4] C/C++ Member Completion on Object/Pointer (`cpp.html` / `.` and `->` trigger)**
+  - *Note: Deferred as a C/C++-specific legacy feature (replaceable by LSP integration such as `clangd` in modern environments).*
+- [ ] **[On Hold] [ViVi 3 / ViVi 4] C/C++ Member Completion on Object/Pointer (`cpp.html` / `.` and `->` trigger)**
   - Scope and type-aware dynamic member completion triggered immediately after `.` or `->`.
+  - *Note: Deferred as a C/C++-specific legacy feature (replaceable by LSP integration such as `clangd` in modern environments).*
 - [x] **[ViVi 3 / ViVi 4] Trailing Whitespace Trimming (`trimming.html` / `:trim`)**
   - Automated or command-invoked removal of redundant trailing spaces and full-width whitespaces upon file saving or explicit call.
 - [x] **[ViVi 3 / ViVi 4] Aggregate Crash Dump File (`crashFile.html` / `vivicrsh.out` format)**
   - Save all open unsaved buffers into a structured fallback crash dump file (`■ <path>` + line indent) upon fatal termination (also triggerable via `:crashdump`).
-- [ ] **[ViVi 3 / ViVi 4] Automation Server & IPC External Process Control (`automation.html` / `ViVi.Application`)**
+- [ ] **[On Hold] [ViVi 3 / ViVi 4] Automation Server & IPC External Process Control (`automation.html` / `ViVi.Application`)**
   - Expose IPC/automation interface to allow external scripts (Python, PowerShell, etc.) to command editor buffers and actions.
-- [ ] **[ViVi 3 / ViVi 4] ViViScript Built-in API Compatibility Layer (`ViViScript.txt` / `vvsbltin.txt`)**
+  - *Note: Deferred as a legacy Windows COM-era feature with low priority in modern environments.*
+- [ ] **[On Hold] [ViVi 3 / ViVi 4] ViViScript Built-in API Compatibility Layer (`ViViScript.txt` / `vvsbltin.txt`)**
   - Formalize object model specifications for `View` (cursor, selection, UndoBlock, visual column map), `Document`, `String`, `DateTime`, and `File` into the scripting engine binding.
-- [ ] **[ViVi 4] One-Point Tips & Help Dialog (`onePointTipsDlg`)**
-  - Startup or menu-triggered operational tips dialog introducing useful editor shortcuts and workflow tricks.
+  - *Note: Deferred alongside Scripting Engine Integration.*
+- [x] **[ViVi 4] One-Point Tips & Help Dialog (`onePointTipsDlg` / `:tips`)**
+  - Startup or menu-triggered operational tips dialog introducing useful editor shortcuts and workflow tricks (20 built-in tips, prev/next navigation, and startup toggle persistence).
 
 ---
 

@@ -95,6 +95,24 @@ pub(super) fn handle_primary_modals(app: &mut App, key: KeyEvent, is_esc: bool) 
         return true;
     }
 
+    // OnePointTips（操作ヒント）ダイアログ表示中のキーハンドリング
+    if app.show_tips_dialog {
+        if is_esc || matches!(key.code, KeyCode::Char('q')) {
+            app.close_tips_dialog();
+            return true;
+        }
+        match key.code {
+            KeyCode::Right | KeyCode::Char('n' | 'l' | ' ') | KeyCode::Enter => {
+                app.next_tip();
+            }
+            KeyCode::Left | KeyCode::Char('p' | 'h') => {
+                app.prev_tip();
+            }
+            _ => {}
+        }
+        return true;
+    }
+
     // 外部コマンド実行ダイアログ (cmdExecDlg) 表示中のキーハンドリング
     if app.show_cmd_exec_dialog {
         if is_esc {

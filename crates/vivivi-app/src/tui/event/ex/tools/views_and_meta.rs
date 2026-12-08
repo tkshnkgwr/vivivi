@@ -11,6 +11,13 @@ pub(super) fn handle(app: &mut App, trimmed: &str) -> bool {
         return true;
     }
 
+    // :tips / :onepoint (OnePointTips 操作ヒントダイアログ起動)
+    if trimmed == "tips" || trimmed == "onepoint" {
+        app.open_tips_dialog();
+        app.status_message = Some("OnePointTips を開きました".to_string());
+        return true;
+    }
+
     match trimmed {
         // --- 編集中バッファの Markdown 簡易プレビュー (:mdpreview, :mdp) ---
         "mdpreview" | "mdp" => {

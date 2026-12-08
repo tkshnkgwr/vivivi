@@ -747,3 +747,175 @@ fn test_gui_ctrl_v_visual_block_no_double_toggle() {
     assert_eq!(gui.core.mode(), ViMode::Normal);
     assert_eq!(gui.core.buffer.to_string(), "alpha\nbeta\ngamma");
 }
+
+#[test]
+fn test_gui_alt_menu_keyboard_navigation_and_action() {
+    use egui::{Event, Key, Modifiers};
+
+    let app = App::new("hello", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(app);
+    let ctx = egui::Context::default();
+
+    let run = |gui: &mut ViviviGuiApp, events: Vec<Event>, modifiers: Modifiers| {
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::pos2(0.0, 0.0),
+                egui::vec2(1024.0, 768.0),
+            )),
+            events,
+            modifiers,
+            ..Default::default()
+        };
+        let _ = ctx.run(raw, |ctx| {
+            gui.process_frame_inputs(ctx);
+            gui.render_top_panel(ctx);
+            gui.render_central_panel(ctx);
+        });
+    };
+
+    let key_press = |key: Key, modifiers: Modifiers| Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: true,
+        repeat: false,
+        modifiers,
+    };
+
+    let alt = Modifiers {
+        alt: true,
+        ..Default::default()
+    };
+
+    // 1. Alt 単押し（押下 → 解放）でメニューバーがアクティブになり File (0) にフォーカスが当たる
+    assert!(!gui.is_menu_bar_active());
+    run(&mut gui, vec![], alt);
+    run(&mut gui, vec![], Modifiers::NONE);
+    assert!(gui.is_menu_bar_active());
+    assert_eq!(gui.menu_bar_selected_top(), 0);
+    assert!(!gui.is_menu_dropdown_open());
+
+    // 2. 右矢印で Edit (1) へ移動し、下矢印でドロップダウン展開
+    run(
+        &mut gui,
+        vec![key_press(Key::ArrowRight, Modifiers::NONE)],
+        Modifiers::NONE,
+    );
+    assert_eq!(gui.menu_bar_selected_top(), 1);
+    run(
+        &mut gui,
+        vec![key_press(Key::ArrowDown, Modifiers::NONE)],
+        Modifiers::NONE,
+    );
+    assert!(gui.is_menu_dropdown_open());
+
+    // 3. 左矢印で File (0) に戻り、Enter で先頭項目 ("New Tab") を実行するとタブが増えてメニューが閉じる
+    run(
+        &mut gui,
+        vec![key_press(Key::ArrowLeft, Modifiers::NONE)],
+        Modifiers::NONE,
+    );
+    assert_eq!(gui.menu_bar_selected_top(), 0);
+    assert_eq!(gui.core.tabs.len(), 1);
+    run(
+        &mut gui,
+        vec![key_press(Key::Enter, Modifiers::NONE)],
+        Modifiers::NONE,
+    );
+    assert_eq!(gui.core.tabs.len(), 2);
+    assert!(!gui.is_menu_bar_active());
+    assert!(!gui.is_menu_dropdown_open());
+
+    // 4. Alt+V で一発で View (2) のドロップダウンが開き、Esc 2回で閉じる
+    run(&mut gui, vec![key_press(Key::V, alt)], alt);
+    assert!(gui.is_menu_bar_active());
+    assert_eq!(gui.menu_bar_selected_top(), 2);
+    assert!(gui.is_menu_dropdown_open());
+
+    run(
+        &mut gui,
+        vec![key_press(Key::Escape, Modifiers::NONE)],
+        Modifiers::NONE,
+    );
+    assert!(gui.is_menu_bar_active());
+    assert!(!gui.is_menu_dropdown_open());
+
+    run(
+        &mut gui,
+        vec![key_press(Key::Escape, Modifiers::NONE)],
+        Modifiers::NONE,
+    );
+    assert!(!gui.is_menu_bar_active());
+
+    // 5. ドロップダウン展開中に外側をクリックしてもデッドロックせず正常に閉じること
+    run(&mut gui, vec![key_press(Key::W, alt)], alt);
+    assert!(gui.is_menu_dropdown_open());
+    run(
+        &mut gui,
+        vec![Event::PointerButton {
+            pos: egui::pos2(800.0, 500.0),
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        }],
+        Modifiers::NONE,
+    );
+    assert!(!gui.is_menu_bar_active());
+    assert!(!gui.is_menu_dropdown_open());
+}
+
+#[test]
+fn test_gui_open_file_and_folder_path() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "vivivi_gui_open_test_{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    std::fs::create_dir_all(&temp_dir).unwrap();
+    let sample_file = temp_dir.join("sample.txt");
+    std::fs::write(&sample_file, "opened from menu").unwrap();
+
+    let app = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(app);
+    gui.sidebar_open = false;
+
+    // ファイルを開く：空・無名タブにそのまま読み込まれる
+    gui.open_file_path(sample_file.clone());
+    assert_eq!(gui.core.buffer.to_string(), "opened from menu");
+    assert_eq!(gui.core.file_path.as_deref(), Some(sample_file.as_path()));
+
+    // フォルダを開く：サイドバーが Files タブで開き、カレントディレクトリが切り替わる
+    gui.open_folder_path(temp_dir.clone());
+    assert!(gui.sidebar_open);
+    assert_eq!(gui.sidebar_tab, vivivi_gui::SidebarTab::Files);
+    assert_eq!(gui.current_dir, temp_dir);
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_gui_one_point_tips_dialog_lifecycle() {
+    let app = App::new("hello", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(app);
+    assert!(!gui.core.show_tips_dialog);
+    assert!(!gui.is_any_modal_open());
+
+    // :tips コマンドで OnePointTips ダイアログが開く
+    gui.core.execute_ex("tips");
+    assert!(gui.core.show_tips_dialog);
+    assert!(gui.is_any_modal_open());
+    assert_eq!(gui.core.tips_index, 0);
+
+    // 次へ・前へで循環ナビゲーションできる
+    gui.core.next_tip();
+    assert_eq!(gui.core.tips_index, 1);
+    gui.core.prev_tip();
+    assert_eq!(gui.core.tips_index, 0);
+
+    // モーダル描画がパニックせず完了し、close_all_modals で閉じること
+    let ctx = egui::Context::default();
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        gui.render_modals(ctx);
+    });
+    gui.close_all_modals();
+    assert!(!gui.core.show_tips_dialog);
+}

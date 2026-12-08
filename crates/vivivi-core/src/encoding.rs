@@ -220,8 +220,14 @@ pub fn detect_encoding(bytes: &[u8]) -> (CharEncoding, &'static encoding_rs::Enc
     // 2. UTF-8 妥当性判定
     //    UTF-8 として合法であれば即座に UTF-8 確定
     //    （Shift_JIS / EUC-JP の日本語テキストが UTF-8 として妥当になることは構造上あり得ない）
-    if std::str::from_utf8(sample).is_ok() {
-        return (CharEncoding::Utf8, UTF_8);
+    //    ※ 64KB サンプリング境界でマルチバイト文字の途中が分断された場合（`error_len().is_none()`）も
+    //      途中に不正バイトが一切ないため UTF-8 として正当とみなす。
+    match std::str::from_utf8(sample) {
+        Ok(_) => return (CharEncoding::Utf8, UTF_8),
+        Err(e) if scan_len < bytes.len() && e.error_len().is_none() => {
+            return (CharEncoding::Utf8, UTF_8);
+        }
+        Err(_) => {}
     }
 
     // 3. Shift_JIS vs EUC-JP の早期判定（特有文字・排他バイトが出た瞬間に即時確定）
@@ -591,4 +597,19 @@ pub fn encode_text(text: &str, encoding: CharEncoding, newline: NewlineType) -> 
     }
 
     output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_detect_encoding_utf8_split_at_64kb_boundary() {
+        // 65,535 バイトの ASCII + 3バイト日本語文字（「あ」= E3 81 82）を配置し、
+        // 65,536 バイト境界でマルチバイト文字が分断されても UTF-8 として正しく判定されること
+        let mut data = vec![b'a'; 65535];
+        data.extend_from_slice("あいうえお".as_bytes());
+        let (enc, _) = detect_encoding(&data);
+        assert_eq!(enc, CharEncoding::Utf8);
+    }
 }

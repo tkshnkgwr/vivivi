@@ -10,6 +10,59 @@ use super::ViviviGuiApp;
 use crate::particles::extract_deleted_line_segment;
 
 impl ViviviGuiApp {
+    /// 指定されたパスのファイルを開きます。
+    ///
+    /// 既存のバッファが無名かつ未編集で空の場合はそのタブで開き、
+    /// それ以外の場合は新しいタブ（`:tabnew`）として開きます。
+    pub fn open_file_path(&mut self, path: std::path::PathBuf) {
+        let is_single_empty_unmodified = self.core.tabs.len() <= 1
+            && self.core.file_path.is_none()
+            && !self.core.buffer.is_modified()
+            && self.core.buffer.is_empty();
+
+        if is_single_empty_unmodified {
+            if let Err(e) = self.core.open_file(path.clone()) {
+                self.core.status_message = Some(format!("ファイルを開けませんでした: {e}"));
+                return;
+            }
+        } else {
+            self.core.new_tab(Some(path.clone()));
+        }
+
+        // サイドバーのファイルツリーの現在地を開いたファイルの親ディレクトリに自動追従
+        if let Some(parent) = path.parent() {
+            self.navigate_sidebar_dir(parent.to_path_buf());
+        }
+    }
+
+    /// 指定されたフォルダをサイドバーのルートディレクトリとして開きます。
+    pub fn open_folder_path(&mut self, dir: std::path::PathBuf) {
+        self.navigate_sidebar_dir(dir.clone());
+        self.sidebar_open = true;
+        self.sidebar_tab = super::SidebarTab::Files;
+        self.core.status_message = Some(format!("フォルダを開きました: {}", dir.display()));
+    }
+
+    /// OS ネイティブの「ファイルを開く」ダイアログを表示し、選択されたファイルを開きます。
+    pub(crate) fn trigger_open_file_dialog(&mut self) {
+        if let Some(path) = rfd::FileDialog::new()
+            .set_directory(&self.current_dir)
+            .pick_file()
+        {
+            self.open_file_path(path);
+        }
+    }
+
+    /// OS ネイティブの「フォルダを開く」ダイアログを表示し、選択されたフォルダをサイドバーで開きます。
+    pub(crate) fn trigger_open_folder_dialog(&mut self) {
+        if let Some(dir) = rfd::FileDialog::new()
+            .set_directory(&self.current_dir)
+            .pick_folder()
+        {
+            self.open_folder_path(dir);
+        }
+    }
+
     /// OS からドラッグ＆ドロップされたファイルを処理します。
     ///
     /// 既存のバッファが無名かつ未編集で空の場合はそのタブで開き、
@@ -17,23 +70,7 @@ impl ViviviGuiApp {
     pub fn handle_drag_and_drop_files(&mut self, dropped_files: &[egui::DroppedFile]) {
         for file in dropped_files {
             if let Some(path) = &file.path {
-                let is_single_empty_unmodified = self.core.tabs.len() <= 1
-                    && self.core.file_path.is_none()
-                    && !self.core.buffer.is_modified()
-                    && self.core.buffer.is_empty();
-
-                if is_single_empty_unmodified {
-                    if let Err(e) = self.core.open_file(path.clone()) {
-                        self.core.status_message = Some(format!("ファイルを開けませんでした: {e}"));
-                    }
-                } else {
-                    self.core.new_tab(Some(path.clone()));
-                }
-
-                // サイドバーのファイルツリーの現在地をドロップ先ファイルの親ディレクトリに自動追従
-                if let Some(parent) = path.parent() {
-                    self.navigate_sidebar_dir(parent.to_path_buf());
-                }
+                self.open_file_path(path.clone());
             }
         }
     }

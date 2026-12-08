@@ -21,6 +21,7 @@ vivivi-app.workspace = true
 moult-update.workspace = true
 eframe = "0.31"
 egui = "0.31"
+rfd = "0.15"
 anyhow.workspace = true
 unicode-width.workspace = true
 serde.workspace = true

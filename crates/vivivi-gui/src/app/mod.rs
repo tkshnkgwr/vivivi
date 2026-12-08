@@ -136,6 +136,8 @@ pub struct ViviviGuiApp {
     pub(crate) needs_theme_reapply: bool,
     /// 直近フレームで描画されたコマンドライン / Migemo 入力カーソルのスクリーン矩形（IME 位置通知用）
     pub(crate) last_cmdline_cursor_rect: Option<Rect>,
+    /// メニューバーのキーボード操作・ドロップダウン開閉状態
+    pub(crate) menu_bar: panels::MenuBarState,
 }
 
 impl ViviviGuiApp {
@@ -224,12 +226,17 @@ impl ViviviGuiApp {
             last_hex_cursor_row: None,
             needs_theme_reapply: false,
             last_cmdline_cursor_rect: None,
+            menu_bar: panels::MenuBarState::default(),
         }
     }
 
     /// `eframe::run_native` の初期化コールバックから [`ViviviGuiApp`] を生成します。
     pub fn new(core: App, _cc: &eframe::CreationContext<'_>) -> Self {
-        Self::from_core(core)
+        let mut app = Self::from_core(core);
+        if app.core.config.appearance.gui.show_tips_on_startup {
+            app.core.open_tips_dialog();
+        }
+        app
     }
 
     /// サイドバーのファイルツリーが参照するディレクトリを変更し、エントリ一覧を再読み込みします。
