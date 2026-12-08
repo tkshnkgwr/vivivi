@@ -506,4 +506,45 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
 - [x] **Split Bloated Source Files**
   - Since the scope of changes has grown large, check if any source files exceed 1,000 lines and refactor/split them if found
 
+---
+
+## 8. Windows Explorer Integration & Auto-Update Hardening (From 2026-12-08 Notes)
+
+### ✨ Features & Enhancements
+- [ ] **Toggleable Windows Explorer Integration from Settings UI**
+  - **"Open with Vivivi" (Context Menu)**:
+    - Register under `HKCU\Software\Classes` (`*\shell\OpenWithVivivi`, `Directory\shell\OpenWithVivivi`, `Directory\Background\shell\OpenWithVivivi`) so it can be toggled without administrator privileges (UAC), using a crate such as `winreg`
+    - Set `Icon` to the executable's embedded icon (`"<exe_path>",0`) and `command` to `"<exe_path>" "%1"` (`"%V"` for directory background)
+    - *Note: On Windows 11, registry entries appear in the classic context menu ("Show more options")*
+  - **"Send to" (SendTo) Menu**:
+    - Create/remove `%APPDATA%\Microsoft\Windows\SendTo\Vivivi.lnk` (using `IShellLinkW` / `mslnk`, etc.)
+    - Supports passing multiple selected files as arguments in a single launch
+  - **Settings UI Design**:
+    - Show checkboxes only on Windows (file context menu / folder context menu / SendTo)
+    - Read the actual OS state (registry keys / `.lnk` existence) directly rather than relying on a saved boolean in config files
+    - Handle executable path changes (update/re-register when `vivivi-gui.exe` is moved)
+  - **CLI Arguments & Launch Behavior**:
+    - Define and verify behavior when folder paths or multiple file paths are passed via CLI arguments (e.g., opening in sidebar tree/filer, setting working directory, or integrating with an existing window)
+
+- [ ] **Production-Ready Auto-Update (`moult-update`) Design & Hardening**
+  - **Strict Release Artifact Contract (GitHub Releases / CI)**:
+    - Align ZIP asset naming conventions (per OS/architecture) with `moult-update` asset discovery logic
+    - Automate `.sha256` checksum generation and upload in release workflows, and enforce verification (define policy when checksums are missing)
+    - Define prerelease (`alpha` / `beta` / `rc`) handling (stable-only vs. selectable update channels)
+  - **Networking, Security & API Rate Limits**:
+    - Cache check intervals and support `ETag` / `If-None-Match` to avoid GitHub API unauthenticated rate limits (60 req/hr)
+    - Safe fail-safe and retry handling for proxy environments, offline states, and timeouts
+    - Evaluate future cryptographic signature verification (e.g., Minisign) and Windows SmartScreen considerations
+  - **Permissions & File-Lock Edge Cases**:
+    - Handle read-only installation directories such as `Program Files` (UAC elevation vs. fallback link to manual download)
+    - Handle pair-binary swap contention when GUI and TUI (or multiple windows) run concurrently, and ensure reliable `.old` cleanup on next launch
+  - **GUI / TUI UX, Unsaved Buffer Protection & Restart Flow**:
+    - Protect unsaved (dirty) buffers before applying an update and restarting (save prompt or session backup/restore)
+    - Download progress UI, cancellation support, clear error messages, and manual download fallback link
+    - Configurable check frequency (on startup / daily / manual only) and "Skip this version" option
+    - Preserve open files/tabs or CLI arguments across restart
+  - **End-to-End Verification**:
+    - Establish a real-environment E2E verification workflow (local mock server or test release) covering check → download → SHA-256 verification → swap → restart → `.old` cleanup
+
+
 
