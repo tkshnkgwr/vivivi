@@ -919,3 +919,61 @@ fn test_gui_one_point_tips_dialog_lifecycle() {
     gui.close_all_modals();
     assert!(!gui.core.show_tips_dialog);
 }
+
+#[test]
+fn test_gui_visual_block_insert_and_replace_and_filer_confirm_delete() {
+    use egui::{Event, Key, Modifiers};
+    use vivivi_vi::ViMode;
+
+    // 1. 矩形選択一括編集 (Ctrl+V → j j → I → "// " → Esc)
+    let app = App::new("aaa\nbbb\nccc", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(app);
+
+    let ctrl = Modifiers {
+        ctrl: true,
+        ..Default::default()
+    };
+    gui.process_egui_events(
+        &[Event::Key {
+            key: Key::V,
+            physical_key: Some(Key::V),
+            pressed: true,
+            repeat: false,
+            modifiers: ctrl,
+        }],
+        ctrl,
+    );
+    assert_eq!(gui.core.mode(), ViMode::VisualBlock);
+
+    gui.process_egui_events(&[Event::Text("j".to_string())], Modifiers::NONE);
+    gui.process_egui_events(&[Event::Text("j".to_string())], Modifiers::NONE);
+    gui.process_egui_events(&[Event::Text("I".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.mode(), ViMode::Insert);
+
+    for ch in ["/", "/", " "] {
+        gui.process_egui_events(&[Event::Text(ch.to_string())], Modifiers::NONE);
+    }
+    gui.process_egui_events(
+        &[Event::Key {
+            key: Key::Escape,
+            physical_key: Some(Key::Escape),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+        Modifiers::NONE,
+    );
+    assert_eq!(gui.core.mode(), ViMode::Normal);
+    assert_eq!(gui.core.buffer.to_string(), "// aaa\n// bbb\n// ccc");
+
+    // 2. :filer で d を押すと削除確認ダイアログが開き、n でキャンセルできること
+    gui.core.execute_ex("filer");
+    assert!(gui.core.show_filer);
+    assert!(!gui.core.filer_confirm_delete);
+
+    gui.process_egui_events(&[Event::Text("d".to_string())], Modifiers::NONE);
+    assert!(gui.core.filer_confirm_delete);
+
+    gui.process_egui_events(&[Event::Text("n".to_string())], Modifiers::NONE);
+    assert!(!gui.core.filer_confirm_delete);
+}

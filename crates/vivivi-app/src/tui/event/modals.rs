@@ -340,7 +340,37 @@ pub(super) fn handle_secondary_modals(app: &mut App, key: KeyEvent, is_esc: bool
 
 /// 2ペインファイラー表示中のキーハンドリング
 fn handle_filer_key(app: &mut App, key: KeyEvent, is_esc: bool) {
+    if app.filer_confirm_delete {
+        if is_esc || matches!(key.code, KeyCode::Char('n' | 'N')) {
+            app.filer_confirm_delete = false;
+            app.status_message = Some("削除をキャンセルしました".to_string());
+            return;
+        }
+        if matches!(key.code, KeyCode::Char('y' | 'Y') | KeyCode::Enter) {
+            app.filer_confirm_delete = false;
+            if let Some(ref mut filer) = app.filer {
+                match filer.delete_selected() {
+                    Ok(0) => {
+                        app.status_message = Some(
+                            "削除対象がありません（親ディレクトリ「..」は削除できません）"
+                                .to_string(),
+                        );
+                    }
+                    Ok(cnt) => {
+                        app.status_message = Some(format!("{cnt} 件のファイルを削除しました"));
+                    }
+                    Err(e) => {
+                        app.status_message = Some(format!("削除失敗: {e}"));
+                    }
+                }
+            }
+            return;
+        }
+        return;
+    }
+
     if is_esc || key.code == KeyCode::Char('q') {
+        app.filer_confirm_delete = false;
         app.close_filer();
         app.status_message = Some("ファイラーを閉じました".to_string());
         return;
@@ -428,20 +458,11 @@ fn handle_filer_key(app: &mut App, key: KeyEvent, is_esc: bool) {
                 }
             },
             KeyCode::Char('d') | KeyCode::Delete | KeyCode::Char('x') => {
-                match filer.delete_selected() {
-                    Ok(0) => {
-                        app.status_message = Some(
-                            "削除対象がありません（親ディレクトリ「..」は削除できません）"
-                                .to_string(),
-                        );
-                    }
-                    Ok(cnt) => {
-                        app.status_message = Some(format!("{cnt} 件のファイルを削除しました"));
-                    }
-                    Err(e) => {
-                        app.status_message = Some(format!("削除失敗: {e}"));
-                    }
-                }
+                app.filer_confirm_delete = true;
+                app.status_message = Some(
+                    "選択中のファイルを削除しますか？ [y/Enter: 削除実行 / n/Esc: キャンセル]"
+                        .to_string(),
+                );
             }
             _ => {}
         }

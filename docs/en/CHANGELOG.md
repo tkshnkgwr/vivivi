@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.1.1] - 2026-12-08
+
+### Fixed
+- **GUI `View -> Color Theme` Submenu Positioning & Selection (`vivivi-gui`)**:
+  - Rendered `Color Theme ▶` as a custom right-aligned submenu and included its bounds in outside-click detection so selecting a theme reliably applies it.
+- **Visual-Block Bulk Insert (`Ctrl-V` / `Ctrl-Q` + `I` / `A`) Multi-Line Application (`vivivi-vi`)**:
+  - Fixed a bug where `<Esc>` transitioned `self.mode` to `ViMode::Normal` in `feed_char` before `execute`, causing `finish_block_insert` to be skipped and only editing the first line.
+- **2-Pane Filer (`:filer`) Delete Confirmation Dialog (`vivivi-app`, `vivivi-gui`)**:
+  - Added a confirmation dialog (`y`/`Enter` to confirm, `n`/`Esc` to cancel, plus GUI confirmation window) when pressing `d` / `Delete` / `x` instead of deleting immediately.
+- **`:cnext` / `:cprev` Jump Preview Closing & Scroll Sync (`vivivi-app`)**:
+  - Automatically closed the Grep preview modal and synced viewport scroll and active window state to the jumped match line.
+
+---
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

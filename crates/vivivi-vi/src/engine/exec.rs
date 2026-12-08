@@ -63,7 +63,9 @@ impl ViEngine {
                     }
 
                     // 矩形一括挿入セッションが完了した場合
-                    if prev_mode == ViMode::Insert && self.block_insert_session.is_some() {
+                    // ※ `feed_char('\x1b')` で先に `self.mode = ViMode::Normal` へ遷移しているため、
+                    //    `prev_mode` ではなくセッション有無で直接判定する
+                    if self.block_insert_session.is_some() {
                         self.finish_block_insert(buffer);
                     }
                 }

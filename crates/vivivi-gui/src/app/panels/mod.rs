@@ -29,6 +29,8 @@ pub(crate) struct MenuBarState {
     pub trigger_selected_item: bool,
     /// 直前のフレームで描画されたドロップダウン内の選択可能項目数
     pub last_item_count: usize,
+    /// `View -> Color Theme` サブメニューが展開中かどうか
+    pub color_theme_submenu_open: bool,
 }
 
 impl MenuBarState {
@@ -38,6 +40,7 @@ impl MenuBarState {
         self.dropdown_open = false;
         self.selected_item = 0;
         self.trigger_selected_item = false;
+        self.color_theme_submenu_open = false;
     }
 }
 

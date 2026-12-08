@@ -243,6 +243,58 @@ impl ViviviGuiApp {
                     });
                 }
             });
+
+        // 削除確認ダイアログ表示 (d / Delete / x 押下時)
+        if self.core.filer_confirm_delete {
+            let mut do_delete = false;
+            let mut do_cancel = false;
+            egui::Window::new("🗑 ファイル削除の確認")
+                .id(egui::Id::new("vivivi_filer_confirm_delete_modal"))
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                .show(ctx, |ui| {
+                    ui.label("選択中（またはカーソル位置）のファイル・フォルダを削除しますか？");
+                    ui.label(
+                        egui::RichText::new("※この操作は取り消せません（y / Enter: 削除、n / Esc: キャンセル）")
+                            .small()
+                            .color(pal.accent_red),
+                    );
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("🗑 削除する (y)").clicked() {
+                            do_delete = true;
+                        }
+                        if ui.button("キャンセル (n)").clicked() {
+                            do_cancel = true;
+                        }
+                    });
+                });
+            if do_delete {
+                self.core.filer_confirm_delete = false;
+                if let Some(ref mut filer) = self.core.filer {
+                    match filer.delete_selected() {
+                        Ok(0) => {
+                            self.core.status_message = Some(
+                                "削除対象がありません（親ディレクトリ「..」は削除できません）"
+                                    .to_string(),
+                            );
+                        }
+                        Ok(cnt) => {
+                            self.core.status_message =
+                                Some(format!("{cnt} 件のファイルを削除しました"));
+                        }
+                        Err(e) => {
+                            self.core.status_message = Some(format!("削除失敗: {e}"));
+                        }
+                    }
+                }
+            } else if do_cancel {
+                self.core.filer_confirm_delete = false;
+                self.core.status_message = Some("削除をキャンセルしました".to_string());
+            }
+        }
+
         if let Some((pane, idx, should_enter)) = clicked_pane_idx {
             let mut file_to_open: Option<PathBuf> = None;
             if let Some(ref mut filer) = self.core.filer {

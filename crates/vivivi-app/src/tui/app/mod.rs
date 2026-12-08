@@ -177,6 +177,8 @@ pub struct App {
 
     // --- 2ペイン ファイラー (:filer) ---
     pub show_filer: bool,
+    /// 2ペインファイラーの削除確認ダイアログ表示フラグ
+    pub filer_confirm_delete: bool,
     pub filer: Option<vivivi_modes::TwoPaneFiler>,
 
     /// サイドバー・ファイルツリーの表示トグル要求フラグ (:tree, :explore)
@@ -577,6 +579,7 @@ impl App {
             preview_is_print: false,
 
             show_filer: false,
+            filer_confirm_delete: false,
             filer: None,
             toggle_tree_request: false,
             toggle_outline_request: false,

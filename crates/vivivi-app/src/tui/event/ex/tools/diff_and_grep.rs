@@ -361,9 +361,15 @@ pub(super) fn handle(app: &mut App, trimmed: &str) -> bool {
                     }
                     let _ = app.open_file(m.file_path.clone());
                 }
+                app.show_preview = false;
                 app.cursor.pos.line = m.lineno.saturating_sub(1);
                 app.cursor.pos.col = m.col.saturating_sub(1);
                 app.clamp_cursor();
+                app.scroll.0 = app.cursor.pos.line.saturating_sub(5);
+                if let Some(win) = app.windows.get_mut(app.active_window) {
+                    win.cursor = app.cursor.clone();
+                    win.scroll = app.scroll;
+                }
                 app.status_message = Some(format!(
                     "[{cur_idx}/{total}] {}:{} | {}",
                     m.file_path.display(),
@@ -401,9 +407,15 @@ pub(super) fn handle(app: &mut App, trimmed: &str) -> bool {
                     }
                     let _ = app.open_file(m.file_path.clone());
                 }
+                app.show_preview = false;
                 app.cursor.pos.line = m.lineno.saturating_sub(1);
                 app.cursor.pos.col = m.col.saturating_sub(1);
                 app.clamp_cursor();
+                app.scroll.0 = app.cursor.pos.line.saturating_sub(5);
+                if let Some(win) = app.windows.get_mut(app.active_window) {
+                    win.cursor = app.cursor.clone();
+                    win.scroll = app.scroll;
+                }
                 app.status_message = Some(format!(
                     "[{cur_idx}/{total}] {}:{} | {}",
                     m.file_path.display(),

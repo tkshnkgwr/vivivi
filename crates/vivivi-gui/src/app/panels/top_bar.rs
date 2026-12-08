@@ -479,6 +479,10 @@ impl ViviviGuiApp {
         let mut should_close = false;
         let mut trigger_open_file = false;
         let mut trigger_open_folder = false;
+        let mut color_theme_anchor: Option<egui::Pos2> = None;
+        if selected_top != 2 {
+            self.menu_bar.color_theme_submenu_open = false;
+        }
 
         let popup_resp = egui::Area::new(egui::Id::new("top_menu_dropdown_popup"))
             .order(egui::Order::Foreground)
@@ -672,25 +676,21 @@ impl ViviviGuiApp {
                             }
 
                             ui.separator();
-                            ui.menu_button("Color Theme", |ui| {
-                                apply_menu_popup_style(ui, 180.0);
-                                let available = vivivi_app::theme::Theme::list_available_themes();
-                                for theme_name in available {
-                                    let is_active = Self::theme_name_matches(
-                                        &self.active_theme.meta.name,
-                                        &theme_name,
-                                    );
-                                    if ui.selectable_label(is_active, &theme_name).clicked() {
-                                        self.active_theme =
-                                            vivivi_app::theme::Theme::load_by_name(&theme_name);
-                                        crate::theme::apply_theme(ui.ctx(), &self.active_theme);
-                                        self.core.config.appearance.theme = theme_name;
-                                        self.syntax_cache.clear();
-                                        ui.close_menu();
-                                        should_close = true;
-                                    }
-                                }
-                            });
+                            let idx_theme = menu_ctx.current_idx;
+                            let clicked_theme = menu_ctx.item(ui, "Color Theme", "▶");
+                            let theme_rect = ui.min_rect();
+                            // 直前ウィジェットの右端にサブメニューの基準位置を設定
+                            let item_rect = egui::Rect::from_min_max(
+                                egui::pos2(theme_rect.left(), theme_rect.bottom() - 24.0),
+                                theme_rect.max,
+                            );
+                            color_theme_anchor =
+                                Some(egui::pos2(item_rect.right() + 4.0, item_rect.top() - 4.0));
+                            if clicked_theme || menu_ctx.hovered_idx == Some(idx_theme) {
+                                self.menu_bar.color_theme_submenu_open = true;
+                            } else if menu_ctx.hovered_idx.is_some() {
+                                self.menu_bar.color_theme_submenu_open = false;
+                            }
                         }
                         3 => {
                             // Window
@@ -809,6 +809,52 @@ impl ViviviGuiApp {
             self.menu_bar.selected_item = hov;
         }
 
+        // `View -> Color Theme` サブメニューを親メニューの右横に描画
+        let mut submenu_rect: Option<egui::Rect> = None;
+        if selected_top == 2
+            && self.menu_bar.color_theme_submenu_open
+            && let Some(sub_pos) = color_theme_anchor
+        {
+            let sub_resp = egui::Area::new(egui::Id::new("top_menu_color_theme_submenu"))
+                .order(egui::Order::Foreground)
+                .fixed_pos(sub_pos)
+                .show(ctx, |ui| {
+                    Frame::popup(ui.style())
+                        .fill(pal.bg_panel)
+                        .stroke(Stroke::new(1.0_f32, pal.border))
+                        .shadow(egui::epaint::Shadow::NONE)
+                        .inner_margin(Margin::same(4))
+                        .show(ui, |ui| {
+                            apply_menu_popup_style(ui, 180.0);
+                            let available = vivivi_app::theme::Theme::list_available_themes();
+                            for theme_name in available {
+                                let is_active = Self::theme_name_matches(
+                                    &self.active_theme.meta.name,
+                                    &theme_name,
+                                );
+                                let prefix = if is_active { "✓ " } else { "  " };
+                                let btn = egui::Button::new(format!("{prefix}{theme_name}"))
+                                    .min_size(Vec2::new(ui.available_width(), 0.0))
+                                    .stroke(Stroke::NONE)
+                                    .fill(if is_active {
+                                        pal.bg_hover
+                                    } else {
+                                        Color32::TRANSPARENT
+                                    });
+                                if ui.add(btn).clicked() {
+                                    self.active_theme =
+                                        vivivi_app::theme::Theme::load_by_name(&theme_name);
+                                    crate::theme::apply_theme(ctx, &self.active_theme);
+                                    self.core.config.appearance.theme = theme_name;
+                                    self.syntax_cache.clear();
+                                    should_close = true;
+                                }
+                            }
+                        });
+                });
+            submenu_rect = Some(sub_resp.response.rect);
+        }
+
         // ポップアップおよびトップメニューバーの外側をクリックしたら閉じる
         // ※ `ctx.input` のクロージャ内で `ctx.memory` を呼ぶと RwLock デッドロックになるため事前に取得する
         let any_egui_popup_open = ctx.memory(|m| m.any_popup_open());
@@ -817,8 +863,9 @@ impl ViviviGuiApp {
                 && let Some(pos) = i.pointer.interact_pos()
             {
                 let in_popup = popup_resp.response.rect.contains(pos);
+                let in_submenu = submenu_rect.is_some_and(|r| r.contains(pos));
                 let in_top_bar = top_bar_rect.is_some_and(|r| r.contains(pos));
-                !in_popup && !in_top_bar && !any_egui_popup_open
+                !in_popup && !in_submenu && !in_top_bar && !any_egui_popup_open
             } else {
                 false
             }
