@@ -361,8 +361,6 @@ fn test_gui_word_wrap_wraps_long_line_and_cursor_position() {
     gui.core.wrap = false;
     let _ = {
         let mut __out = ctx.run_ui(make_input(), |ui| {
-            #[allow(unused_variables)]
-            let ctx = &ui.ctx().clone();
             gui.render_central_panel(ui);
         });
         __out.textures_delta.clear();
@@ -383,8 +381,6 @@ fn test_gui_word_wrap_wraps_long_line_and_cursor_position() {
     assert!(gui.core.wrap);
     let _ = {
         let mut __out = ctx.run_ui(make_input(), |ui| {
-            #[allow(unused_variables)]
-            let ctx = &ui.ctx().clone();
             gui.render_central_panel(ui);
         });
         __out.textures_delta.clear();
@@ -794,7 +790,6 @@ fn test_gui_alt_menu_keyboard_navigation_and_action() {
         };
         let _ = {
             let mut __out = ctx.run_ui(raw, |ui| {
-                #[allow(unused_variables)]
                 let ctx = &ui.ctx().clone();
                 gui.process_frame_inputs(ctx);
                 gui.render_top_panel(ui);
@@ -945,7 +940,6 @@ fn test_gui_one_point_tips_dialog_lifecycle() {
     let ctx = egui::Context::default();
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
             let ctx = &ui.ctx().clone();
             gui.render_modals(ctx);
         });

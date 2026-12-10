@@ -58,7 +58,7 @@ impl SettingsCategory {
     pub fn icon(&self) -> &'static str {
         match self {
             SettingsCategory::General => "⚙",
-            SettingsCategory::Appearance => "☼",
+            SettingsCategory::Appearance => "🎨",
             SettingsCategory::Invisibles => "👁",
             SettingsCategory::Editing => "✏",
             SettingsCategory::Tools => "⚒",
@@ -83,11 +83,16 @@ pub struct SettingsDialogState {
     /// 不可視文字記号編集用バッファ (char / String)
     pub space_char_buf: String,
     pub eol_char_buf: String,
+    /// Windows エクスプローラー連携のドラフト状態
+    pub shell_integration_draft: crate::shell_integration::ShellIntegrationState,
+    /// ダイアログを開いた時点の OS 側エクスプローラー連携状態
+    pub shell_integration_initial: crate::shell_integration::ShellIntegrationState,
 }
 
 impl SettingsDialogState {
     /// 初期状態を生成します。
     pub fn new(current_config: &AppConfig) -> Self {
+        let shell_state = crate::shell_integration::ShellIntegrationState::default();
         Self {
             is_open: false,
             active_category: SettingsCategory::General,
@@ -96,6 +101,8 @@ impl SettingsDialogState {
             backup_config: current_config.clone(),
             space_char_buf: current_config.invisibles.space.to_string(),
             eol_char_buf: current_config.invisibles.eol.to_string(),
+            shell_integration_draft: shell_state,
+            shell_integration_initial: shell_state,
         }
     }
 
@@ -105,6 +112,9 @@ impl SettingsDialogState {
         self.backup_config = current_config.clone();
         self.space_char_buf = current_config.invisibles.space.to_string();
         self.eol_char_buf = current_config.invisibles.eol.to_string();
+        let shell_state = crate::shell_integration::detect_current_state();
+        self.shell_integration_draft = shell_state;
+        self.shell_integration_initial = shell_state;
         self.is_open = true;
     }
 
@@ -383,6 +393,21 @@ impl ViviviGuiApp {
             self.active_theme = Theme::load_by_name(&draft.appearance.theme);
             crate::theme::apply_theme(ctx, &self.active_theme);
             self.syntax_cache.clear();
+        }
+        if crate::shell_integration::is_supported()
+            && self.settings_dialog.shell_integration_draft
+                != self.settings_dialog.shell_integration_initial
+        {
+            let target = self.settings_dialog.shell_integration_draft;
+            match crate::shell_integration::apply_state(&target) {
+                Ok(()) => {
+                    self.settings_dialog.shell_integration_initial = target;
+                }
+                Err(e) => {
+                    self.core.status_message =
+                        Some(format!("エクスプローラー連携の更新に失敗しました: {e}"));
+                }
+            }
         }
     }
 }

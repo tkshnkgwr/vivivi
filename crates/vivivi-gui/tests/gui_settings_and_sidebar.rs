@@ -210,7 +210,6 @@ fn test_public_gui_settings_dialog_full_render_and_persistence() {
         // egui の 1 フレーム実行（Window 描画を通す）
         let _ = {
             let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-                #[allow(unused_variables)]
                 let ctx = &ui.ctx().clone();
                 gui.render_settings_dialog(ctx);
             });
@@ -362,7 +361,6 @@ fn test_settings_dialog_renders_above_backdrop_on_foreground_order() {
 
     let output = {
         let mut __out = ctx.run_ui(raw_input, |ui| {
-            #[allow(unused_variables)]
             let ctx = &ui.ctx().clone();
             gui.render_settings_dialog(ctx);
         });
@@ -417,7 +415,6 @@ fn test_settings_dialog_keeps_fixed_width_across_categories() {
             };
             let _ = {
                 let mut __out = ctx.run_ui(raw_input, |ui| {
-                    #[allow(unused_variables)]
                     let ctx = &ui.ctx().clone();
                     gui.render_settings_dialog(ctx);
                 });
@@ -528,7 +525,6 @@ fn test_settings_dialog_labels_stay_single_line() {
             };
             last_output = Some({
                 let mut __out = ctx.run_ui(raw_input, |ui| {
-                    #[allow(unused_variables)]
                     let ctx = &ui.ctx().clone();
                     gui.render_settings_dialog(ctx);
                 });
@@ -600,8 +596,6 @@ fn test_gui_outline_sidebar_auto_syncs_on_render() {
     };
     let _ = {
         let mut __out = ctx.run_ui(raw_input, |ui| {
-            #[allow(unused_variables)]
-            let ctx = &ui.ctx().clone();
             gui.render_sidebar(ui);
         });
         __out.textures_delta.clear();
@@ -693,8 +687,6 @@ fn test_gui_sidebar_files_tree_full_row_hover_cursor_and_single_click() {
         };
         {
             let mut __out = ctx.run_ui(raw_input, |ui| {
-                #[allow(unused_variables)]
-                let ctx = &ui.ctx().clone();
                 gui.render_sidebar(ui);
             });
             __out.textures_delta.clear();
@@ -819,8 +811,6 @@ fn test_gui_sidebar_outline_full_row_hover_and_single_click_jump() {
         };
         {
             let mut __out = ctx.run_ui(raw_input, |ui| {
-                #[allow(unused_variables)]
-                let ctx = &ui.ctx().clone();
                 gui.render_sidebar(ui);
             });
             __out.textures_delta.clear();
@@ -896,8 +886,6 @@ fn test_gui_sidebar_scroll_does_not_scroll_editor() {
         };
         let _ = {
             let mut __out = ctx.run_ui(raw_input, |ui| {
-                #[allow(unused_variables)]
-                let ctx = &ui.ctx().clone();
                 gui.render_sidebar(ui);
                 gui.render_central_panel(ui);
             });

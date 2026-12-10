@@ -143,7 +143,6 @@ fn test_help_modal_defaults_to_doubled_width() {
         };
         let _ = {
             let mut __out = ctx.run_ui(raw_input, |ui| {
-                #[allow(unused_variables)]
                 let ctx = &ui.ctx().clone();
                 gui.render_modals(ctx);
             });
@@ -194,7 +193,6 @@ fn test_gui_cmd_exec_dialog_renders_and_isolates_input() {
     };
     let _ = {
         let mut __out = ctx.run_ui(raw_input, |ui| {
-            #[allow(unused_variables)]
             let ctx = &ui.ctx().clone();
             gui.render_modals(ctx);
         });
@@ -247,7 +245,6 @@ fn test_gui_and_tui_help_markdown_preview_toggle() {
     let ctx = egui::Context::default();
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
             let ctx = &ui.ctx().clone();
             gui.render_modals(ctx);
         });
@@ -259,7 +256,6 @@ fn test_gui_and_tui_help_markdown_preview_toggle() {
     assert!(!gui.core.help_markdown_preview);
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
             let ctx = &ui.ctx().clone();
             gui.render_modals(ctx);
         });
@@ -314,7 +310,6 @@ fn test_gui_preview_modal_keyboard_scroll_and_pdf_export() {
     let ctx = egui::Context::default();
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
             let ctx = &ui.ctx().clone();
             gui.render_modals(ctx);
         });
@@ -337,7 +332,6 @@ fn test_gui_preview_modal_keyboard_scroll_and_pdf_export() {
     assert_eq!(gui.core.preview_scroll, 10);
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
             let ctx = &ui.ctx().clone();
             gui.render_modals(ctx);
         });
@@ -402,7 +396,6 @@ fn test_gui_preview_modal_width_configuration_and_rewrap() {
     let ctx = egui::Context::default();
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
             let ctx = &ui.ctx().clone();
             gui.render_modals(ctx);
         });
@@ -425,7 +418,6 @@ fn test_gui_preview_modal_width_configuration_and_rewrap() {
     // GUI 再描画がパニックせず通ること
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
             let ctx = &ui.ctx().clone();
             gui.render_modals(ctx);
         });
@@ -470,8 +462,6 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
     let ctx = egui::Context::default();
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
-            let ctx = &ui.ctx().clone();
             gui.render_central_panel(ui);
         });
         __out.textures_delta.clear();
@@ -493,8 +483,6 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
                 ..Default::default()
             },
             |ui| {
-                #[allow(unused_variables)]
-                let ctx = &ui.ctx().clone();
                 gui.render_central_panel(ui);
             },
         );
@@ -518,8 +506,6 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
                 ..Default::default()
             },
             |ui| {
-                #[allow(unused_variables)]
-                let ctx = &ui.ctx().clone();
                 gui.render_central_panel(ui);
             },
         );
@@ -543,8 +529,6 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
                 ..Default::default()
             },
             |ui| {
-                #[allow(unused_variables)]
-                let ctx = &ui.ctx().clone();
                 gui.render_central_panel(ui);
             },
         );
@@ -568,8 +552,6 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
                 ..Default::default()
             },
             |ui| {
-                #[allow(unused_variables)]
-                let ctx = &ui.ctx().clone();
                 gui.render_central_panel(ui);
             },
         );
@@ -632,7 +614,6 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
     assert!(!gui.core.outline_focus);
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
             let ctx = &ui.ctx().clone();
             gui.render_modals(ctx);
         });
@@ -676,7 +657,6 @@ fn test_gui_batch_b_config_sync_shortcuts_and_ro_protection() {
     let ctx = egui::Context::default();
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
             let ctx = &ui.ctx().clone();
             gui.apply_dialog_config(ctx);
         });
@@ -789,8 +769,6 @@ fn test_gui_batch_c_fold_ime_list_csv_and_minimap_parity() {
     let ctx = egui::Context::default();
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
-            let ctx = &ui.ctx().clone();
             gui.render_central_panel(ui);
         });
         __out.textures_delta.clear();
@@ -817,8 +795,6 @@ fn test_gui_batch_c_fold_ime_list_csv_and_minimap_parity() {
                 ..Default::default()
             },
             |ui| {
-                #[allow(unused_variables)]
-                let ctx = &ui.ctx().clone();
                 gui.render_central_panel(ui);
             },
         );
@@ -837,8 +813,6 @@ fn test_gui_batch_c_fold_ime_list_csv_and_minimap_parity() {
                 ..Default::default()
             },
             |ui| {
-                #[allow(unused_variables)]
-                let ctx = &ui.ctx().clone();
                 gui.render_central_panel(ui);
             },
         );
@@ -852,8 +826,6 @@ fn test_gui_batch_c_fold_ime_list_csv_and_minimap_parity() {
     assert_eq!(gui.core.mode(), ViMode::CommandLine);
     let output = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
-            let ctx = &ui.ctx().clone();
             gui.render_bottom_panel(ui);
             gui.render_central_panel(ui);
         });
@@ -896,8 +868,6 @@ fn test_gui_batch_c_fold_ime_list_csv_and_minimap_parity() {
     let mut tab_gui = ViviviGuiApp::from_core(tab_app);
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
-            let ctx = &ui.ctx().clone();
             tab_gui.render_central_panel(ui);
             tab_gui.render_bottom_panel(ui);
         });
@@ -912,8 +882,6 @@ fn test_gui_batch_c_fold_ime_list_csv_and_minimap_parity() {
     tab_gui.core.cursor.pos = vivivi_core::CursorPosition::new(1, 3);
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
-            let ctx = &ui.ctx().clone();
             tab_gui.render_central_panel(ui);
         });
         __out.textures_delta.clear();
@@ -925,8 +893,6 @@ fn test_gui_batch_c_fold_ime_list_csv_and_minimap_parity() {
     tab_gui.core.is_large_file_mode = true;
     let _ = {
         let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            #[allow(unused_variables)]
-            let ctx = &ui.ctx().clone();
             tab_gui.render_central_panel(ui);
         });
         __out.textures_delta.clear();

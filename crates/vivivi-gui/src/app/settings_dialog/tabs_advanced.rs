@@ -86,8 +86,10 @@ impl ViviviGuiApp {
             "文字削除時の物理重力落下アニメーション (Particles / OpenViVi演出)",
         );
         ui.label(
-            egui::RichText::new("  ※Normalモードでの 'x' や削除時に、文字が物理演算で落下します。")
-                .color(pal.fg_dimmed),
+            egui::RichText::new(
+                "  ※ Normalモードでの 'x' や削除時に、文字が物理演算で落下します。",
+            )
+            .color(pal.fg_dimmed),
         );
 
         ui.add_space(5.0);
@@ -102,7 +104,7 @@ impl ViviviGuiApp {
         );
         ui.label(
             egui::RichText::new(
-                "  ※キー入力やアニメーションがない待機時のCPU消費をゼロに抑えます。",
+                "  ※ キー入力やアニメーションがない待機時のCPU消費をゼロに抑えます。",
             )
             .color(pal.fg_dimmed),
         );
@@ -119,7 +121,7 @@ impl ViviviGuiApp {
         );
         ui.label(
             egui::RichText::new(
-                "  ※Esc で Normal モードへ戻ると IME は自動 OFF になります。ON の場合、次回編集時に前回の日本語入力状態を復帰します。",
+                "  ※ Esc で Normal モードへ戻ると IME は自動 OFF になります。ON の場合、次回編集時に前回の日本語入力状態を復帰します。",
             )
             .color(pal.fg_dimmed),
         );

@@ -511,7 +511,7 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
 ## 8. Windows Explorer Integration & Auto-Update Hardening (From 2026-12-08 Notes)
 
 ### ✨ Features & Enhancements
-- [ ] **Toggleable Windows Explorer Integration from Settings UI**
+- [x] **Toggleable Windows Explorer Integration from Settings UI** (Implemented in `shell_integration.rs`: hybrid "Open with Vivivi" & "Open with" app registration, folder context menu, SendTo shortcut, and folder CLI launch handling)
   - **"Open with Vivivi" (Context Menu)**:
     - Register under `HKCU\Software\Classes` (`*\shell\OpenWithVivivi`, `Directory\shell\OpenWithVivivi`, `Directory\Background\shell\OpenWithVivivi`) so it can be toggled without administrator privileges (UAC), using a crate such as `winreg`
     - Set `Icon` to the executable's embedded icon (`"<exe_path>",0`) and `command` to `"<exe_path>" "%1"` (`"%V"` for directory background)
@@ -545,6 +545,62 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
     - Preserve open files/tabs or CLI arguments across restart
   - **End-to-End Verification**:
     - Establish a real-environment E2E verification workflow (local mock server or test release) covering check → download → SHA-256 verification → swap → restart → `.old` cleanup
+
+- [ ] **Zed-Style Git Integration (Status Coloring, Gutter Diffs & Hunk Preview)**
+  - **Backend Engine (`git` CLI-based, Async Updates)**:
+    - Avoid heavy native dependencies (`git2`); invoke `git rev-parse --abbrev-ref HEAD`, `git status --porcelain=v1 -z`, and `git show HEAD:<rel_path>` asynchronously on background threads (on startup, save, and tab switch)
+    - Compute real-time line-by-line diffs between cached `HEAD` text and the active `GapBuffer` in memory with zero UI lag
+  - **Phase 1 (Visual Foundation)**:
+    - Color-code sidebar file tree entries and tab bar items (Modified: amber/yellow, Untracked: green, `.gitignore`: dimmed, status badges `M`/`U`)
+    - Render Git diff vertical bars in the left editor gutter (Added: green, Modified: blue/yellow, Deleted: red marker; both GUI and TUI)
+    - Display current branch name and diff summary (e.g., `🔀 main (+12 -3)`) in the status bar
+  - **Phase 2 (Diff Inspection & Navigation)**:
+    - Jump between diff hunks with `]c` / `[c`
+    - Inspect before/after hunk diffs (red/green highlights) via gutter click or `:gitdiff` / `:hunk` popup/preview
+  - **Phase 3 (Optional Basic Git Actions)**:
+    - Per-hunk revert and lightweight staging (`git add`)
+
+- [ ] **AI API-Powered Translation & Summarization (Tooltip, Markdown Preview & Save)**
+  - **Backend Architecture (Pluggable Providers via Existing `ureq`)**:
+    - Standardize on **AI APIs (Gemini API / OpenAI-compatible API)** to handle both translation and summarization with high accuracy, while supporting **local LLMs (Ollama / LM Studio)** through the same interface
+    - Configure `endpoint`, `model`, and `api_key_env` (environment variable reference only; no raw keys) in `config.toml`, running requests asynchronously on background threads
+    - Support chunked processing for large documents and clearly indicate the active target (local vs. cloud)
+  - **Phase 1 (Selection Translation Tooltip)**:
+    - Trigger translation from character/line selection (Visual / VisualLine) via shortcut (e.g., `Alt+T`) or context menu
+    - Display results in a floating tooltip reusing the LSP hover popup mechanism (`⏳ Translating...` spinner, copy button, dismiss on `Esc` or cursor move)
+  - **Phase 2 (Full-Document Translation / Summarization & Save)**:
+    - Run `:translate` / `:summarize` (or via `Tools` menu) and render results in the existing Markdown preview modal
+    - Add **Save to file (`s`)** and **Open in new tab (`t`)** actions directly inside the preview modal
+  - **Phase 3 (UX Enhancements)**:
+    - Streaming output, target language toggle (JA ⇄ EN), and context menu integration
+
+- [ ] **[On Hold] Headless `vivivi` Invocation from AI Agents (CLI Subcommands / MCP Server)**
+  - **Overview**: Leverage the headless design of `vivivi-core` / `vivivi-modes` so external AI agents can invoke `vivivi`'s text-processing engines as tools (currently on hold)
+  - **Potential Use Cases**:
+    - Reliable charset/newline detection and safe conversion (e.g., `vivivi --detect-encoding <file>`)
+    - Headless Markdown-to-A4 PDF export (e.g., `vivivi --export-pdf in.md out.pdf`)
+    - Exposing Tree-sitter outline extraction, inline CSV alignment, and ToDo scanning via CLI or MCP
+
+- [ ] **[On Hold] Integration of Companion Tools (MyNkf / MyMsg / MyTree) into `vivivi`**
+  - **MyNkf Integration (Batch Encoding & Newline Conversion)**: Combine with `vivivi-core`'s encoding detection to support directory-wide batch charset/newline conversion (e.g., `:nkf`) directly inside `vivivi`
+  - **MyMsg Integration (Outlook `.msg` Viewer)**: Open `.msg` files via D&D or "Open with Vivivi" to inspect subject, sender, body, and attachments cleanly without launching Outlook (pairs well with future AI summarization)
+  - **MyTree Integration (Enhanced Tree View)**: Reuse `MyTree`'s fast, feature-rich directory tree engine for `vivivi`'s sidebar and tree views
+
+- [ ] **Mermaid Diagram Rendering in Markdown Preview (Lazy Execution, Native Painter + Optional CLI)**
+  - **Zero Startup Impact**:
+    - Run lazily only when Markdown preview encounters a ```` ```mermaid ```` block, and cache rendered outputs by content hash to keep startup and editing instant
+  - **Primary Mode (Native Rust + `egui::Painter`)**:
+    - Lightweight, zero-dependency, offline renderer starting with the most common diagram types (`flowchart` / `graph` / `sequenceDiagram`)
+  - **Optional Full-Spec Mode (`mmdc` CLI Integration)**:
+    - When `mmdc` (mermaid-cli) is available on the user's system, optionally render full Mermaid syntax to PNG/SVG on a background thread with caching
+
+- [ ] **Background `cargo check` / Diagnostics Integration (On Hold / Deferred)**
+  - **Policy**: Deferred for now to preserve fast startup, low CPU/memory footprint, and avoid `target/` lock contention; use manual `:! cargo check` when needed
+  - **Future Design**: Opt-in setting (default OFF), triggered asynchronously on file save, feeding warnings/errors into gutter markers and Quickfix navigation
+
+- [ ] **Integrated Terminal Pane (Under Consideration)**
+  - **Evaluation**: Weigh startup speed, binary size, and maintenance cost of Windows ConPTY (`portable-pty`) + VT100 emulation against external terminals and `:!` command execution
+  - **Proposed Design**: Collapsible bottom panel (e.g., toggle with `` Ctrl+` ``) with **lazy shell initialization on first open** so normal editor startup speed remains unaffected
 
 
 

@@ -168,8 +168,13 @@ pub fn fetch_latest_release_from_github(config: &UpdateConfig) -> Result<Release
     );
 
     let user_agent = format!("moult-update/{}", env!("CARGO_PKG_VERSION"));
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(30)))
+        .build()
+        .into();
 
-    let mut response = ureq::get(&url)
+    let mut response = agent
+        .get(&url)
         .header("User-Agent", &user_agent)
         .header("Accept", "application/vnd.github.v3+json")
         .call()

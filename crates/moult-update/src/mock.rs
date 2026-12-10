@@ -71,11 +71,12 @@ impl MockReleaseBuilder {
         let zip_bytes = fs::read(&zip_path).unwrap();
         let mut hasher = Sha256::new();
         hasher.update(&zip_bytes);
-        let sha256_hash: String = hasher
-            .finalize()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
+        let digest = hasher.finalize();
+        let mut sha256_hash = String::with_capacity(digest.len() * 2);
+        for b in digest {
+            use std::fmt::Write as _;
+            let _ = write!(&mut sha256_hash, "{b:02x}");
+        }
 
         let sha256_filename = format!("{}.sha256", zip_name);
         let sha256_content = format!("{}  {}\n", sha256_hash, zip_name);

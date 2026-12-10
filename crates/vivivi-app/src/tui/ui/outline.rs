@@ -61,7 +61,8 @@ pub fn render_outline(frame: &mut Frame, app: &App, area: Rect) {
             }
         };
 
-        let content = format!("{}{}{}", indent, prefix, item.title);
+        let sanitized_title = sanitize_tui_outline_title(&item.title);
+        let content = format!("{}{}{}", indent, prefix, sanitized_title);
         lines.push(Line::from(Span::styled(content, style)));
     }
 
@@ -81,4 +82,27 @@ pub fn render_outline(frame: &mut Frame, app: &App, area: Rect) {
 
     let paragraph = Paragraph::new(lines).block(block).scroll((scroll_y, 0));
     frame.render_widget(paragraph, area);
+}
+
+/// TUI 描画時に `unicode-width` とターミナル実表示幅のズレを引き起こす
+/// 異体字セレクタ（`U+FE0F` / `U+FE0E`）を除去します。
+fn sanitize_tui_outline_title(title: &str) -> String {
+    title
+        .chars()
+        .filter(|&c| !matches!(c, '\u{FE0F}' | '\u{FE0E}'))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sanitize_tui_outline_title;
+
+    #[test]
+    fn test_sanitize_tui_outline_title_strips_variation_selectors() {
+        // 🏗️ (U+1F3D7 + U+FE0F) から U+FE0F が除去されること
+        let raw = "\u{1F3D7}\u{FE0F} クレート構成";
+        let sanitized = sanitize_tui_outline_title(raw);
+        assert!(!sanitized.contains('\u{FE0F}'));
+        assert_eq!(sanitized, "\u{1F3D7} クレート構成");
+    }
 }

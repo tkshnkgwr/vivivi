@@ -43,12 +43,14 @@ fn main() -> eframe::Result {
         );
         return Ok(());
     }
-    let file_args: Vec<PathBuf> = args
+    let raw_path_args: Vec<PathBuf> = args
         .iter()
         .skip(1)
         .filter(|a| !a.starts_with('-'))
         .map(PathBuf::from)
         .collect();
+    let initial_folder_opt: Option<PathBuf> = raw_path_args.iter().find(|p| p.is_dir()).cloned();
+    let file_args: Vec<PathBuf> = raw_path_args.into_iter().filter(|p| !p.is_dir()).collect();
 
     let (initial_text, file_path_opt, encoding, newline) = if let Some(path) = file_args.first() {
         if path.is_file() {
@@ -139,6 +141,9 @@ fn main() -> eframe::Result {
             let mut app = ViviviGuiApp::new(core_app, cc);
             app.active_theme = theme;
             app.window_state = window_state;
+            if let Some(dir) = initial_folder_opt {
+                app.open_folder_path(dir);
+            }
             Ok(Box::new(app))
         }),
     );

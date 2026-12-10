@@ -4,6 +4,43 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.3.0] - 2026-12-10
+
+### Added
+- **Windows Explorer Integration (`shell_integration.rs`) & Settings UI Toggles**:
+  - Added UAC-free (per-user `HKCU` / `SendTo`) Windows Explorer integration toggles under the Settings dialog's "1. General" tab.
+  - **File Context Menu & "Open with" (Hybrid)**: Registers/unregisters "Open with Vivivi" and Windows 11 "Open with" (`Applications\vivivi-gui.exe` + `OpenWithList`) for `SystemFileAssociations\text` and 34 core text/development extensions.
+  - **Folder Context Menu & CLI Folder Launch**: Supports opening folders from Explorer context menus directly as the sidebar workspace directory.
+  - **"Send to" (SendTo) Menu**: Creates/removes `%APPDATA%\Microsoft\Windows\SendTo\Vivivi.lnk` for batch multi-file opening across tabs.
+
+### Changed
+- **Documentation & Bilingual Sync**:
+  - Added a top-level Specification Lineage Summary table and per-subsection lineage labels across all 75 sub-specifications in `docs/{ja,en}/SPECIFICATION.md`, unifying `ViVi3` / `ViVi4` naming.
+  - Standardized note prefix formatting (`※ `) in the GUI Settings dialog.
+
+---
+
+## [1.2.0] - 2026-12-10
+
+### Added
+- **Extension-Aware Emoji Icons in GUI File Tree & Tab Bar**:
+  - Leveraging `egui 0.38`'s `system_fonts` fallback, displays file-name and extension-specific emoji icons (e.g., `Cargo.toml`, `README`, `.rs`, `.py`, `.ts`, `.md`, `.json`, `.csv`) across the sidebar file tree and top tab bar.
+
+### Changed
+- **Full Workspace Dependency Modernization**:
+  - Migrated `eframe` / `egui` from `0.31` to `0.38` (explicit `glow` backend, new `App::ui`, `Panel`, `MenuBar`, `IMEOutput`, and `DroppedFileHandle` APIs).
+  - Updated `ratatui` (`0.30`), `crossterm` (`0.29`), `tree-sitter` (`0.27`), `toml` (`1.2`), `rfd` (`0.18`), `criterion` (`0.8`), `ureq` (`3.6` with explicit global timeouts), `zip` (`9.9`), and `sha2` (`0.11`).
+
+### Fixed
+- **TUI Outline Border Misalignment on Variation-Selector Emoji**:
+  - Sanitized `U+FE0F` / `U+FE0E` variation selectors in TUI outline titles to prevent 1-cell border misalignment caused by width discrepancies between `unicode-width` and terminal emulators.
+- **GUI Settings Category Icon Alignment**:
+  - Unified the "2. Appearance" icon from monochrome `☼` to color emoji `🎨` so all category labels align vertically.
+- **Code & Doc Hygiene**:
+  - Fixed `cargo doc` broken intra-doc link warnings (`PrintOptions`) and cleaned up redundant `#[allow(unused_variables)]` attributes in GUI integration tests.
+
+---
+
 ## [1.1.2] - 2026-12-08
 
 ### Fixed

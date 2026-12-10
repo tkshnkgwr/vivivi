@@ -2,11 +2,25 @@
 
 This document defines all functional specifications, data structures, algorithms, and editing modes for `vivivi`.
 
+## 🏷️ Specification Lineage Summary
+
+`vivivi` is built with deep respect for **ViVi (ViVi3/ViVi4)** by Nobuhide Tsuda, **OpenViVi**, and **Vim / Gvim**, faithfully inheriting their core design philosophy and power tools while modernizing and extending them in Rust. Below is the lineage breakdown across all **75** sub-specifications in this document (**52 items / ~69%** inherit directly from the ViVi / OpenViVi / Vim & Gvim lineage):
+
+| Lineage Category                              |  Count |    Share | Representative Specifications                                                  |
+| :-------------------------------------------- | -----: | -------: | :----------------------------------------------------------------------------- |
+| **ViVi3/ViVi4 Base**                          |     24 |    32.0% | Inline CSV/TSV, Migemo search, Expr substitute, Box calc, Filer, DiffLog, etc. |
+| **OpenViVi Base**                             |     11 |    14.7% | GapBuffer, UndoMgr, Vi engine, Gutter markers, Gravity-drop animation, etc.    |
+| **OpenViVi & ViVi Common**                    |      9 |    12.0% | Unicode Keisen auto-join, Outline, Multi-tab, VisualBlock, Swap recovery, etc. |
+| **Vim / Gvim Base (incl. ViVi Common)**       |      2 |     2.7% | Split windows (`:split`/`Ctrl-w`), Search highlight (`:noh`), etc. (+2 below)  |
+| **Inherited (ViVi/OpenViVi/Gvim) + Original** |      6 |     8.0% | Persistent Undo, Invisibles, PDF export, External process, 4-pane GUI, etc.    |
+| **vivivi Original**                           |     23 |    30.7% | Tree-sitter 18 langs, TOML config/themes, Cloud-resilient tree, Auto-update    |
+| **Total**                                     | **75** | **100%** | —                                                                              |
+
 ---
 
 ## 1. Text Buffer & Undo/Redo Specifications (OpenViVi Base)
 
-### 1.1 GapBuffer (`GapBuffer<T>`)
+### 1.1 GapBuffer (`GapBuffer<T>` / OpenViVi Base)
 Text editing exhibits strong **locality of editing** — users repeatedly type or delete characters at the current cursor position.
 
 Inserting into a conventional continuous array (`Vec<T>`) costs $O(N)$ due to element shifting.
@@ -43,7 +57,7 @@ The buffer consists of pre-gap data, the empty gap, and post-gap data.
 
 ---
 
-### 1.2 Undo Manager (`UndoMgr`)
+### 1.2 Undo Manager (`UndoMgr` / OpenViVi Base)
 Provides natural, intuitive undo/redo functionality for Vi editing through three mechanisms:
 
 ```mermaid
@@ -91,7 +105,7 @@ Each operation generates its inverse action upon undo:
 
 ## 2. Vi Engine Specifications (OpenViVi Base)
 
-### 2.1 Modes
+### 2.1 Modes (OpenViVi Base)
 - **Normal Mode**: Standard vi navigation and command execution.
 - **Insert Mode**: Regular text insertion. `Escape` returns to Normal.
 - **Replace Mode**: Character overwriting.
@@ -102,10 +116,10 @@ Each operation generates its inverse action upon undo:
 
 ---
 
-## 3. Inline CSV/TSV Mode Specifications (ViVi 4 Base)
+## 3. Inline CSV/TSV Mode Specifications (ViVi4 Base)
 - **Display Specifications**:
   - Automatically calculates column widths and aligns cells inline (auto-synchronized on file open, `:csv` / `:tsv` toggle, and buffer edits).
-  - **GUI ViVi 4-Style Grid View (`csv_grid.rs`)**: Displays a top column ruler synchronized with horizontal scrolling and renders inactive rows with theme-aware alternating zebra backgrounds, horizontal/vertical cell grid lines (hiding raw commas), and right-aligned numeric / left-aligned text cells.
+  - **GUI ViVi4-Style Grid View (`csv_grid.rs`)**: Displays a top column ruler synchronized with horizontal scrolling and renders inactive rows with theme-aware alternating zebra backgrounds, horizontal/vertical cell grid lines (hiding raw commas), and right-aligned numeric / left-aligned text cells.
   - Hides enclosing quotes (`"` / `'`) in display for readability.
   - **Active Line**: Cursor line shows raw text with quotes for accurate editing.
   - **Header Lines**: Recognizes custom header indicator (e.g. `#`) to format table headers.
@@ -118,7 +132,7 @@ Each operation generates its inverse action upon undo:
 
 ---
 
-## 4. Box Drawing (Keisen) Mode Specifications (OpenViVi Base)
+## 4. Box Drawing (Keisen) Mode Specifications (OpenViVi/ViVi4 Base)
 - **Operations**:
   - `F5` / `:keisen`: Toggle keisen mode.
   - `Ctrl + Arrow keys` / `Alt + Arrow keys`: Draw box lines with automatic junction joining (automatically expands lines downward).
@@ -128,16 +142,16 @@ Each operation generates its inverse action upon undo:
   - Bitmask state tracking for Unicode box characters (U+2500 - U+254B).
   - Automatically selects correct cross, T-junction, or corner characters (`┼`, `├`, `┬`, `┴`, `┤`).
   - Geometric corner-joining eliminates dangling stubs on closed rectangular paths (`┌`, `┐`, `└`, `┘`).
-- **Keisen Protected Edit Specifications (ViVi 3 / ViVi 4 Lineage)**:
+- **Keisen Protected Edit Specifications (ViVi3/ViVi4 Lineage)**:
   - While typing inside a box frame (`│ ... │`), trailing whitespace on the current line is automatically removed to keep the right border intact (1 space for ASCII, 2 spaces for full-width characters).
   - Deleting text inside boxes—via `Backspace`/`Delete` in Insert mode or `x`/`X` in Normal mode—automatically pads spaces to maintain border positions.
   - Box internal text alignment via `:align left`, `:align center`, `:align right`.
 
 ---
 
-## 5. Character Conversion & Box Numeric Calculations
+## 5. Character Conversion & Box Numeric Calculations (ViVi4 Base)
 
-### 5.1 Batch Character Conversion (`conv.rs`)
+### 5.1 Batch Character Conversion (`conv.rs` / OpenViVi & ViVi4 Base)
 High-speed bijective and unidirectional conversions across full-width, half-width, kana, and case formats:
 
 | Conversion Type                      | Ex Commands               | Description                                                    |
@@ -150,16 +164,16 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 | Half-width Katakana $\to$ Full-width | `:zenkata`, `:%zenkata`   | Composes half-width kana + voice marks into single full glyphs |
 | Uppercase / Lowercase Conversion     | `:toupper`, `:tolower`    | Case conversion across ASCII and Unicode text                  |
 
-### 5.2 Box Selection Numeric Calculations (`calc.rs`)
+### 5.2 Box Selection Numeric Calculations (`calc.rs` / ViVi3/ViVi4 Base)
 - **Operations**: Select a visual block (`Ctrl-v`) containing numbers and execute `:calc`, `:sum`, or `:total`.
 - **Parsing**: Extracts integers, negative numbers, decimals, and comma-separated floats (`1,000.50`).
 - **Metrics**: Computes count, sum, arithmetic average, and sample standard deviation, reporting on the status line and copying results to the clipboard.
 
 ---
 
-## 6. Advanced Navigation, Search & Layout
+## 6. Advanced Navigation, Search & Layout (ViVi3/ViVi4 / OpenViVi Base)
 
-### 6.1 Romaji Japanese Search (Migemo / `g/`)
+### 6.1 Romaji Japanese Search (Migemo / `g/` / ViVi3/ViVi4 Base)
 - **Specification**: Incremental search for Japanese Kanji, Kana, and symbols directly via Romaji queries without toggling IME.
 - **Built-in Clean MIT Dictionary**:
   - Embedded `builtin_mit_dict.txt` compiled via `include_str!`, ensuring complete licensing safety (MIT License) with zero external GPL dependencies in binary distributions.
@@ -178,11 +192,11 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - Official download site: [https://github.com/skk-dev/dict](https://github.com/skk-dev/dict) (Recommends `SKK-JISYO.L`).
 - **Commands**: Normal mode `g/` prompt, `:migemo <query>` / `:m <query>` ex commands, and synchronized viewport follow.
 
-### 6.2 Symbol Outline Pane (`F2`, `F8`, `:outline`)
+### 6.2 Symbol Outline Pane (`F2`, `F8`, `:outline` / OpenViVi & ViVi4 Base)
 - **Specification**: Extracts Markdown headers (`#`), Rust items (`fn`, `struct`, `impl`), C/C++, and Python symbols.
 - **UI & Controls**: Toggle via `F2`, `F8`, or `:outline`. Focus automatically transfers to the outline tree upon opening (`j`/`k` to select, `Enter` to jump). Press `Tab` or `Esc` to toggle focus between outline tree and editor buffer.
 
-### 6.3 Multi-Window Splits (`Ctrl-w`, `:split`, `:vsplit`)
+### 6.3 Multi-Window Splits (`Ctrl-w`, `:split`, `:vsplit` / ViVi & Gvim Base)
 - **Specification**: Independent viewports maintaining separate cursor positions and vertical/horizontal scroll offsets without unwanted sync.
 - **Vim-Compatible Nested Split Tree (`WindowTreeNode`)**:
   - Binary tree representation (`WindowTreeNode::Leaf` / `Split`) allows complex nested splits (e.g. splitting the bottom pane horizontally or vertically without mutating top panes).
@@ -191,28 +205,28 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - Focus Navigation: Geometric nearest-neighbor via `Ctrl-w h/j/k/l` (Left, Down, Up, Right) or cycling via `Ctrl-w w`
   - Close / Maximize: `Ctrl-w c` / `:close` / `:q`, `Ctrl-w o` / `:only`
 
-### 6.4 Horizontal Scrolling for Long Lines
+### 6.4 Horizontal Scrolling for Long Lines (OpenViVi Base)
 - **Specification**: Automatically scrolls viewport left and right to follow cursor movements and `$` line-end motions on lines exceeding screen width.
 - **Visual Column Metrics**: Accurately computes display widths for ASCII (1), East Asian Wide characters (2), and Tab stops (4) via `UnicodeWidthChar`, clipping characters safely at the window boundary.
 
 ---
 
-## 7. Signature ViVi Editing Assists
+## 7. Signature ViVi Editing Assists (ViVi3/ViVi4 Base)
 
-### 7.1 Text Alignment (`align.rs`)
+### 7.1 Text Alignment (`align.rs` / ViVi3/ViVi4 Base)
 - **Command**: `:align <target>` (e.g., `:align =`, `:align :`, `:align //`)
 - Aligns columns vertically across selected lines (or whole buffer) on the first occurrence of `target`.
 - Preserves unmatched lines and computes visual character display width for precise padding.
 
-### 7.2 Renumbering (`renumber.rs`)
+### 7.2 Renumbering (`renumber.rs` / ViVi3/ViVi4 Base)
 - **Command**: `:renumber [start] [step]` / `:renum [start] [step]` (default: 1, 1)
 - Identifies numbered lists (`1.`, `2)`, `(1)`, `[1]`) and renumbers sequences sequentially while retaining existing indent depths and delimiters.
 
-### 7.3 Batch Head/Tail String Insertion (`line_edit.rs`)
+### 7.3 Batch Head/Tail String Insertion (`line_edit.rs` / ViVi4 Base)
 - **Commands**: `:insbeg <str>`, `:insend <str>`, `:begend <beg> <end>`
 - Inserts prefixes (after indentation, skipping blanks) and suffixes across lines simultaneously.
 
-### 7.4 Expression Substitute (`expr_subst.rs` / ViVi 3 / ViVi 4 Compatible)
+### 7.4 Expression Substitute (`expr_subst.rs` / ViVi3/ViVi4 Compatible)
 - **Commands**: `:s/pattern/expression/e`, `:%s/pattern/expression/e`
 - Dynamically parses and evaluates replacement strings as arithmetic or scripting expressions:
   - Arithmetic operators: `+`, `-`, `*`, `/`, `%` with parenthesized grouping `(...)`.
@@ -225,32 +239,32 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ---
 
-## 8. High-Speed Input & Macro Assistance
+## 8. High-Speed Input & Macro Assistance (ViVi3/ViVi4 Base)
 
-### 8.1 Dynamic Word Completion (dabbrev / `Ctrl-l`, `Ctrl-m`)
+### 8.1 Dynamic Word Completion (dabbrev / `Ctrl-l`, `Ctrl-m` / ViVi3/ViVi4 Base)
 - Scans current buffer backward and forward to cyclically complete words matching typed prefix.
 
-### 8.2 Static Abbreviation Expansion (abbrev / `Ctrl-;`, `Alt-;`, `F4`, `:abbrev`)
+### 8.2 Static Abbreviation Expansion (abbrev / `Ctrl-;`, `Alt-;`, `F4`, `:abbrev` / ViVi3/ViVi4 Base)
 - Expands short identifiers (`fn`, `struct`, `hw`) into full code snippets.
 - Supports `:abbrev <key> <val>` registration and external dictionary text files.
 
-### 8.3 Dynamic Macro (Masui Repeat / `Alt-m`, `Ctrl-Alt-m`, `:dmacro`)
+### 8.3 Dynamic Macro (Masui Repeat / `Alt-m`, `Ctrl-Alt-m`, `:dmacro` / ViVi3/ViVi4 Base)
 - Automatically detects recurring keystroke patterns (XX) in recent typing history without prior manual recording.
 - Replays the detected editing action immediately upon pressing `Alt-m`.
 
-### 8.4 Lexical Edit Prediction (LexEdit / `Ctrl-j`, `:lexedit`)
+### 8.4 Lexical Edit Prediction (LexEdit / `Ctrl-j`, `:lexedit` / ViVi4 Base)
 - Records word-level substitutions and infers subsequent edits on analogous symbols using prefix/suffix rules.
 
-### 8.5 Zen-Coding (Emmet) Expansion (`Ctrl-,`, `Alt-,`, `:zen`)
+### 8.5 Zen-Coding (Emmet) Expansion (`Ctrl-,`, `Alt-,`, `:zen` / ViVi4 Base)
 - Expands shorthand HTML tags (`table>tr>td*3`, `div#main.row`) into nested, formatted HTML trees.
 
-### 8.6 Keyboard Macro Record & Playback (`Ctrl-Alt-r`, `Ctrl-Alt-p`, `F9`, `F10`, `:macro`)
+### 8.6 Keyboard Macro Record & Playback (`Ctrl-Alt-r`, `Ctrl-Alt-p`, `F9`, `F10`, `:macro` / OpenViVi & ViVi Base)
 - Records keystrokes across Normal, Insert, and Command modes; replays them instantly.
 - Interoperable with Vi register macros (`qa` ... `q`, `@a`).
 
 ---
 
-## 9. AI Integration Architecture (`:ai`)
+## 9. AI Integration Architecture (`:ai` / vivivi Original)
 
 - **Zero-Latency Principle**: Non-blocking asynchronous worker engine ensuring zero typing latency.
 - **Local-First & Pluggable**: Native Ollama / llama.cpp support with cloud API hooks (Gemini, Claude, OpenAI).
@@ -259,9 +273,9 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ---
 
-## 10. ViVi-Exclusive Vi Command Extensions & Navigation (ViVi 3 / ViVi 4 Compatible)
+## 10. ViVi-Exclusive Vi Command Extensions & Navigation (ViVi3/ViVi4 Compatible)
 
-### 10.1 fFtT Full-width Character Matching (`fftt.rs` / ViVi 3 / ViVi 4 Compatible)
+### 10.1 fFtT Full-width Character Matching (`fftt.rs` / ViVi3/ViVi4 Compatible)
 - **Commands**: `f<char>`, `F<char>`, `t<char>`, `T<char>`, `;`, `,`
 - Typing ASCII characters (alphanumeric, brackets `()`, `[]`, `{}`, punctuation `:` , `!`) automatically matches both half-width and full-width Japanese equivalents (`（）`, `［］`, `｛｝`, `：`, `！`).
 - Supports operator motions such as `df)` or `ct]`.
@@ -273,19 +287,19 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - `g<`: Prefix match on word under cursor forward.
 - `g=`: Suffix match on word under cursor forward.
 
-### 10.3 Numeric / Alphabet Increment & Decrement & Boolean Toggle (ViVi 3 / ViVi 4 Compatible)
+### 10.3 Numeric / Alphabet Increment & Decrement & Boolean Toggle (ViVi3/ViVi4 Compatible)
 - **Commands**: `#+`, `##`, `#-`, `#!`
 - `#+` / `##`: Increment number under cursor (`+1`) or advance alphabet (`a` $\to$ `b`, `z` $\to$ `a`).
 - `#-`: Decrement number under cursor (`-1`) or reverse alphabet (`b` $\to$ `a`, `a` $\to$ `z`).
 - `#!`: Toggle boolean identifier under cursor (`true` ⇄ `false`, `True` ⇄ `False`, `yes` ⇄ `no`, `on` ⇄ `off`).
 
-### 10.4 Last Edit Location / Line Jump & Line Replication (ViVi 3 / ViVi 4 Compatible)
+### 10.4 Last Edit Location / Line Jump & Line Replication (ViVi3/ViVi4 Compatible)
 - **Commands**: `@`, `'@`, `` `@ ``, `=<char>`
 - `@`: Instantly jump back to the exact character position of the most recent text modification.
 - `'@` / `` `@ ``: Jump to the beginning of the line where the most recent edit occurred.
 - `=<char>`: Replicate characters from the line above starting at the current column up to `<char>` (or newline).
 
-### 10.5 Global Marks (ViVi 3 / ViVi 4 Compatible)
+### 10.5 Global Marks (ViVi3/ViVi4 Compatible)
 - **Commands**: `ma` - `mz`, `mA` - `mZ`, `'a`, `` `a ``, `:marks`
 - `ma` - `mz`: Set local buffer mark.
 - `mA` - `mZ`: Set global workspace mark preserving file path.
@@ -300,9 +314,9 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ---
 
-## 11. Tool Features & File Management Specification (ViVi 3 / ViVi 4 Compatible)
+## 11. Tool Features & File Management Specification (ViVi3/ViVi4 Compatible)
 
-### 11.1 Persistent Undo (`undo.rs`, `buffer.rs`)
+### 11.1 Persistent Undo (`undo.rs`, `buffer.rs` / Gvim Base & vivivi Original)
 - **Overview**: Preserves full undo/redo transaction history across editor sessions or file reloads.
 - **Storage Location**: `.<filename>.undofile` in the same directory as the target file.
 - **Format**: Lightweight, zero-dependency plain-text format with escape sequence handling (`INSERT <pos> <text>`, `DELETE <pos> <text>`, `BLOCK_START`, `BLOCK_END`).
@@ -311,7 +325,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - Automatically discovered and loaded upon file open.
   - Manual commands: `:undofile save [path]`, `:undofile load [path]`.
 
-### 11.2 Text Difference & Revision History (DIFF & DiffLog / `diff.rs`, `difflog.rs`)
+### 11.2 Text Difference & Revision History (`diff.rs`, `difflog.rs` / ViVi3/ViVi4 Base)
 - **Diff Engine (`diff.rs`)**:
   - High-accuracy line diff based on Longest Common Subsequence (LCS) algorithm.
   - **Prefix / Suffix Pre-Stripping Optimization**: Pre-strips common leading and trailing identical lines in $O(N)$ time, isolating the LCS dynamic programming matrix strictly to modified blocks and dramatically accelerating large-file comparisons.
@@ -326,7 +340,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
     - `:difflog restore <generation>`: Sequentially apply patches from initial revision to completely restore past file state.
     - `:blame`: Trace per-line last-modified revisions and timestamps (lightweight blame). Overhauled unified diff patch-added line (`+`) tracking logic to compensate for line offset shifts accurately.
 
-### 11.3 Template Auto-Loading (`template.rs`)
+### 11.3 Template Auto-Loading (`template.rs` / ViVi3/ViVi4 Base)
 - **Specification**:
   - When opening a non-existent new file, automatically searches for `.template.<ext>` in the target directory and parent hierarchy.
   - Expands macro variables into initial buffer content:
@@ -338,13 +352,13 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
     - `%UserName%`: System login username
     - `%Cursor%`: Initial cursor position after loading
 
-### 11.4 In-Code ToDo Extractor (`todo.rs`)
+### 11.4 In-Code ToDo Extractor (`todo.rs` / ViVi4 Base)
 - **Commands**: `:todo [dir]`, `:undone [dir]`
 - **Specification**:
   - Recursively scans the current buffer or target directory for tags (`TODO`, `FIXME`, `BUG`, `UNDONE`, `HACK`, `NOTE`, `XXX`).
   - Outputs a structured list (filename, line number, tag, description) accessible via QuickFix navigation.
 
-### 11.5 Code Folding (`folding.rs`)
+### 11.5 Code Folding (`folding.rs` / ViVi3/ViVi4 Base)
 - **Specification**:
   - Analyzes indentation hierarchy (2/4 spaces or tabs) to detect parent and nested block boundaries.
   - Collapses child blocks and replaces them with summary preview lines (`... (+N lines)`).
@@ -357,13 +371,13 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - `z<lvl>`: Fold all blocks deeper than specified indentation level `<lvl>`.
   - `:fold <toggle|close|open|all|none>`
 
-### 11.6 Fast Project Grep Search (`grep.rs`)
+### 11.6 Fast Project Grep Search (`grep.rs` / OpenViVi & ViVi Base)
 - **Commands**: `:grep <pattern> [dir]`, `:cnext` / `:cn`, `:cprev` / `:cp`
 - **Specification**:
   - Scans project files using regex patterns, skipping ignore directories (`.git`, `target`, `node_modules`, `dist`, `build`) and binary files.
   - Maintains an active search session navigable via `:cnext` / `:cprev`.
 
-### 11.7 2-Pane Directory Browser (Filer / `filer.rs`)
+### 11.7 2-Pane Directory Browser (Filer / `filer.rs` / ViVi3/ViVi4 Base)
 - **Commands**: `:filer [path]`
 - **Specification**:
   - Dual independent directory navigation panes.
@@ -377,13 +391,13 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
     - `m`: Move selected items to target directory in opposite pane.
     - `d`: Delete selected items.
 
-### 11.8 Project Management & Batch Tags Generation (`project.rs`)
+### 11.8 Project Management & Batch Tags Generation (`project.rs` / ViVi3/ViVi4 Base)
 - **Commands**: `:maketags [dir]`
 - **Specification**:
   - Traverses workspace files, performs AST symbol parsing (functions, structs, traits, modules), and outputs ctags-compatible `tags` files.
   - Accurately captures visibility and async modifiers such as `async fn`, `pub(crate) fn`, and `pub(super) fn`.
 
-### 11.9 Print Preview & Standalone PDF Export (`print.rs`)
+### 11.9 Print Preview & Standalone PDF Export (`print.rs` / ViVi3/ViVi4 Base & vivivi Original)
 - **Commands**: `:preview [width]` / `:print [width]`, `:pdf [path]`
 - **Specification**:
   - **Print Preview**: Standard A4 pagination (60 lines/page, 40–240 columns with default 80, line numbers, header with filename, footer with page numbers). Rendered in TUI/GUI modals with vertical/horizontal scroll (`j`/`k`, `d`/`u`, `g`/`G`), live width adjustment (`-`/`+`, `[`/`]`, and GUI numeric/preset controls), and `p` for PDF export. Includes safety guards against infinite pagination loops and OOM when `lines_per_page <= 4`.
@@ -391,9 +405,9 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ---
 
-## 12. TUI/UX Editing & Visual Assistance Specifications (Phase 4.6)
+## 12. TUI/UX Editing & Visual Assistance Specifications (OpenViVi Base / vivivi Original)
 
-### 12.1 Line Change Markers in Gutter (`gutter.rs`)
+### 12.1 Line Change Markers in Gutter (`gutter.rs` / OpenViVi Base)
 - **Overview**: An OpenViVi visual editing aid that highlights modified lines in real-time within the leftmost gutter column (line number margin).
 - **Marker Types**:
   - **Modified (Unsaved / Yellow `▌`)**: Lines where text has been inserted, replaced, or deleted since the last save (or file load).
@@ -402,7 +416,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - **Algorithm**:
   - Tracks line-level modifications through `TextBuffer` Undo stack states and `save_point` snapshots.
 
-### 12.2 Recent Files & Favorite Files (`recent.rs`)
+### 12.2 Recent Files & Favorite Files (`recent.rs` / OpenViVi Base)
 - **Overview**: Persistent tracking of recently accessed files and customizable favorites.
 - **Storage**: `%USERPROFILE%\.vivivi\recent_files.json`.
 - **Keys & Commands**:
@@ -415,7 +429,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - `Enter`: Open selected file in active buffer.
   - `Esc` / `q`: Close modal dialog.
 
-### 12.3 Invisible / Whitespace Character Visualization (`invisible.rs`)
+### 12.3 Invisible / Whitespace Character Visualization (`invisible.rs` / Gvim Base & vivivi Original)
 - **Overview**: Prevents indentation errors and full-width Japanese space confusion during code editing.
 - **Commands**:
   - `:set list`: Enable invisible character rendering.
@@ -427,7 +441,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - **EOL marker**: Displayed as a dollar sign (`$`) or return symbol.
   - **Trailing spaces**: Highlighted with warning colors or underline.
 
-### 12.4 Search Match Highlighting
+### 12.4 Search Match Highlighting (ViVi & Gvim Base)
 - **Overview**: Real-time visual highlight for all pattern matches in the visible viewport when searching with `/` or `?`.
 - **Navigation & Controls**:
   - `n` / `N`: Jump to next / previous match.
@@ -435,7 +449,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - `:set hls` / `:set hlsearch`: Search highlights permanently ON.
   - `:set nohls` / `:set nohlsearch`: Search highlights permanently OFF.
 
-### 12.5 Mode-Synchronized Terminal Cursor Shapes
+### 12.5 Mode-Synchronized Terminal Cursor Shapes (vivivi Original)
 - **Overview**: Dynamically changes the terminal cursor shape using standard DECSCUSR ANSI escape sequences matching the active Vi mode.
 - **Modes and Shapes**:
   - **Normal / Visual Mode**: Steady Block cursor (`\x1b[2 q` / █)
@@ -444,9 +458,9 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ---
 
-## 13. Testing & Documentation Conventions
+## 13. Testing & Documentation Conventions (vivivi Original)
 
-### 13.1 Testing Architecture (`tests/` vs `src/`)
+### 13.1 Testing Architecture (`tests/` vs `src/` / vivivi Original)
 - **Public API Integration Tests (`tests/*.rs`)**:
   - Black-box verification from external crate perspective using only `pub` APIs.
   - Validates cross-module interactions, realistic multi-step workflows, and end-to-end scenarios.
@@ -454,7 +468,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - White-box verification focused purely on private/internal helper logic, edge cases, and internal state invariants.
   - Prevents production source file bloat by migrating public API tests to `tests/`.
 
-### 13.2 Rustdoc Documentation Standard
+### 13.2 Rustdoc Documentation Standard (vivivi Original)
 - **Natural Language Descriptions**: Comprehensive Japanese explanations covering context, invariants, and side effects rather than trivial signature restatements.
 - **Mandatory Sections**:
   1. **One-line summary**: Purpose of the type or function.
@@ -465,9 +479,9 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ---
 
-## 14. Advanced Power Tools & Hardening Specifications (Phase 4.8)
+## 14. Advanced Power Tools & Hardening Specifications (OpenViVi/ViVi Base / vivivi Original)
 
-### 14.1 Multi-Tab Buffer Management (`TabPage`, Tab Bar UI)
+### 14.1 Multi-Tab Buffer Management (`TabPage`, Tab Bar UI / OpenViVi & ViVi Base)
 - **Data Structure**: `TabPage` encapsulates per-tab active buffer ID, recursive window tree (`WindowTreeNode`), cursor position, and scroll offsets.
 - **Tab Bar UI**: Automatically drawn at the top line when tab count $\ge 2$. Active tab is highlighted; unsaved modified buffers display a `[+]` badge.
 - **State Synchronization**: `sync_active_tab_state` persists active editor states to the tab before switching, and `load_tab_state` restores target tab states, ensuring complete isolation across tabs.
@@ -478,13 +492,13 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - **Multi-File CLI Startup**:
   - `vivivi [OPTIONS] [FILE...]` and `vivivi-gui [OPTIONS] [FILE...]` open each specified file in its own tab and activate the first tab. Passing `-R` applies read-only mode to all opened tabs.
 
-### 14.2 Visual Block Column Operations (`VisualBlock`)
+### 14.2 Visual Block Column Operations (`VisualBlock` / OpenViVi & ViVi Base)
 - **Column-wise Manipulation**: Operates on rectangular regions across multiple lines selected via `Ctrl-v`.
 - **Prepend (`I`) & Append (`A`)**: Batch text insertion at the left or right column boundary across all selected lines. Short lines are auto-padded with spaces.
 - **Replace (`c`) & Fill (`r`)**: Column replacement with arbitrary text or uniform fill with a single character.
 - **Delete (`d`, `x`)**: Columnar deletion shifting trailing characters leftward uniformly.
 
-### 14.3 Configuration File & Customization (`config.toml`)
+### 14.3 Configuration File & Customization (`config.toml` / vivivi Original)
 - **Location**: `%USERPROFILE%\.vivivi\config.toml` (or `~/.vivivi/config.toml`).
 - **Configuration Schema (6 Core Categories)**:
   - `[general]`: `default_encoding`, `default_fileformat`, `clipboard`, `crash_recovery`, `check_update`
@@ -495,7 +509,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - `[keymap.normal]`, `[keymap.insert]`, `[keymap.visual]`: Custom key remapping tables
 - **Dynamic Reload & Set**: `:source` (or `:so`, `:config`) reloads settings from disk on the fly, and `:mkvivivirc` (`:wconfig`) explicitly persists in-memory changes. Runtime toggling via `:set` / `:se` for line numbers (`:se nu` / `:se nonu`), line wrapping (`:se wrap` / `:se nowrap`), tabstop, clipboard, etc., with `?` status queries.
 
-### 14.4 Encoding Auto-Detection, Reload & Line Ending Format Specifications
+### 14.4 Encoding Auto-Detection, Reload & Line Ending Format Specifications (OpenViVi & ViVi Base)
 - **Ultra-Fast Early Encoding Detection (`detect_encoding`)**:
   - **BOM Early Return**: Identifies UTF-8 BOM (`EF BB BF`), UTF-16LE (`FF FE`), and UTF-16BE (`FE FF`) on initial bytes.
   - **UTF-8 Validity Verification**: Leverages SIMD-accelerated `std::str::from_utf8`. Valid UTF-8 resolves immediately.
@@ -510,38 +524,38 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - **Target Save Encoding (`:set fenc=<enc>`)**: Specify destination encoding on next save.
 - **Line Ending Format (`:set ff=unix|dos|mac`)**: Convert newline convention between LF, CRLF, and CR on save (`:set ff?` queries format).
 
-### 14.5 Crash Recovery & Auto-Save Swap Files (.swp)
+### 14.5 Crash Recovery & Auto-Save Swap Files (.swp / OpenViVi & ViVi Base)
 - **Swap Creation**: Creates hidden `.<filename>.swp` in the same directory for modified buffers.
 - **Periodic Checkpoints**: Automatically writes buffer snapshots every 20 keystrokes and on `Esc` (return to Normal mode).
 - **Recovery Workflow**: Detects uncleaned swap files on startup, emits status warning, and restores buffer content via `:recover` (`:swap` inspects metadata).
 - **Safe Cleanup**: Swap files are automatically deleted upon successful `:w` save or clean exit.
 
-### 14.6 System Clipboard Integration
+### 14.6 System Clipboard Integration (OpenViVi & ViVi Base)
 - **Trait Abstraction**: UI-independent `ClipboardProvider` trait defined in `vivivi-vi`.
 - **Provider Implementation**: `SystemClipboard` leveraging `arboard` in `vivivi-app`.
 - **Register Binding**: Transparent synchronization between `"+` / `"*` registers and the OS system clipboard. Unnamed register sync available via `:set clipboard=unnamed`.
 
-### 14.7 Syntax Highlighting Expansion (20 Languages / 18 Tree-sitter Languages)
+### 14.7 Syntax Highlighting Expansion (20 Languages / 18 Tree-sitter Languages / vivivi Original)
 - **Supported Languages (20 total)**: Rust, C/C++, Python, JavaScript/TypeScript, JSON, Markdown, SQL, PL/SQL, Java, HTML, Bash, Go, Ruby, TOML, PowerShell, YAML, XML, Windows Batch (`.bat`, `.cmd`), Hosts (`hosts`, `*.hosts`), and Cron (`crontab`, `crontab.*`, `*.cron`, `*.crontab`, `/etc/cron.d/*`). Manual `:set ft=<lang>` switching supports all languages including `java`, `plsql`, `hosts`, and `cron`.
 - **Tree-sitter AST Highlighting (18 languages)**: All 18 programming/markup/config languages (excluding Hosts and Cron) use AST-based syntax highlighting, smart selection, and incremental diff parsing (`parse_incremental`).
 - **Dedicated Tokenizers & Status Bar**: Dedicated line tokenizers for Hosts (IP, canonical hostname, aliases, comments) and Cron (comments, env assignments, `@daily` specials, 5-field schedules, command portions), with automatic status bar language badges.
 
 ---
 
-## 15. Native Desktop GUI Architecture Specifications (Phase 5 / `vivivi-gui`)
+## 15. Native Desktop GUI Architecture Specifications (`vivivi-gui` / OpenViVi Base / vivivi Original)
 
-### 15.1 Shared Headless Library Foundation (`vivivi-app` `[lib]`)
+### 15.1 Shared Headless Library Foundation (`vivivi-app` `[lib]` / vivivi Original)
 - **Decoupled Core**: `vivivi-app` is structured as both a shared library (`vivivi_app`) and the TUI binary (`vivivi`), exposing the complete editor session state ([`App`]), multi-tab pages ([`TabPage`]), recursive split window tree ([`WindowTreeNode`]), configuration ([`EditorConfig`]), and key/Ex command dispatchers independent of the rendering backend.
 - **Frontend-Agnostic Primitives**: Abstracts terminal types into [`LogicalRect`] and [`AppKeyEvent`], enabling 100% shared window geometry navigation (`Ctrl-W h/j/k/l`) and Vi state transitions across TUI and GUI.
 
-### 15.2 Visual Theme & Font Loader (`theme.rs`, `fonts.rs`)
+### 15.2 Visual Theme & Font Loader (`theme.rs`, `fonts.rs` / vivivi Original)
 - **Tokyo Night 3-Tier Contrast Visuals**:
   - Avoids harsh pitch black (`#000000`) in favor of a 3-tier dark palette: Editor Canvas (`#1A1B26`), Side Panels & Command Line (`#16161E`), and Statusline & Active Tab (`#292E42`).
   - Eliminates noisy widget borders (`Stroke::NONE`) and applies uniform `2.0px` flat-design corner rounding (editor cursor rounding is independently configurable via `cursor_corner_radius`, defaulting to `0.0px`).
 - **PlemolJP Priority Font Loader**:
   - Scans executable-relative `fonts/`, working directory `fonts/`, user font directory (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`), and system fonts (`C:\Windows\Fonts`) to load `PlemolJP` first, with multi-stage fallback to `BIZ UD Gothic`, `Consolas`, and `Meiryo` for a strict 2:1 CJK/ASCII monospaced grid.
 
-### 15.3 4-Pane Layout & Custom `ui.painter()` Rendering (`app/panels/`, `app/canvas/`)
+### 15.3 4-Pane Layout & Custom `ui.painter()` Rendering (`app/panels/`, `app/canvas/` / OpenViVi Base & vivivi Original)
 - **4-Pane Workspace**:
   1. `TopBottomPanel::top`: Menu bar (File / Edit / View / Mode / Tools / Help) and interactive multi-tab bar (`+` new tab button & tab switching).
   2. `SidePanel::left`: Collapsible left sidebar switching between `Files` (Zed-style indented & collapsible File Explorer with isolated wheel scrolling, `..` parent traversal & directory navigation) and `Outline` (symbol tree with one-click line jump).
@@ -553,13 +567,13 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - Uses `ui.painter()` to render visible line numbers, gutter change markers (yellow unsaved / green saved), code folding placeholders, CSV column alignment, invisible characters & full-width space highlights, matching parentheses, visual selections, search matches, and underlined inline IME preedit text.
   - Draws mode-aware or explicitly configured cursors (`CursorShape`: `auto`/`block`/`beam`/`underline`) with adjustable corner radius (`cursor_corner_radius`, default `0.0px`) and updates `ctx.output_mut(|o| o.ime = ...)` every frame with the exact screen cursor rectangle.
 
-### 15.4 Gravity-Drop Deletion Animation & 0% CPU Hybrid Control (`particles.rs`)
+### 15.4 Gravity-Drop Deletion Animation & 0% CPU Hybrid Control (`particles.rs` / OpenViVi Base)
 - **2D Physics Particles (`ParticleManager`)**:
   - Detects character and line deletions (`x`, `dd`, `dw`, `Backspace`), spawning `Particle` instances at the deleted glyph screen coordinates with initial scatter velocity, `720.0 px/s²` gravity, and a `0.5s` fade-out lifetime.
 - **0% CPU Reactive Idle Loop**:
   - Calls `ctx.request_repaint()` strictly while `particles.is_active()` is `true`. Once all particles fade out after 0.5 seconds, repaint requests cease and `egui` returns to reactive event-waiting mode (`0% CPU` usage while idle).
 
-### 15.5 Rendering Performance Optimizations, Caching & GUI Robustness
+### 15.5 Rendering Performance Optimizations, Caching & GUI Robustness (vivivi Original)
 - **Syntax Token Line Cache (`token_cache`)**:
   - Eliminates redundant syntax tokenization per frame by introducing a per-line cache indexed by line number and text hash, minimizing rendering latency during typing.
 - **Zero-Allocation Painter Buffer Reuse**:
@@ -571,15 +585,15 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ---
 
-## 16. Configuration Infrastructure, Themes & Modal Settings Specifications (Phase 5 Expansion)
+## 16. Configuration Infrastructure, Themes & Modal Settings Specifications (vivivi Original)
 
-### 16.1 External TOML Themes & 5 Built-in Presets (`theme.rs`)
+### 16.1 External TOML Themes & 5 Built-in Presets (`theme.rs` / vivivi Original)
 - **Theme Data Model (`Theme`, `ThemeColor`)**:
   - Defines a 24-bit RGB TrueColor color model managing color properties across editor canvas, sidebars, statusline, line numbers, cursor, and lexical syntax tokens (keywords, types, strings, numbers, comments, symbols).
 - **5 Standard Presets**:
   - `TokyoNight`: High-contrast dark theme based on modern navy blue with cyan and magenta accents.
   - `OpenViVi`: Classic dark theme paying homage to OpenViVi (Qt).
-  - `ViViClassic`: Vintage retro styling inspired by Windows 9x/2000 era ViVi 3/4.
+  - `ViViClassic`: Vintage retro styling inspired by Windows 9x/2000 era ViVi3/4.
   - `ViviviDark`: Clean, eye-friendly neutral dark theme.
   - `ViviviLight`: High-visibility daylight light theme.
 - **TOML Decoupling & Bootstrap**:
@@ -587,7 +601,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - Automatically deploys bundled standard themes into `%USERPROFILE%\.vivivi\themes\` upon first run.
   - Supports live switching via `:colorscheme <name>` (or `:colo <name>`) and GUI/TUI settings dialogs.
 
-### 16.2 6-Category Configuration Schema & Ephemeral Mutation Rule (`config.rs`, `settings.rs`)
+### 16.2 6-Category Configuration Schema & Ephemeral Mutation Rule (`config.rs`, `settings.rs` / vivivi Original)
 - **6 Core Categories (`AppConfig`)**:
   1. `[general]`: System clipboard integration, auto-save interval, and update check settings.
   2. `[appearance]`: Color theme, line numbers, relative numbers, line wrap, minimap, particle drops, and gutter markers.
@@ -600,7 +614,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - To persist the active in-memory configuration to disk, users explicitly run **`:mkvivivirc [path]`** (or `:wconfig`).
   - To reload configuration live from disk, users run **`:source [path]`** (or `:so`).
 
-### 16.3 Coexistence of Windows-Style Editing and Modal Vi Commands (`windows_keys.rs`)
+### 16.3 Coexistence of Windows-Style Editing and Modal Vi Commands (`windows_keys.rs` / vivivi Original)
 - **Hybrid Input Handling**:
   - `Shift + Arrow keys (←/→/↑/↓)`: Anchors at cursor and seamlessly initiates Visual mode, expanding/shrinking selection intuitively across all modes.
   - `Ctrl+C`: Copies (yanks) visual selection to OS clipboard and safely resets to Normal mode.
@@ -610,7 +624,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - `Ctrl+Z` / `Ctrl+Y`: Undo and Redo across Insert and Normal modes.
   - `Ctrl+S`: Instant buffer write (`:w`).
 
-### 16.4 Selected Text Execution, Process Piping & Execution Dialog (`process.rs`, `tools.rs`)
+### 16.4 Selected Text Execution, Process Piping & Execution Dialog (`process.rs`, `tools.rs` / ViVi4 Base & vivivi Original)
 - **Partial Execution & Process Piping**:
   - `App::execute_selected_text()` / `App::pipe_selected_text()`: Passes selected text directly to the OS shell (`cmd /C` or `sh -c`) for execution, or pipes selection to an external process via stdin, replacing or inserting stdout into the buffer.
 - **Ex Command Integration**:
@@ -621,7 +635,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - **External Command Execution Dialog (`cmdExecDlg` / `:cmdexec`, `:cmd`)**:
   - Floating dialog allowing users to enter shell commands interactively, choosing execution mode ("Run only", "Read into buffer `:r !`", or "Filter range `:[range]!`").
 
-### 16.5 GUI / TUI Preferences Dialog Specifications (`settings_dialog/`, `settings.rs`)
+### 16.5 GUI / TUI Preferences Dialog Specifications (`settings_dialog/`, `settings.rs` / vivivi Original)
 - **GUI Preferences Dialog (`920x640` fixed, left category pane `236px`)**:
   - Dimmed modal backdrop and 100% editor input blocking.
   - 2-pane layout separating the `236px` fixed 6-category sidebar from interactive controls.
@@ -633,7 +647,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - Navigate with `j` / `k`, toggle options or cycle values with `Space` / `Enter` (live editor reflection).
   - Save to `%USERPROFILE%\.vivivi\config.toml` with `s`, dismiss modal with `Esc` / `q`.
 
-### 16.6 Window State Persistence & Multi-Monitor Off-Screen Safeguard (`window_state.rs`)
+### 16.6 Window State Persistence & Multi-Monitor Off-Screen Safeguard (`window_state.rs` / vivivi Original)
 - **State Tracking**: Automatically tracks and persists window position (X, Y), size (width, height), and maximized state to `%USERPROFILE%\.vivivi\cache\window_state.json` upon exit.
 - **Off-Screen Safeguard**:
   - Checks intersection with virtual screen rectangles (`SM_XVIRTUALSCREEN`, `SM_CXVIRTUALSCREEN`).
@@ -641,9 +655,9 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ---
 
-## 17. Trailing Whitespace Trimming Specification (`:trim`, ViVi 4 Parity)
+## 17. Trailing Whitespace Trimming Specification (`:trim`, ViVi4 Parity)
 
-### 17.1 Overview & Target Characters
+### 17.1 Overview & Target Characters (ViVi4 Base)
 - **Functional Overview**:
   Scans all lines across the buffer (or a designated range / visual selection) and strips trailing whitespace.
 - **Target Characters**:
@@ -657,14 +671,14 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - `:'<,'>trim`: Trims within the active visual line range.
   - `:[start],[end]trim`: Trims within the specified line range (e.g., `:10,25trim`).
 
-### 17.2 Transactional Undo & Feedback
+### 17.2 Transactional Undo & Feedback (OpenViVi Base)
 - **Strict Undo Atomicity**:
   All line modifications are contained within a single `UndoMgr` transaction block, allowing an immediate rollback with a single `u` keystroke.
 - **Status Feedback**:
   - On modifications: `Trim: {N} line(s) trimmed (total: {Total} lines)`
   - When clean: `Trim: No trailing whitespace detected`
 
-### 17.3 Trim On Save (`trim_on_save`)
+### 17.3 Trim On Save (`trim_on_save` / vivivi Original)
 - **Configuration Key**: `AppConfig.editing.trim_on_save` (`[editing]` boolean, default: `false`)
 - **Interactive Commands**:
   - `:set trim` or `:set trim_on_save`: Enables automated trimming on buffer write.
@@ -673,9 +687,9 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ---
 
-## 18. Asynchronous Cloud-Resilient Sidebar File Explorer Specification (`async_tree.rs`, ViVi 4 / Modern Extension)
+## 18. Asynchronous Cloud-Resilient Sidebar File Explorer Specification (`async_tree.rs` / ViVi4 Base / vivivi Original)
 
-### 18.1 Cloud Sync & Network Drive Fault Tolerance
+### 18.1 Cloud Sync & Network Drive Fault Tolerance (vivivi Original)
 - **100% Non-Blocking Main UI Thread**:
   Scanning directories across OneDrive, Dropbox, Google Drive, Box, or enterprise SMB/NFS/WebDAV shares offloads `std::fs::read_dir` to background worker threads over `mpsc` channels, preventing main UI thread locks.
 - **I/O Timeout & Graceful Degradation**:
@@ -685,15 +699,15 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - **Reparse Point / Cloud Placeholder Protection**:
   Inspects `symlink_metadata` and Windows reparse attributes (`FILE_ATTRIBUTE_REPARSE_POINT`) to avoid triggering unintentional bulk hydration of online-only files.
 
-### 18.2 Keyboard & Command Integration
+### 18.2 Keyboard & Command Integration (ViVi4 Base)
 - **Sidebar Toggle**:
   - Ex commands `:tree`, `:explore`, `:Explore` or `Ctrl+e` shortcut toggle sidebar visibility seamlessly in both GUI and TUI.
 
 ---
 
-## 19. Project Visualizer Graph Specification (`visualize.rs`, ViVi 4 Parity)
+## 19. Project Visualizer Graph Specification (`visualize.rs`, ViVi4 Parity)
 
-### 19.1 Force-Directed Physics Simulation
+### 19.1 Force-Directed Physics Simulation (ViVi4 Base)
 - **Overview**:
   Parses project source files (nodes) and dependency relationships (edges: `use crate::...`, `mod ...;`, `#include`, Markdown links), simulating their spatial layout using a 2D physics model on `CentralPanel`.
 - **Force Equations**:
@@ -703,7 +717,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - **0% Idle CPU Hybrid Loop**:
   Automatically puts physics calculations to sleep and halts `ctx.request_repaint()` once total kinetic energy drops below the convergence threshold.
 
-### 19.2 Visual Encoding & Interactivity
+### 19.2 Visual Encoding & Interactivity (ViVi4 Base & vivivi Original)
 - **Node Size (Radius)**: Logarithmic scaling based on file size in bytes (14px to 36px).
 - **Node Color**:
   - Edit freshness: Recently modified files glow in high-contrast accent colors (Tokyo Night Cyan / Gold).
@@ -717,9 +731,9 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ---
 
-## 20. Application Icon & Visual Identity Specification (`assets/icons/`)
+## 20. Application Icon & Visual Identity Specification (`assets/icons/` / vivivi Original)
 
-### 20.1 Design Concept: "Neo-Triple V (Dynamic Asymmetric Neon)"
+### 20.1 Design Concept: "Neo-Triple V" (vivivi Original)
 - **Symbol Geometry**:
   - Three sharp chevrons (the letter "V") in an offset, layered neon structure.
   - Symbolizes the project name "vivivi" (V-V-V), ultra-fast editing performance, and multi-layered architecture (tabs, window splits, project graph).
@@ -727,13 +741,13 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - Vibrant cyan (`#7dcfff`), neon purple (`#bb9af7`), and sunset orange (`#ff9e64`) glows.
   - Set against a deep titanium navy background (`#1a1b26`), providing high contrast and clarity even at 16x16 / 32x32 system tray dimensions.
 
-### 20.2 Asset Architecture (`assets/icons/`)
+### 20.2 Asset Architecture (`assets/icons/` / vivivi Original)
 - `icon.png`: 1024x1024 high-resolution master PNG.
 - `icon_{size}x{size}.png`: Standalone PNG files for 16x16, 24x24, 32x32, 48x48, 64x64, 128x128, 256x256, and 512x512.
 - `icon.ico`: Multi-size Windows ICO container encapsulating 16x16, 24x24, 32x32, 48x48, 64x64, 128x128, and 256x256 resolutions.
 - `icon_256.rgba`: 256x256 raw RGBA binary stream (262,144 bytes) for zero-cost instant runtime GUI window icon mapping.
 
-### 20.3 Integration Specification
+### 20.3 Integration Specification (vivivi Original)
 - **GUI Window & Taskbar (`vivivi-gui`)**:
   - Bound via `egui::ViewportBuilder::with_icon` using 256x256 RGBA data, providing official branding in window headers and OS taskbars.
 - **Windows Executable (`.exe`) PE Resource Embedding**:
@@ -741,9 +755,9 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ---
 
-## 21. AntiGravity-Style Auto-Update & Synchronized Pair Binary Swap Specification (`moult-update`, Phase 5)
+## 21. AntiGravity-Style Auto-Update & Synchronized Pair Binary Swap Specification (`moult-update` / vivivi Original)
 
-### 21.1 Core Architecture & Design Philosophy
+### 21.1 Core Architecture & Design Philosophy (vivivi Original)
 - **Reusable Independent Crate (`crates/moult-update`)**:
   - Designed as an application-agnostic, standalone library free of `vivivi`-specific domain logic. Directly reusable across any custom Rust applications (CLI/GUI/TUI) via `moult-update = { git = "...", ... }` or path dependencies.
   - Named after the biological process of shedding an exoskeleton ("moult" + "update"), symbolizing an active process shedding its old shell and cleanly emerging as the updated binary.
@@ -755,7 +769,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - Distributes a unified archive (`vivivi-windows-x86_64.zip`) containing both `vivivi-gui.exe` (GUI) and `vivivi.exe` (TUI).
   - Updating from either frontend atomically upgrades both executables simultaneously, eliminating version drift across the CLI and GUI tools.
 
-### 21.2 Network & Verification Architecture (`moult_update::check`, `moult_update::download`)
+### 21.2 Network & Verification Architecture (`moult_update::check`, `moult_update::download` / vivivi Original)
 - **Lightweight HTTP Client (`ureq`)**:
   - Avoids heavyweight asynchronous runtimes (tokio) by using minimal synchronous `ureq` running inside dedicated background worker threads (`std::thread::Builder`).
   - Checks GitHub Releases API (`/releases/latest`) and compares `tag_name` with `CARGO_PKG_VERSION` via `semver`.
@@ -764,7 +778,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - Verifies SHA-256 checksums prior to binary deployment.
   - Safely extracts into an isolated temporary folder (`%TEMP%\vivivi_update\`).
 
-### 21.3 Windows In-place Rename & Swap Mechanism (`moult_update::swap`)
+### 21.3 Windows In-place Rename & Swap Mechanism (`moult_update::swap` / vivivi Original)
 - **Bypassing OS File Locks (Rename & Swap)**:
   1. Rename running active binary (e.g. `vivivi-gui.exe`) to `vivivi-gui.exe.old` (permitted by Windows kernel).
   2. Copy extracted new executable to the canonical path (`vivivi-gui.exe`).
@@ -774,7 +788,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - **Startup Cleanup (`moult_update::cleanup`)**:
   - At the very beginning of `main()`, locate and silently purge any lingering `*.old` binaries.
 
-### 21.4 User Interface & Ex Commands
+### 21.4 User Interface & Ex Commands (vivivi Original)
 - **GUI Frontend (`vivivi-gui`)**:
   - Live statusline progress indicator (`🔄 v0.9.15 (45%)`) and restart pill (`✨ v0.9.15 Ready [Restart]`).
   - Settings dialog General tab manual check button and automated check toggle.
@@ -785,5 +799,5 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - `:update` / `:upgrade`: Download and prepare deployment.
   - `:restart`: Execute binary swap and restart into latest version.
 
-### 21.5 Testability & Mock Architecture (`moult_update::mock`)
+### 21.5 Testability & Mock Architecture (`moult_update::mock` / vivivi Original)
 - Full in-memory and local temporary directory test fixtures ensuring complete coverage of query, download, swap, and cleanup cycles without external network calls.

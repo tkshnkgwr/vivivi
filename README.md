@@ -6,7 +6,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Rust 2024](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](https://www.rust-lang.org)
-[![Version](https://img.shields.io/badge/version-v1.0.3-brightgreen.svg)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v1.3.0-brightgreen.svg)](Cargo.toml)
 [![Platform](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://github.com/tkshnkgwr/vivivi)
 
 [English](./README.md) | [日本語](./README_JA.md)
@@ -27,9 +27,9 @@ It would be a privilege if former ViVi or OpenViVi users find a home here, thoug
 * **Development Approach**:  
   The Rust implementation is developed in active collaboration with AI (Gemini). As I am relatively new to GitHub and open-source workflows, I appreciate your patience and understanding.
 * **Current Status**:  
-  Official Stable Release (`v1.0.3`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` are implemented and share a unified headless core.
+  Official Stable Release (`v1.3.0`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` (0.38) are implemented and share a unified headless core.
 * **GUI & TUI Dual Architecture**:  
-  Use `vivivi` for ultra-fast terminal/SSH workflows, or launch `vivivi-gui` for a modern Tokyo Night desktop experience with PlemolJP typography, inline Japanese IME, minimap, and gravity-drop deletion animations.
+  Use `vivivi` for ultra-fast terminal/SSH workflows, or launch `vivivi-gui` for a modern Tokyo Night desktop experience with PlemolJP typography, extension-aware emoji icons in the file tree and tab bar, inline Japanese IME, minimap, and gravity-drop deletion animations.
 
 ---
 
@@ -60,6 +60,7 @@ It faithfully ports the core Vi editing mechanics and data structures while inte
   - Tracks save points to accurately restore `is_modified == false`.
 - ⌨️ **Faithful Vi Command Engine & Visual Block Editing**:
   - State machine supporting Normal, Insert, Replace, Visual, VisualLine, VisualBlock, and CommandLine modes.
+  - **Insert Key Toggle**: Vim-compatible `Insert` key toggling between Insert and Replace modes.
   - **Full Visual Block Support**: `Ctrl-v` selection, block yank (`y`), block delete (`d`/`x`), multi-line block insert (`I`/`A` $\to$ `Esc`), and space-padded block paste (`p`/`P`).
   - Full register support (unnamed, named `"a` - `"z`, system clipboard).
 - 🪟 **Split & Multi-Window Views (Gvim-compatible)**:
@@ -67,7 +68,7 @@ It faithfully ports the core Vi editing mechanics and data structures while inte
   - `Ctrl-w` window keybindings (`Ctrl-w w` cycle, `Ctrl-w c` close, `Ctrl-w o` single window).
 - 🌲 **Outline Analysis & Side Pane**:
   - Symbol hierarchy extraction for Markdown headings, Rust, C/C++, and Python.
-  - Toggle with `F8` / `:outline`, navigate with `Ctrl-o` + `j`/`k`, and jump immediately with `Enter`.
+  - Toggle with `F2` / `F8` / `:outline`, switch focus between editor and outline with `Tab` / `Esc`, and jump immediately with `Enter` (with automatic vertical scrolling).
 - 🔤 **Rich Character Conversions**:
   - Batch whole-buffer conversion via ex commands: `:%zenkaku`, `:%hankaku`, `:%hiragana`, `:%katakana` (with automatic voiced mark synthesis).
 - 📊 **Inline CSV/TSV Alignment & Editing (RFC 4180 Compliant)**:

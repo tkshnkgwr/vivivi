@@ -164,12 +164,49 @@ impl ViviviGuiApp {
                     .wrap_mode(egui::TextWrapMode::Wrap),
             );
         }
+
+        if crate::shell_integration::is_supported() {
+            ui.add_space(12.0);
+            ui.separator();
+            ui.add_space(6.0);
+            Self::nowrap_label(
+                ui,
+                egui::RichText::new("Windows エクスプローラー連携").strong(),
+            );
+            ui.add_space(4.0);
+            ui.checkbox(
+                &mut self
+                    .settings_dialog
+                    .shell_integration_draft
+                    .open_file_context_menu,
+                "ファイルの右クリック（「Vivivi で開く」＆「プログラムから開く」）に追加",
+            );
+            ui.checkbox(
+                &mut self
+                    .settings_dialog
+                    .shell_integration_draft
+                    .open_folder_context_menu,
+                "フォルダの右クリックメニューに「Vivivi で開く」を追加",
+            );
+            ui.checkbox(
+                &mut self.settings_dialog.shell_integration_draft.send_to_menu,
+                "「送る (SendTo)」メニューに Vivivi を追加（複数ファイル一括対応）",
+            );
+            ui.add_space(2.0);
+            ui.label(
+                egui::RichText::new(
+                    "  ※ 管理者権限不要（ユーザー領域へ登録）。「適用」または「保存」で反映されます。",
+                )
+                .color(pal.fg_dimmed)
+                .small(),
+            );
+        }
     }
 
     /// 2. 表示・外観 (Appearance)
     pub(super) fn render_category_appearance(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context) {
         let pal = self.palette();
-        ui.heading("☼ 2. 表示・外観設定 (Appearance)");
+        ui.heading("🎨 2. 表示・外観設定 (Appearance)");
         ui.label(
             egui::RichText::new("カラーテーマ、行番号、ガター、およびGUIフォントを設定します。")
                 .color(pal.fg_dimmed),

@@ -77,6 +77,45 @@ impl ViviviGuiApp {
         }
     }
 
+    /// OS の IME へカーソル矩形座標を毎フレーム通知します。
+    fn update_ime_output(
+        &mut self,
+        ctx: &egui::Context,
+        active_cursor_screen_rect: Option<Rect>,
+        line_height: f32,
+    ) {
+        self.last_cursor_rect = active_cursor_screen_rect;
+        let mode = self.core.mode();
+        let should_enable_ime = !self.is_any_modal_open()
+            && (matches!(mode, ViMode::Insert | ViMode::Replace | ViMode::CommandLine)
+                || self.core.is_migemo_search);
+
+        if should_enable_ime {
+            let fallback_rect =
+                Rect::from_min_size(self.last_active_text_origin, Vec2::new(2.0, line_height));
+            let is_cmd_ime = matches!(mode, ViMode::CommandLine) || self.core.is_migemo_search;
+            let cursor_rect = if is_cmd_ime {
+                self.last_cmdline_cursor_rect
+                    .or(active_cursor_screen_rect)
+                    .unwrap_or(fallback_rect)
+            } else {
+                active_cursor_screen_rect.unwrap_or(fallback_rect)
+            };
+            ctx.output_mut(|o| {
+                o.ime = Some(egui::output::IMEOutput {
+                    purpose: egui::IMEPurpose::Normal,
+                    rect: cursor_rect,
+                    cursor_rect,
+                    should_interrupt_composition: false,
+                });
+            });
+        } else {
+            ctx.output_mut(|o| {
+                o.ime = None;
+            });
+        }
+    }
+
     /// 4. 中央エディタ分割ビュー ＆ ミニマップ領域の描画（`ui.painter()` によるカスタム等幅レンダリング）
     pub fn render_central_panel(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
@@ -492,39 +531,7 @@ impl ViviviGuiApp {
                 }
 
                 // 4.5 OS の IME へカーソル矩形座標を毎フレーム通知
-                self.last_cursor_rect = active_cursor_screen_rect;
-                let mode = self.core.mode();
-                let should_enable_ime = !self.is_any_modal_open()
-                    && (matches!(mode, ViMode::Insert | ViMode::Replace | ViMode::CommandLine)
-                        || self.core.is_migemo_search);
-
-                if should_enable_ime {
-                    let fallback_rect = Rect::from_min_size(
-                        self.last_active_text_origin,
-                        Vec2::new(2.0, line_height),
-                    );
-                    let is_cmd_ime =
-                        matches!(mode, ViMode::CommandLine) || self.core.is_migemo_search;
-                    let cursor_rect = if is_cmd_ime {
-                        self.last_cmdline_cursor_rect
-                            .or(active_cursor_screen_rect)
-                            .unwrap_or(fallback_rect)
-                    } else {
-                        active_cursor_screen_rect.unwrap_or(fallback_rect)
-                    };
-                    ctx.output_mut(|o| {
-                        o.ime = Some(egui::output::IMEOutput {
-                            purpose: egui::IMEPurpose::Normal,
-                            rect: cursor_rect,
-                            cursor_rect,
-                            should_interrupt_composition: false,
-                        });
-                    });
-                } else {
-                    ctx.output_mut(|o| {
-                        o.ime = None;
-                    });
-                }
+                self.update_ime_output(ctx, active_cursor_screen_rect, line_height);
 
                 // --- 右端ミニマップ領域 ---
                 if let Some(minimap_rect) = minimap_rect_opt {

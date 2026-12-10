@@ -44,7 +44,7 @@ impl App {
     /// 印刷プレビューおよび PDF 出力で指定可能な最大桁数
     pub const PREVIEW_MAX_COLUMNS: usize = 240;
 
-    /// 現在の印刷プレビュー横幅設定（`preview_columns`）と [`PrintOptions`] を反映した
+    /// 現在の印刷プレビュー横幅設定（`preview_columns`）と `PrintOptions` を反映した
     /// [`vivivi_modes::PrintSettings`] を生成します。
     pub fn current_print_settings(&self) -> vivivi_modes::PrintSettings {
         let mut settings = vivivi_modes::PrintSettings {
@@ -157,7 +157,7 @@ impl App {
         Ok(out_path)
     }
 
-    /// 現在のバッファと [`PrintOptions`] から印刷用 HTML を生成し、OS ネイティブの印刷ダイアログを起動します。
+    /// 現在のバッファと `PrintOptions` から印刷用 HTML を生成し、OS ネイティブの印刷ダイアログを起動します。
     pub fn open_os_print_dialog(&mut self) -> Result<PathBuf, String> {
         let content = self.buffer.to_string();
         let doc_name = self

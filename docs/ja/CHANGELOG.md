@@ -4,6 +4,43 @@
 
 ---
 
+## [1.3.0] - 2026-12-10
+
+### Added
+- **Windows エクスプローラー連携（`shell_integration.rs`）＆ 設定画面 ON/OFF 対応**:
+  - 設定画面「1. 一般 (General)」タブから管理者権限不要（UAC 不要）で ON/OFF できる Windows エクスプローラー連携を実装。
+  - **ファイル右クリック（ハイブリッド方式）**: `SystemFileAssociations\text` および主要開発・文書系拡張子 34種へ「Vivivi で開く」および Windows 11 の「プログラムから開く」（`Applications\vivivi-gui.exe` + `OpenWithList`）を登録・解除。
+  - **フォルダ右クリック ＆ フォルダ起動引数対応**: フォルダ右クリック・背景右クリックからの起動、およびフォルダ引数渡し時のサイドバー自動展開に対応。
+  - **「送る (SendTo)」メニュー**: `%APPDATA%\Microsoft\Windows\SendTo\Vivivi.lnk` の作成・削除に対応（複数ファイルの一括マルチタブ起動に対応）。
+
+### Changed
+- **ドキュメント整備・日英同期**:
+  - `docs/{ja,en}/SPECIFICATION.md` の全 21 章・全 75 サブ仕様に個別ルーツ表記と冒頭ルーツ集計サマリー表を追加し、`ViVi3` / `ViVi4` 表記を統一。
+  - GUI 設定画面内の注記（`※ `）表記を統一。
+
+---
+
+## [1.2.0] - 2026-12-10
+
+### Added
+- **GUI ファイルツリー ＆ タブバーの拡張子別絵文字アイコン対応**:
+  - `egui 0.38` のシステムフォントフォールバック（`system_fonts`）を活用し、`Cargo.toml` / `README` / `.rs` / `.py` / `.ts` / `.md` / `.json` / `.csv` 等のファイル名・拡張子に応じた絵文字アイコンをサイドバーおよびタブバーに表示。
+
+### Changed
+- **ワークスペース全体の依存クレート最新化**:
+  - `eframe` / `egui` を `0.31` → `0.38`（`glow` バックエンド明示指定・新 `App::ui` / `Panel` / `MenuBar` / `IMEOutput` / `DroppedFileHandle` API 移行）へ刷新。
+  - `ratatui` (`0.30`)、`crossterm` (`0.29`)、`tree-sitter` (`0.27`)、`toml` (`1.2`)、`rfd` (`0.18`)、`criterion` (`0.8`)、`ureq` (`3.6`、グローバルタイムアウト設定付与)、`zip` (`9.9`)、`sha2` (`0.11`) を最新安定版へ更新。
+
+### Fixed
+- **TUI アウトラインの異体字セレクタ起因の罫線ズレ修正**:
+  - `U+FE0F` / `U+FE0E` を含む見出し（例: `🏗️`）で `unicode-width` とターミナル実表示幅が食い違い枠線が 1 セルズレる問題をサニタイズにより解消。
+- **GUI 設定画面のカテゴリ一覧アイコン整列修正**:
+  - 「2. 表示・外観 (Appearance)」のアイコンをモノクロ記号 `☼` からカラー絵文字 `🎨` へ統一し、全カテゴリのラベル開始位置を整列。
+- **品質・ドキュメント整備**:
+  - `cargo doc` のリンク切れ警告（`PrintOptions`）を解消し、GUI 結合テストの不要な `#[allow(unused_variables)]` を一掃。
+
+---
+
 ## [1.1.2] - 2026-12-08
 
 ### Fixed

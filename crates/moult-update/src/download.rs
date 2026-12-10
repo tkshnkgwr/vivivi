@@ -43,7 +43,12 @@ pub fn parse_checksum(content: &str, target_filename: &str) -> Option<String> {
 
 /// チェックサムアセットの内容をダウンロードして取得
 pub fn fetch_checksum_content(sha256_asset: &AssetInfo) -> Result<String> {
-    let mut response = ureq::get(&sha256_asset.download_url)
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(30)))
+        .build()
+        .into();
+    let mut response = agent
+        .get(&sha256_asset.download_url)
         .header(
             "User-Agent",
             &format!("moult-update/{}", env!("CARGO_PKG_VERSION")),
@@ -69,7 +74,12 @@ pub fn download_and_extract(
     let archive_path = dest_dir.join(&asset.name);
     let mut file = File::create(&archive_path)?;
 
-    let response = ureq::get(&asset.download_url)
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(120)))
+        .build()
+        .into();
+    let response = agent
+        .get(&asset.download_url)
         .header(
             "User-Agent",
             &format!("moult-update/{}", env!("CARGO_PKG_VERSION")),
@@ -115,11 +125,12 @@ pub fn download_and_extract(
     drop(file);
 
     // SHA-256 チェックサムの照合
-    let calculated_hash: String = hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let digest = hasher.finalize();
+    let mut calculated_hash = String::with_capacity(digest.len() * 2);
+    for b in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut calculated_hash, "{b:02x}");
+    }
     if let Some(expected) = expected_sha256 {
         let clean_expected = expected.trim().to_lowercase();
         if clean_expected != calculated_hash {
