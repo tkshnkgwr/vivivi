@@ -1007,3 +1007,41 @@ fn test_gui_visual_block_insert_and_replace_and_filer_confirm_delete() {
     gui.process_egui_events(&[Event::Text("n".to_string())], Modifiers::NONE);
     assert!(!gui.core.filer_confirm_delete);
 }
+
+#[test]
+fn test_gui_from_core_sets_current_dir_to_initial_file_parent() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "vivivi_gui_initial_file_parent_test_{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    std::fs::create_dir_all(&temp_dir).unwrap();
+    let sample_file = temp_dir.join("README.md");
+    std::fs::write(&sample_file, "# Hello").unwrap();
+
+    // 絶対パスの初期ファイルを指定して起動した場合、current_dir がその親ディレクトリになること
+    let app = App::new(
+        "# Hello",
+        Some(sample_file.clone()),
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    let gui = ViviviGuiApp::from_core(app);
+    assert_eq!(gui.current_dir, temp_dir);
+    assert!(gui.cached_files.contains(&sample_file));
+
+    // まだ存在しない新規ファイルでも、親ディレクトリが実在すればそのフォルダが開くこと
+    let new_file = temp_dir.join("new_note.md");
+    let app_new = App::new("", Some(new_file), CharEncoding::Utf8, NewlineType::Lf);
+    let gui_new = ViviviGuiApp::from_core(app_new);
+    assert_eq!(gui_new.current_dir, temp_dir);
+
+    // 親ディレクトリが実在しないダミーパスの場合はプロセスのカレントディレクトリへフォールバックすること
+    let fallback_dir = std::env::current_dir().unwrap();
+    let missing_file = temp_dir.join("nonexistent_subdir").join("ghost.md");
+    let app_missing = App::new("", Some(missing_file), CharEncoding::Utf8, NewlineType::Lf);
+    let gui_missing = ViviviGuiApp::from_core(app_missing);
+    assert_eq!(gui_missing.current_dir, fallback_dir);
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+}

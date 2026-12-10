@@ -161,6 +161,34 @@ impl ViviviGuiApp {
             .unwrap_or_default()
     }
 
+    /// 起動時のファイルツリー初期ディレクトリを決定します。
+    ///
+    /// 初期ファイルが指定されている場合はその親ディレクトリ（実在するディレクトリ）を優先します。
+    /// これにより、Windows の「プログラムから開く」等でプロセスのカレントディレクトリが
+    /// `Windows\system32` 等になっていても、開いたファイルの所属フォルダが正しく表示されます。
+    pub(crate) fn resolve_initial_dir(file_path: Option<&Path>) -> PathBuf {
+        let fallback = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        let Some(path) = file_path else {
+            return fallback;
+        };
+        let Some(parent) = path.parent() else {
+            return fallback;
+        };
+        if parent.as_os_str().is_empty() {
+            return fallback;
+        }
+        let candidate = if parent.is_absolute() {
+            parent.to_path_buf()
+        } else {
+            fallback.join(parent)
+        };
+        if candidate.is_dir() {
+            candidate
+        } else {
+            fallback
+        }
+    }
+
     /// 共通 [`App`] コアインスタンスから [`ViviviGuiApp`] を生成します。
     ///
     /// `eframe::CreationContext` を必要としないため、ヘッドレスの結合テストや初期化処理から直接呼び出せます。
@@ -176,7 +204,7 @@ impl ViviviGuiApp {
     /// assert_eq!(gui.core.buffer.to_string(), "hello");
     /// ```
     pub fn from_core(core: App) -> Self {
-        let current_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        let current_dir = Self::resolve_initial_dir(core.file_path.as_deref());
         let cached_files = Self::read_directory_entries(&current_dir);
         let active_theme = vivivi_app::theme::Theme::load_by_name(&core.config.appearance.theme);
         let initial_config = core.config.clone();

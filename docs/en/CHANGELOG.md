@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.3.1] - 2026-12-10
+
+### Fixed
+- **Initial File Tree Directory on "Open with" Launch**:
+  - Fixed an issue where opening a file directly via Windows Explorer's "Open with" menu initialized the sidebar file tree in the process working directory (e.g., `Windows\system32`) instead of the opened file's parent directory (added `ViviviGuiApp::resolve_initial_dir` and integration tests).
+
+---
+
 ## [1.3.0] - 2026-12-10
 
 ### Added
