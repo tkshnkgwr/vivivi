@@ -17,7 +17,7 @@ impl ViviviGuiApp {
         let row_height = 20.0_f32;
         let font_id = FontId::monospace(14.0);
         let char_w = ui
-            .fonts(|f| {
+            .fonts_mut(|f| {
                 let sample_w = f
                     .layout_no_wrap("0000000000".to_owned(), font_id.clone(), Color32::WHITE)
                     .size()
@@ -149,8 +149,9 @@ impl ViviviGuiApp {
             self.last_hex_cursor_row = Some(cursor_row);
         } else {
             let max_scroll = total_rows.saturating_sub(1);
-            self.core.hex_scroll = ((scroll_out.state.offset.y / row_height).round().max(0.0)
-                as usize)
+            self.core.hex_scroll = ((scroll_out.state.clamped_offset().y / row_height)
+                .round()
+                .max(0.0) as usize)
                 .min(max_scroll);
         }
     }

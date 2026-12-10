@@ -15,11 +15,11 @@ impl ViviviGuiApp {
             } else {
                 self.core.help_title.clone()
             };
-            let screen_rect = ctx.screen_rect();
+            let screen_rect = ctx.content_rect();
             let help_width = (screen_rect.width() - 32.0).clamp(620.0, 1240.0);
             let help_height = (screen_rect.height() - 48.0).clamp(360.0, 560.0);
             egui::Window::new(title)
-                .id(egui::Id::new("vivivi_help_modal_v2"))
+                .id(egui::Id::unique("vivivi_help_modal_v2"))
                 .open(&mut open)
                 .default_size([help_width, help_height])
                 .show(ctx, |ui| {
@@ -74,9 +74,10 @@ impl ViviviGuiApp {
                         self.last_help_scroll = Some(self.core.help_scroll);
                     } else {
                         let max_scroll = self.core.help_lines.len().saturating_sub(1);
-                        let synced_line =
-                            ((scroll_out.state.offset.y / row_height).round().max(0.0) as usize)
-                                .min(max_scroll);
+                        let synced_line = ((scroll_out.state.clamped_offset().y / row_height)
+                            .round()
+                            .max(0.0) as usize)
+                            .min(max_scroll);
                         self.core.help_scroll = synced_line;
                         self.last_help_scroll = Some(synced_line);
                     }
@@ -257,7 +258,7 @@ impl ViviviGuiApp {
                         self.last_preview_scroll = Some(self.core.preview_scroll);
                     } else {
                         let max_scroll = self.core.preview_lines.len().saturating_sub(1);
-                        let synced_line = ((scroll_out.state.offset.y / row_height)
+                        let synced_line = ((scroll_out.state.clamped_offset().y / row_height)
                             .round()
                             .max(0.0) as usize)
                             .min(max_scroll);

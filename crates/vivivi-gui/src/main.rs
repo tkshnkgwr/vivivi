@@ -124,7 +124,6 @@ fn main() -> eframe::Result {
 
     let native_options = NativeOptions {
         viewport,
-        vsync: true,
         ..Default::default()
     };
 

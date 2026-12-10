@@ -121,12 +121,12 @@ impl ViviviGuiApp {
             return;
         }
 
-        let screen_rect = ctx.screen_rect();
+        let screen_rect = ctx.content_rect();
         let pal = self.palette();
 
         // 1. エディタ全体を暗転（Dim）し、背後へのマウス操作を遮断するモーダルバックドロップ（Order::Middle）
         let backdrop_alpha = if pal.is_dark { 150 } else { 110 };
-        egui::Area::new(egui::Id::new("settings_modal_backdrop_area"))
+        egui::Area::new(egui::Id::unique("settings_modal_backdrop_area"))
             .order(egui::Order::Middle)
             .fixed_pos(screen_rect.min)
             .show(ctx, |ui| {
@@ -156,7 +156,7 @@ impl ViviviGuiApp {
         );
 
         egui::Window::new(format!("設定 (Preferences) - [{active_theme_name}]"))
-            .id(egui::Id::new("vivivi_preferences_modal_v2"))
+            .id(egui::Id::unique("vivivi_preferences_modal_v2"))
             .order(egui::Order::Foreground)
             .default_pos(default_pos)
             .open(&mut is_open)

@@ -135,19 +135,19 @@ impl ViviviGuiApp {
     /// 2. ファイルツリー / アウトライン用折りたたみサイドバーの描画
     ///
     /// # 引数
-    /// - `ctx`: 描画先の `egui::Context`
-    pub fn render_sidebar(&mut self, ctx: &egui::Context) {
+    /// - `ui`: 描画先の `egui::Ui`
+    pub fn render_sidebar(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
         if !self.sidebar_open {
             return;
         }
 
-        egui::SidePanel::left("sidebar_panel")
+        egui::Panel::left("sidebar_panel")
             .frame(Frame::NONE.fill(pal.bg_panel).inner_margin(Margin::same(6)))
-            .default_width(self.sidebar_width)
-            .width_range(160.0..=450.0)
+            .default_size(self.sidebar_width)
+            .size_range(160.0..=450.0)
             .resizable(true)
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 ui.style_mut().interaction.selectable_labels = false;
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Files, " 📁 Files ");
@@ -268,7 +268,7 @@ impl ViviviGuiApp {
                                     } else if row.is_symlink {
                                         "🔗"
                                     } else {
-                                        "📄"
+                                        super::file_icon_for_path(&row.path)
                                     };
                                     let label = if row.is_loading {
                                         format!("{} (読込中...)", row.name)
@@ -309,7 +309,11 @@ impl ViviviGuiApp {
                                     let name =
                                         path.file_name().and_then(|n| n.to_str()).unwrap_or("?");
                                     let is_dir = path.is_dir();
-                                    let icon = if is_dir { "📁" } else { "📄" };
+                                    let icon = if is_dir {
+                                        "📁"
+                                    } else {
+                                        super::file_icon_for_path(path)
+                                    };
                                     let is_active =
                                         !is_dir && self.core.file_path.as_ref() == Some(path);
                                     let row_resp = render_sidebar_tree_row(

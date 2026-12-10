@@ -71,7 +71,11 @@ impl MockReleaseBuilder {
         let zip_bytes = fs::read(&zip_path).unwrap();
         let mut hasher = Sha256::new();
         hasher.update(&zip_bytes);
-        let sha256_hash = format!("{:x}", hasher.finalize());
+        let sha256_hash: String = hasher
+            .finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
 
         let sha256_filename = format!("{}.sha256", zip_name);
         let sha256_content = format!("{}  {}\n", sha256_hash, zip_name);

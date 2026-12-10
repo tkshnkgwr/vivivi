@@ -15,12 +15,16 @@ fn run_gui_frame(gui: &mut ViviviGuiApp, ctx: &egui::Context, events: Vec<Event>
         events,
         ..Default::default()
     };
-    let _ = ctx.run(raw, |ctx| {
-        gui.process_frame_inputs(ctx);
-        gui.render_top_panel(ctx);
-        gui.render_central_panel(ctx);
-        gui.render_modals(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(raw, |ui| {
+            gui.process_frame_inputs(ui.ctx());
+            gui.render_top_panel(ui);
+            gui.render_central_panel(ui);
+            gui.render_modals(ui.ctx());
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 }
 
 #[test]
@@ -36,7 +40,10 @@ fn test_e2e_wrap_ime_tab_at_col0_no_zero_div_panic() {
     run_gui_frame(
         &mut gui,
         &ctx,
-        vec![Event::Ime(ImeEvent::Preedit("にほんご".to_string()))],
+        vec![Event::Ime(ImeEvent::Preedit {
+            text: "にほんご".to_string(),
+            active_range_chars: None,
+        })],
     );
     assert_eq!(gui.ime_preedit, "にほんご");
 }

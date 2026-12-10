@@ -67,11 +67,9 @@ impl ViviviGuiApp {
     ///
     /// 既存のバッファが無名かつ未編集で空の場合はそのタブで開き、
     /// それ以外の場合は新しいタブ（`:tabnew`）として順次開きます。
-    pub fn handle_drag_and_drop_files(&mut self, dropped_files: &[egui::DroppedFile]) {
+    pub fn handle_drag_and_drop_files(&mut self, dropped_files: &[egui::DroppedFileHandle]) {
         for file in dropped_files {
-            if let Some(path) = &file.path {
-                self.open_file_path(path.clone());
-            }
+            self.open_file_path(file.path().to_path_buf());
         }
     }
 
@@ -299,11 +297,12 @@ impl ViviviGuiApp {
         if self.settings_dialog.is_open {
             for event in events {
                 match event {
+                    #[allow(deprecated)]
                     Event::Ime(ime_event) => match ime_event {
                         ImeEvent::Enabled => {
                             self.ime_enabled = true;
                         }
-                        ImeEvent::Preedit(text) => {
+                        ImeEvent::Preedit { text, .. } => {
                             if text != "\n" && text != "\r" {
                                 self.ime_enabled = true;
                                 self.ime_preedit = text.clone();
@@ -313,6 +312,7 @@ impl ViviviGuiApp {
                             self.ime_preedit.clear();
                             self.ime_enabled = false;
                         }
+                        ImeEvent::DeleteSurrounding { .. } => {}
                     },
                     Event::WindowFocused(false) => {
                         self.ime_preedit.clear();
@@ -368,11 +368,12 @@ impl ViviviGuiApp {
                 }
 
                 // 1. 日本語 IME イベントの処理
+                #[allow(deprecated)]
                 Event::Ime(ime_event) => match ime_event {
                     ImeEvent::Enabled => {
                         self.ime_enabled = true;
                     }
-                    ImeEvent::Preedit(text) => {
+                    ImeEvent::Preedit { text, .. } => {
                         if text != "\n" && text != "\r" {
                             self.ime_enabled = true;
                             self.ime_preedit = text.clone();
@@ -395,6 +396,7 @@ impl ViviviGuiApp {
                         self.ime_preedit.clear();
                         self.ime_enabled = false;
                     }
+                    ImeEvent::DeleteSurrounding { .. } => {}
                 },
 
                 // 2. 確定テキスト入力イベント（通常キー打鍵）

@@ -81,6 +81,8 @@ fn test_public_gui_modal_scroll_isolation() {
         &[Event::MouseWheel {
             unit: egui::MouseWheelUnit::Line,
             delta: egui::vec2(0.0, -5.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: Modifiers::NONE,
         }],
         Modifiers::NONE,
@@ -97,6 +99,8 @@ fn test_public_gui_modal_scroll_isolation() {
         &[Event::MouseWheel {
             unit: egui::MouseWheelUnit::Line,
             delta: egui::vec2(0.0, -10.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: Modifiers::NONE,
         }],
         Modifiers::NONE,
@@ -113,6 +117,8 @@ fn test_public_gui_modal_scroll_isolation() {
         &[Event::MouseWheel {
             unit: egui::MouseWheelUnit::Line,
             delta: egui::vec2(0.0, -2.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: Modifiers::NONE,
         }],
         Modifiers::NONE,
@@ -135,13 +141,19 @@ fn test_help_modal_defaults_to_doubled_width() {
             )),
             ..Default::default()
         };
-        let _ = ctx.run(raw_input, |ctx| {
-            gui.render_modals(ctx);
-        });
+        let _ = {
+            let mut __out = ctx.run_ui(raw_input, |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.render_modals(ctx);
+            });
+            __out.textures_delta.clear();
+            __out
+        };
     }
 
     let rect = ctx
-        .memory(|mem| mem.area_rect(egui::Id::new("vivivi_help_modal_v2")))
+        .memory(|mem| mem.area_rect(egui::Id::unique("vivivi_help_modal_v2")))
         .expect("ヘルプモーダルの矩形が取得できること");
     assert!(
         rect.width() >= 1200.0,
@@ -180,9 +192,15 @@ fn test_gui_cmd_exec_dialog_renders_and_isolates_input() {
         )),
         ..Default::default()
     };
-    let _ = ctx.run(raw_input, |ctx| {
-        gui.render_modals(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(raw_input, |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_modals(ctx);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 
     // Esc で閉じること
     gui.process_egui_events(
@@ -227,15 +245,27 @@ fn test_gui_and_tui_help_markdown_preview_toggle() {
     // GUI 側でプレビュー描画 → m キーで生 Markdown へ切替 → 再度描画がパニックせず通ること
     let mut gui = ViviviGuiApp::from_core(app);
     let ctx = egui::Context::default();
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.render_modals(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_modals(ctx);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 
     gui.process_egui_events(&[Event::Text("m".to_string())], Modifiers::NONE);
     assert!(!gui.core.help_markdown_preview);
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.render_modals(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_modals(ctx);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 
     gui.process_egui_events(&[Event::Text("m".to_string())], Modifiers::NONE);
     assert!(gui.core.help_markdown_preview);
@@ -282,9 +312,15 @@ fn test_gui_preview_modal_keyboard_scroll_and_pdf_export() {
 
     let mut gui = ViviviGuiApp::from_core(app);
     let ctx = egui::Context::default();
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.render_modals(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_modals(ctx);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 
     // j / J / k / K による1行スクロール
     gui.process_egui_events(&[Event::Text("j".to_string())], Modifiers::NONE);
@@ -299,9 +335,15 @@ fn test_gui_preview_modal_keyboard_scroll_and_pdf_export() {
     // d / u による10行スクロール、G / g による末尾・先頭移動
     gui.process_egui_events(&[Event::Text("d".to_string())], Modifiers::NONE);
     assert_eq!(gui.core.preview_scroll, 10);
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.render_modals(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_modals(ctx);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
     assert_eq!(gui.core.preview_scroll, 10);
 
     gui.process_egui_events(&[Event::Text("u".to_string())], Modifiers::NONE);
@@ -358,9 +400,15 @@ fn test_gui_preview_modal_width_configuration_and_rewrap() {
 
     let mut gui = ViviviGuiApp::from_core(app);
     let ctx = egui::Context::default();
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.render_modals(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_modals(ctx);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 
     // + キーを4回押して 80 -> 120 桁へ広げる
     for _ in 0..4 {
@@ -375,9 +423,15 @@ fn test_gui_preview_modal_width_configuration_and_rewrap() {
     );
 
     // GUI 再描画がパニックせず通ること
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.render_modals(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_modals(ctx);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 
     // - キーで 120 -> 110 -> 100、さらに :preview 160 で直接指定できること
     gui.process_egui_events(&[Event::Text("-".to_string())], Modifiers::NONE);
@@ -414,9 +468,15 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
     assert!(app.is_hex_mode);
     let mut gui = ViviviGuiApp::from_core(app);
     let ctx = egui::Context::default();
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.render_central_panel(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_central_panel(ui);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 
     // 右矢印1回で offset 0 -> 1（二重発火して 2 にならないこと）
     let right_ev = Event::Key {
@@ -426,15 +486,21 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
         repeat: false,
         modifiers: Modifiers::NONE,
     };
-    let _ = ctx.run(
-        egui::RawInput {
-            events: vec![right_ev],
-            ..Default::default()
-        },
-        |ctx| {
-            gui.render_central_panel(ctx);
-        },
-    );
+    let _ = {
+        let mut __out = ctx.run_ui(
+            egui::RawInput {
+                events: vec![right_ev],
+                ..Default::default()
+            },
+            |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.render_central_panel(ui);
+            },
+        );
+        __out.textures_delta.clear();
+        __out
+    };
     assert_eq!(gui.core.hex_cursor.offset, 1);
 
     // 下矢印1回で offset 1 -> 17（二重発火して 33 にならないこと）
@@ -445,15 +511,21 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
         repeat: false,
         modifiers: Modifiers::NONE,
     };
-    let _ = ctx.run(
-        egui::RawInput {
-            events: vec![down_ev],
-            ..Default::default()
-        },
-        |ctx| {
-            gui.render_central_panel(ctx);
-        },
-    );
+    let _ = {
+        let mut __out = ctx.run_ui(
+            egui::RawInput {
+                events: vec![down_ev],
+                ..Default::default()
+            },
+            |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.render_central_panel(ui);
+            },
+        );
+        __out.textures_delta.clear();
+        __out
+    };
     assert_eq!(gui.core.hex_cursor.offset, 17);
 
     // Tab 1回で Hex -> Ascii（二重発火で元に戻らないこと）
@@ -464,15 +536,21 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
         repeat: false,
         modifiers: Modifiers::NONE,
     };
-    let _ = ctx.run(
-        egui::RawInput {
-            events: vec![tab_ev],
-            ..Default::default()
-        },
-        |ctx| {
-            gui.render_central_panel(ctx);
-        },
-    );
+    let _ = {
+        let mut __out = ctx.run_ui(
+            egui::RawInput {
+                events: vec![tab_ev],
+                ..Default::default()
+            },
+            |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.render_central_panel(ui);
+            },
+        );
+        __out.textures_delta.clear();
+        __out
+    };
     assert_eq!(gui.core.hex_cursor.pane, HexPane::Ascii);
 
     // Esc で Hex モードが強制終了しないこと
@@ -483,15 +561,21 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
         repeat: false,
         modifiers: Modifiers::NONE,
     };
-    let _ = ctx.run(
-        egui::RawInput {
-            events: vec![esc_ev],
-            ..Default::default()
-        },
-        |ctx| {
-            gui.render_central_panel(ctx);
-        },
-    );
+    let _ = {
+        let mut __out = ctx.run_ui(
+            egui::RawInput {
+                events: vec![esc_ev],
+                ..Default::default()
+            },
+            |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.render_central_panel(ui);
+            },
+        );
+        __out.textures_delta.clear();
+        __out
+    };
     assert!(gui.core.is_hex_mode);
     gui.core.toggle_hex_mode();
 
@@ -546,9 +630,15 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
     gui.sync_sidebar_requests();
     assert!(!gui.core.show_outline);
     assert!(!gui.core.outline_focus);
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.render_modals(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_modals(ctx);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 }
 
 #[test]
@@ -584,9 +674,15 @@ fn test_gui_batch_b_config_sync_shortcuts_and_ro_protection() {
         "vivivi-light".to_string()
     };
     let ctx = egui::Context::default();
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.apply_dialog_config(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.apply_dialog_config(ctx);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
     assert_ne!(gui.active_theme.meta.name, original_theme);
 
     let esc_ev = Event::Key {
@@ -691,55 +787,79 @@ fn test_gui_batch_c_fold_ime_list_csv_and_minimap_parity() {
 
     let mut gui = ViviviGuiApp::from_core(app);
     let ctx = egui::Context::default();
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.render_central_panel(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_central_panel(ui);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 
     // 可視行 1 (折り畳みヘッダ 0 の直下 = "}" の論理行 4) をクリック
     let click_pos = Pos2::new(
         gui.last_active_text_origin.x + gui.last_char_width,
         gui.last_active_text_origin.y + 1.5 * gui.line_height,
     );
-    let _ = ctx.run(
-        egui::RawInput {
-            events: vec![
-                Event::PointerMoved(click_pos),
-                Event::PointerButton {
+    let _ = {
+        let mut __out = ctx.run_ui(
+            egui::RawInput {
+                events: vec![
+                    Event::PointerMoved(click_pos),
+                    Event::PointerButton {
+                        pos: click_pos,
+                        button: PointerButton::Primary,
+                        pressed: true,
+                        modifiers: Modifiers::NONE,
+                    },
+                ],
+                ..Default::default()
+            },
+            |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.render_central_panel(ui);
+            },
+        );
+        __out.textures_delta.clear();
+        __out
+    };
+    let _ = {
+        let mut __out = ctx.run_ui(
+            egui::RawInput {
+                events: vec![Event::PointerButton {
                     pos: click_pos,
                     button: PointerButton::Primary,
-                    pressed: true,
+                    pressed: false,
                     modifiers: Modifiers::NONE,
-                },
-            ],
-            ..Default::default()
-        },
-        |ctx| {
-            gui.render_central_panel(ctx);
-        },
-    );
-    let _ = ctx.run(
-        egui::RawInput {
-            events: vec![Event::PointerButton {
-                pos: click_pos,
-                button: PointerButton::Primary,
-                pressed: false,
-                modifiers: Modifiers::NONE,
-            }],
-            ..Default::default()
-        },
-        |ctx| {
-            gui.render_central_panel(ctx);
-        },
-    );
+                }],
+                ..Default::default()
+            },
+            |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.render_central_panel(ui);
+            },
+        );
+        __out.textures_delta.clear();
+        __out
+    };
     assert_eq!(gui.core.cursor.pos.line, 4);
 
     // 2. コマンドライン入力中の IME 座標が本文ではなく bottom_bar のコマンドライン矩形になること
     gui.process_egui_events(&[Event::Text(":".to_string())], Modifiers::NONE);
     assert_eq!(gui.core.mode(), ViMode::CommandLine);
-    let output = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.render_bottom_panel(ctx);
-        gui.render_central_panel(ctx);
-    });
+    let output = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_bottom_panel(ui);
+            gui.render_central_panel(ui);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
     let ime_out = output
         .platform_output
         .ime
@@ -774,26 +894,44 @@ fn test_gui_batch_c_fold_ime_list_csv_and_minimap_parity() {
     assert_eq!(ranges[1], (4, 5));
 
     let mut tab_gui = ViviviGuiApp::from_core(tab_app);
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        tab_gui.render_central_panel(ctx);
-        tab_gui.render_bottom_panel(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            tab_gui.render_central_panel(ui);
+            tab_gui.render_bottom_panel(ui);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 
     // CSV モード非アクティブ行選択＆クリック描画も安全に通ること
     tab_gui.core.execute_ex("csv");
     tab_gui.core.cursor.pos = vivivi_core::CursorPosition::new(0, 0);
     tab_gui.process_egui_events(&[Event::Text("v".to_string())], Modifiers::NONE);
     tab_gui.core.cursor.pos = vivivi_core::CursorPosition::new(1, 3);
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        tab_gui.render_central_panel(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            tab_gui.render_central_panel(ui);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 
     // 4. is_large_file_mode = true 時はミニマップ領域が None（構築スキップ）になること
     tab_gui.minimap_open = true;
     tab_gui.core.is_large_file_mode = true;
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        tab_gui.render_central_panel(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            tab_gui.render_central_panel(ui);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
     assert!(tab_gui.last_minimap_rect.is_none());
 }
 
@@ -814,7 +952,10 @@ fn test_gui_ime_guards_jis_keys_and_auto_restore_config() {
     gui.process_egui_events(&[Event::Text("i".to_string())], Modifiers::NONE);
     assert_eq!(gui.core.mode(), ViMode::Insert);
     gui.process_egui_events(
-        &[Event::Ime(ImeEvent::Preedit("にほんご".to_string()))],
+        &[Event::Ime(ImeEvent::Preedit {
+            text: "にほんご".to_string(),
+            active_range_chars: None,
+        })],
         Modifiers::NONE,
     );
     assert_eq!(gui.ime_preedit, "にほんご");
@@ -849,7 +990,10 @@ fn test_gui_ime_guards_jis_keys_and_auto_restore_config() {
 
     // 4. Event::WindowFocused(false) で ime_preedit がクリアされること
     gui.process_egui_events(
-        &[Event::Ime(ImeEvent::Preedit("へんかん".to_string()))],
+        &[Event::Ime(ImeEvent::Preedit {
+            text: "へんかん".to_string(),
+            active_range_chars: None,
+        })],
         Modifiers::NONE,
     );
     assert!(!gui.ime_preedit.is_empty());

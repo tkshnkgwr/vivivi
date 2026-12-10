@@ -208,9 +208,15 @@ fn test_public_gui_settings_dialog_full_render_and_persistence() {
         gui.settings_dialog.active_category = *cat;
 
         // egui の 1 フレーム実行（Window 描画を通す）
-        let _ = ctx.run(egui::RawInput::default(), |ctx| {
-            gui.render_settings_dialog(ctx);
-        });
+        let _ = {
+            let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.render_settings_dialog(ctx);
+            });
+            __out.textures_delta.clear();
+            __out
+        };
     }
 
     // 4. 設定の変更・保存・再読込の整合性検証
@@ -333,7 +339,7 @@ fn test_theme_palette_switches_all_ui_colors_not_only_text() {
 
     let ctx = egui::Context::default();
     vivivi_gui::apply_theme(&ctx, &light);
-    let applied = ctx.style().visuals.clone();
+    let applied = ctx.global_style().visuals.clone();
     assert_eq!(applied.panel_fill, p_light.bg_panel);
     assert_eq!(applied.window_fill, p_light.bg_editor);
     assert!(!applied.dark_mode);
@@ -354,9 +360,15 @@ fn test_settings_dialog_renders_above_backdrop_on_foreground_order() {
         ..Default::default()
     };
 
-    let output = ctx.run(raw_input, |ctx| {
-        gui.render_settings_dialog(ctx);
-    });
+    let output = {
+        let mut __out = ctx.run_ui(raw_input, |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_settings_dialog(ctx);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
     assert!(!output.shapes.is_empty());
 
     // 設定ウィンドウはバックドロップ (Order::Middle) より前面の Order::Foreground に配置されること
@@ -366,7 +378,7 @@ fn test_settings_dialog_renders_above_backdrop_on_foreground_order() {
                 .visible_layer_ids()
                 .iter()
                 .copied()
-                .find(|l| l.id == egui::Id::new("vivivi_preferences_modal_v2"))
+                .find(|l| l.id == egui::Id::unique("vivivi_preferences_modal_v2"))
         })
         .expect("設定ダイアログのウィンドウレイヤーが存在すること");
     let backdrop_layer = ctx
@@ -375,7 +387,7 @@ fn test_settings_dialog_renders_above_backdrop_on_foreground_order() {
                 .visible_layer_ids()
                 .iter()
                 .copied()
-                .find(|l| l.id == egui::Id::new("settings_modal_backdrop_area"))
+                .find(|l| l.id == egui::Id::unique("settings_modal_backdrop_area"))
         })
         .expect("バックドロップ領域レイヤーが存在すること");
 
@@ -403,12 +415,18 @@ fn test_settings_dialog_keeps_fixed_width_across_categories() {
                 )),
                 ..Default::default()
             };
-            let _ = ctx.run(raw_input, |ctx| {
-                gui.render_settings_dialog(ctx);
-            });
+            let _ = {
+                let mut __out = ctx.run_ui(raw_input, |ui| {
+                    #[allow(unused_variables)]
+                    let ctx = &ui.ctx().clone();
+                    gui.render_settings_dialog(ctx);
+                });
+                __out.textures_delta.clear();
+                __out
+            };
         }
         let rect = ctx
-            .memory(|mem| mem.area_rect(egui::Id::new("vivivi_preferences_modal_v2")))
+            .memory(|mem| mem.area_rect(egui::Id::unique("vivivi_preferences_modal_v2")))
             .expect("設定ダイアログのレイアウト矩形が取得できること");
         observed_widths.push((format!("{category:?}"), rect.width()));
     }
@@ -508,9 +526,15 @@ fn test_settings_dialog_labels_stay_single_line() {
                 )),
                 ..Default::default()
             };
-            last_output = Some(ctx.run(raw_input, |ctx| {
-                gui.render_settings_dialog(ctx);
-            }));
+            last_output = Some({
+                let mut __out = ctx.run_ui(raw_input, |ui| {
+                    #[allow(unused_variables)]
+                    let ctx = &ui.ctx().clone();
+                    gui.render_settings_dialog(ctx);
+                });
+                __out.textures_delta.clear();
+                __out
+            });
         }
         let output = last_output.expect("描画出力が得られること");
         let mut row_counts = std::collections::HashMap::new();
@@ -574,9 +598,15 @@ fn test_gui_outline_sidebar_auto_syncs_on_render() {
         )),
         ..Default::default()
     };
-    let _ = ctx.run(raw_input, |ctx| {
-        gui.render_sidebar(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(raw_input, |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_sidebar(ui);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
 
     assert_eq!(gui.core.outline_items.len(), 3);
     assert!(gui.core.outline_items[2].title.contains("edited_sym"));
@@ -661,22 +691,28 @@ fn test_gui_sidebar_files_tree_full_row_hover_cursor_and_single_click() {
             events,
             ..Default::default()
         };
-        ctx.run(raw_input, |ctx| {
-            gui.render_sidebar(ctx);
-        })
+        {
+            let mut __out = ctx.run_ui(raw_input, |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.render_sidebar(ui);
+            });
+            __out.textures_delta.clear();
+            __out
+        }
     };
 
     // 初回描画
     let _ = run_frame(&mut gui, vec![]);
 
-    // テキストが全く描かれていない右側余白 (x = 200.0) を走査し、最初の PointingHand 行 (..) を特定
+    // テキストが全く描かれていない右側余白 (x = 200.0) を 1px 刻みで走査し、最初の PointingHand 行 (..) の中央を特定
     let hover_x = 200.0;
     let mut first_row_y = None;
-    for step in 0..40 {
-        let y = 30.0 + (step as f32) * 5.0;
+    for y_px in 40..220 {
+        let y = y_px as f32;
         let out = run_frame(&mut gui, vec![Event::PointerMoved(egui::pos2(hover_x, y))]);
         if out.platform_output.cursor_icon == egui::CursorIcon::PointingHand {
-            first_row_y = Some(y + 4.0);
+            first_row_y = Some(y + 11.0);
             break;
         }
     }
@@ -781,9 +817,15 @@ fn test_gui_sidebar_outline_full_row_hover_and_single_click_jump() {
             events,
             ..Default::default()
         };
-        ctx.run(raw_input, |ctx| {
-            gui.render_sidebar(ctx);
-        })
+        {
+            let mut __out = ctx.run_ui(raw_input, |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.render_sidebar(ui);
+            });
+            __out.textures_delta.clear();
+            __out
+        }
     };
 
     let _ = run_frame(&mut gui, vec![]);
@@ -852,10 +894,16 @@ fn test_gui_sidebar_scroll_does_not_scroll_editor() {
             events,
             ..Default::default()
         };
-        let _ = ctx.run(raw_input, |ctx| {
-            gui.render_sidebar(ctx);
-            gui.render_central_panel(ctx);
-        });
+        let _ = {
+            let mut __out = ctx.run_ui(raw_input, |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.render_sidebar(ui);
+                gui.render_central_panel(ui);
+            });
+            __out.textures_delta.clear();
+            __out
+        };
     };
 
     // 初回描画でサイドバーとエディタ矩形を確定
@@ -871,6 +919,8 @@ fn test_gui_sidebar_scroll_does_not_scroll_editor() {
             Event::MouseWheel {
                 unit: egui::MouseWheelUnit::Line,
                 delta: egui::vec2(0.0, -5.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
                 modifiers: Modifiers::NONE,
             },
         ],
@@ -892,6 +942,8 @@ fn test_gui_sidebar_scroll_does_not_scroll_editor() {
             Event::MouseWheel {
                 unit: egui::MouseWheelUnit::Line,
                 delta: egui::vec2(0.0, -4.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
                 modifiers: Modifiers::NONE,
             },
         ],
@@ -916,16 +968,20 @@ fn test_gui_minimap_vertical_split_stability_and_short_file_cache() {
     short_gui.sidebar_open = false;
     short_gui.minimap_open = true;
     let ctx_short = egui::Context::default();
-    let _ = ctx_short.run(
-        egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                Pos2::ZERO,
-                egui::vec2(800.0, 600.0),
-            )),
-            ..Default::default()
-        },
-        |ctx| short_gui.render_central_panel(ctx),
-    );
+    let _ = {
+        let mut __out = ctx_short.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::vec2(800.0, 600.0),
+                )),
+                ..Default::default()
+            },
+            |ui| short_gui.render_central_panel(ui),
+        );
+        __out.textures_delta.clear();
+        __out
+    };
     assert_eq!(short_gui.minimap_cache.len(), 10);
 
     // 2. 200行ファイルで :split（上下分割）した状態でのミニマップクリックとフレーム間安定性
@@ -942,17 +998,21 @@ fn test_gui_minimap_vertical_split_stability_and_short_file_cache() {
 
     let ctx = egui::Context::default();
     let run_frame = |gui: &mut ViviviGuiApp, events: Vec<Event>| {
-        let _ = ctx.run(
-            egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    Pos2::ZERO,
-                    egui::vec2(800.0, 600.0),
-                )),
-                events,
-                ..Default::default()
-            },
-            |ctx| gui.render_central_panel(ctx),
-        );
+        let _ = {
+            let mut __out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        Pos2::ZERO,
+                        egui::vec2(800.0, 600.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ui| gui.render_central_panel(ui),
+            );
+            __out.textures_delta.clear();
+            __out
+        };
     };
 
     run_frame(&mut gui, vec![]);

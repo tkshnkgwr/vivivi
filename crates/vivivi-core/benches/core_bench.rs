@@ -3,7 +3,8 @@
 //! OpenViVi 由来のデータ構造（`GapBuffer`, `UndoMgr`）の極限性能と、
 //! 標準データ構造（`String` / `Vec`）に対する局所編集 $O(1)$ の優位性を統計的に測定・実証します。
 
-use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
+use std::hint::black_box;
 use vivivi_core::gap_buffer::GapBuffer;
 use vivivi_core::undo::UndoMgr;
 use vivivi_core::{CharEncoding, detect_encoding};

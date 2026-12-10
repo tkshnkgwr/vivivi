@@ -43,8 +43,8 @@ pub fn parse_checksum(content: &str, target_filename: &str) -> Option<String> {
 
 /// チェックサムアセットの内容をダウンロードして取得
 pub fn fetch_checksum_content(sha256_asset: &AssetInfo) -> Result<String> {
-    let response = ureq::get(&sha256_asset.download_url)
-        .set(
+    let mut response = ureq::get(&sha256_asset.download_url)
+        .header(
             "User-Agent",
             &format!("moult-update/{}", env!("CARGO_PKG_VERSION")),
         )
@@ -52,7 +52,8 @@ pub fn fetch_checksum_content(sha256_asset: &AssetInfo) -> Result<String> {
         .map_err(|e| MoultError::Network(format!("Failed to fetch checksum: {}", e)))?;
 
     response
-        .into_string()
+        .body_mut()
+        .read_to_string()
         .map_err(|e| MoultError::Network(format!("Failed to read checksum content: {}", e)))
 }
 
@@ -69,7 +70,7 @@ pub fn download_and_extract(
     let mut file = File::create(&archive_path)?;
 
     let response = ureq::get(&asset.download_url)
-        .set(
+        .header(
             "User-Agent",
             &format!("moult-update/{}", env!("CARGO_PKG_VERSION")),
         )
@@ -77,7 +78,9 @@ pub fn download_and_extract(
         .map_err(|e| MoultError::Network(format!("Failed to download {}: {}", asset.name, e)))?;
 
     let total_size = response
-        .header("Content-Length")
+        .headers()
+        .get("Content-Length")
+        .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<u64>().ok())
         .or(if asset.size > 0 {
             Some(asset.size)
@@ -85,7 +88,7 @@ pub fn download_and_extract(
             None
         });
 
-    let mut reader = response.into_reader();
+    let mut reader = response.into_body().into_reader();
     let mut buffer = [0u8; 16384]; // 16KB チャンク
     let mut downloaded: u64 = 0;
     let mut hasher = Sha256::new();
@@ -112,7 +115,11 @@ pub fn download_and_extract(
     drop(file);
 
     // SHA-256 チェックサムの照合
-    let calculated_hash = format!("{:x}", hasher.finalize());
+    let calculated_hash: String = hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     if let Some(expected) = expected_sha256 {
         let clean_expected = expected.trim().to_lowercase();
         if clean_expected != calculated_hash {

@@ -121,7 +121,10 @@ fn test_public_gui_japanese_ime_preedit_and_commit_scenario() {
 
     // 1. IME Preedit ("にほんご") の受信 -> バッファにはまだ書き込まれず ime_preedit に保持される
     gui.process_egui_events(
-        &[Event::Ime(ImeEvent::Preedit("にほんご".to_string()))],
+        &[Event::Ime(ImeEvent::Preedit {
+            text: "にほんご".to_string(),
+            active_range_chars: None,
+        })],
         Modifiers::NONE,
     );
     assert_eq!(gui.ime_preedit, "にほんご");
@@ -279,13 +282,18 @@ fn test_public_gui_drag_and_drop_scenario() {
     let core = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
     let mut gui = ViviviGuiApp::from_core(core);
 
-    let dropped1 = egui::DroppedFile {
-        path: Some(file1.clone()),
-        name: "vivivi_dnd_test1.txt".to_string(),
-        mime: String::new(),
-        last_modified: None,
-        bytes: None,
-    };
+    #[derive(Debug)]
+    struct MockDroppedFile(std::path::PathBuf);
+    impl egui::DroppedFile for MockDroppedFile {
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+        fn bytes(&self) -> Result<Vec<u8>, String> {
+            std::fs::read(&self.0).map_err(|e| e.to_string())
+        }
+    }
+
+    let dropped1: egui::DroppedFileHandle = std::sync::Arc::new(MockDroppedFile(file1.clone()));
 
     gui.handle_drag_and_drop_files(&[dropped1]);
     assert_eq!(gui.core.tabs.len(), 1);
@@ -293,13 +301,7 @@ fn test_public_gui_drag_and_drop_scenario() {
     assert_eq!(gui.core.buffer.to_string(), "Hello from D&D 1");
 
     // 2. 既にファイルを開いている状態でさらにドロップ: 新規タブとして開く
-    let dropped2 = egui::DroppedFile {
-        path: Some(file2.clone()),
-        name: "vivivi_dnd_test2.txt".to_string(),
-        mime: String::new(),
-        last_modified: None,
-        bytes: None,
-    };
+    let dropped2: egui::DroppedFileHandle = std::sync::Arc::new(MockDroppedFile(file2.clone()));
 
     gui.handle_drag_and_drop_files(&[dropped2]);
     assert_eq!(gui.core.tabs.len(), 2);
@@ -328,7 +330,7 @@ fn test_public_gui_flat_design_and_ibeam_cursor() {
     vivivi_gui::theme::setup_visuals(&ctx);
 
     // Visuals の角丸が 2.0px に統一されていることの検証
-    let corner = ctx.style().visuals.widgets.inactive.corner_radius;
+    let corner = ctx.global_style().visuals.widgets.inactive.corner_radius;
     assert_eq!(corner.nw, 2);
     assert_eq!(corner.ne, 2);
     assert_eq!(corner.sw, 2);
@@ -357,9 +359,15 @@ fn test_gui_word_wrap_wraps_long_line_and_cursor_position() {
 
     // 1. wrap OFF のときは同一論理行の 1 行目 (origin.y) にカーソルが留まる
     gui.core.wrap = false;
-    let _ = ctx.run(make_input(), |ctx| {
-        gui.render_central_panel(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(make_input(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_central_panel(ui);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
     let nowrap_cursor = gui
         .last_cursor_rect
         .expect("nowrap 時もカーソル矩形が計算されること");
@@ -373,9 +381,15 @@ fn test_gui_word_wrap_wraps_long_line_and_cursor_position() {
     // 2. `:set wrap` で有効化すると折り返されてカーソルが 2 行目以降 (origin.y + line_height 以上) へ移る
     gui.core.execute_ex("set wrap");
     assert!(gui.core.wrap);
-    let _ = ctx.run(make_input(), |ctx| {
-        gui.render_central_panel(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(make_input(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_central_panel(ui);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
     let wrap_cursor = gui
         .last_cursor_rect
         .expect("wrap 時もカーソル矩形が計算されること");
@@ -404,16 +418,20 @@ fn test_gui_cursor_shape_and_corner_radius_customization() {
 
     let ctx = egui::Context::default();
     let render_once = |gui: &mut ViviviGuiApp| {
-        let _ = ctx.run(
-            egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    Pos2::ZERO,
-                    egui::vec2(640.0, 480.0),
-                )),
-                ..Default::default()
-            },
-            |ctx| gui.render_central_panel(ctx),
-        );
+        let _ = {
+            let mut __out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        Pos2::ZERO,
+                        egui::vec2(640.0, 480.0),
+                    )),
+                    ..Default::default()
+                },
+                |ui| gui.render_central_panel(ui),
+            );
+            __out.textures_delta.clear();
+            __out
+        };
     };
 
     // Normal モードでも Beam を選択すれば縦線幅 (2.0px) になる
@@ -453,19 +471,23 @@ fn test_gui_mouse_drag_and_shift_click_selection() {
     gui.minimap_open = false;
 
     let ctx = egui::Context::default();
-    let run_events = |gui: &mut ViviviGuiApp, events: Vec<Event>, modifiers: Modifiers| {
-        let _ = ctx.run(
-            egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    Pos2::ZERO,
-                    egui::vec2(640.0, 480.0),
-                )),
-                events,
-                modifiers,
-                ..Default::default()
-            },
-            |ctx| gui.render_central_panel(ctx),
-        );
+    let run_events = |gui: &mut ViviviGuiApp, mut events: Vec<Event>, modifiers: Modifiers| {
+        events.insert(0, Event::ModifiersChanged(modifiers));
+        let _ = {
+            let mut __out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        Pos2::ZERO,
+                        egui::vec2(640.0, 480.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ui| gui.render_central_panel(ui),
+            );
+            __out.textures_delta.clear();
+            __out
+        };
     };
 
     // 初回描画でテキスト原点座標と文字幅を確定
@@ -634,18 +656,22 @@ fn test_gui_double_and_triple_click_selection() {
 
     let ctx = egui::Context::default();
     let run_events = |gui: &mut ViviviGuiApp, events: Vec<Event>, time: f64| {
-        let _ = ctx.run(
-            egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    Pos2::ZERO,
-                    egui::vec2(640.0, 480.0),
-                )),
-                time: Some(time),
-                events,
-                ..Default::default()
-            },
-            |ctx| gui.render_central_panel(ctx),
-        );
+        let _ = {
+            let mut __out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        Pos2::ZERO,
+                        egui::vec2(640.0, 480.0),
+                    )),
+                    time: Some(time),
+                    events,
+                    ..Default::default()
+                },
+                |ui| gui.render_central_panel(ui),
+            );
+            __out.textures_delta.clear();
+            __out
+        };
     };
 
     run_events(&mut gui, vec![], 0.0);
@@ -756,21 +782,27 @@ fn test_gui_alt_menu_keyboard_navigation_and_action() {
     let mut gui = ViviviGuiApp::from_core(app);
     let ctx = egui::Context::default();
 
-    let run = |gui: &mut ViviviGuiApp, events: Vec<Event>, modifiers: Modifiers| {
+    let run = |gui: &mut ViviviGuiApp, mut events: Vec<Event>, modifiers: Modifiers| {
+        events.insert(0, Event::ModifiersChanged(modifiers));
         let raw = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::pos2(0.0, 0.0),
                 egui::vec2(1024.0, 768.0),
             )),
             events,
-            modifiers,
             ..Default::default()
         };
-        let _ = ctx.run(raw, |ctx| {
-            gui.process_frame_inputs(ctx);
-            gui.render_top_panel(ctx);
-            gui.render_central_panel(ctx);
-        });
+        let _ = {
+            let mut __out = ctx.run_ui(raw, |ui| {
+                #[allow(unused_variables)]
+                let ctx = &ui.ctx().clone();
+                gui.process_frame_inputs(ctx);
+                gui.render_top_panel(ui);
+                gui.render_central_panel(ui);
+            });
+            __out.textures_delta.clear();
+            __out
+        };
     };
 
     let key_press = |key: Key, modifiers: Modifiers| Event::Key {
@@ -911,9 +943,15 @@ fn test_gui_one_point_tips_dialog_lifecycle() {
 
     // モーダル描画がパニックせず完了し、close_all_modals で閉じること
     let ctx = egui::Context::default();
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        gui.render_modals(ctx);
-    });
+    let _ = {
+        let mut __out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            #[allow(unused_variables)]
+            let ctx = &ui.ctx().clone();
+            gui.render_modals(ctx);
+        });
+        __out.textures_delta.clear();
+        __out
+    };
     gui.close_all_modals();
     assert!(!gui.core.show_tips_dialog);
 }

@@ -115,7 +115,7 @@ impl ViviviGuiApp {
         let mut should_execute = false;
         let mut should_close = false;
         egui::Window::new("外部コマンド実行 (cmdExecDlg)")
-            .id(egui::Id::new("vivivi_cmd_exec_dialog"))
+            .id(egui::Id::unique("vivivi_cmd_exec_dialog"))
             .open(&mut open)
             .default_size([620.0, 420.0])
             .resizable(true)

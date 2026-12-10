@@ -21,7 +21,7 @@ impl ViviviGuiApp {
         self.inputs_processed_this_frame = true;
         let (events, current_modifiers, dropped_files) =
             ctx.input(|i| (i.events.clone(), i.modifiers, i.raw.dropped_files.clone()));
-        self.egui_wants_keyboard = ctx.wants_keyboard_input();
+        self.egui_wants_keyboard = ctx.egui_wants_keyboard_input();
         if !self.handle_menu_bar_keyboard_input(&events, current_modifiers) {
             self.process_egui_events_without_wheel(&events, current_modifiers);
         }
@@ -78,7 +78,9 @@ impl ViviviGuiApp {
     }
 
     /// 4. 中央エディタ分割ビュー ＆ ミニマップ領域の描画（`ui.painter()` によるカスタム等幅レンダリング）
-    pub fn render_central_panel(&mut self, ctx: &egui::Context) {
+    pub fn render_central_panel(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let ctx = &ctx;
         if !self.inputs_processed_this_frame {
             self.process_frame_inputs(ctx);
         }
@@ -89,7 +91,7 @@ impl ViviviGuiApp {
 
         egui::CentralPanel::default()
             .frame(Frame::NONE.fill(pal.bg_editor))
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 let available_rect = ui.available_rect_before_wrap();
 
                 // プロジェクト可視化グラフ (Visualize / ViVi 4) の描画
@@ -150,7 +152,7 @@ impl ViviviGuiApp {
                 // 等幅フォントメトリクスの算出（glyph_width と実レイアウト幅の大きい方を採用）
                 let font_id = FontId::monospace(self.font_size);
                 let char_width = ui
-                    .fonts(|f| {
+                    .fonts_mut(|f| {
                         let sample_w =
                             f.layout_no_wrap(
                                 "MMMMMMMMMM".to_owned(),
@@ -329,7 +331,7 @@ impl ViviviGuiApp {
                 let editor_response = if !self.is_any_modal_open() {
                     Some(ui.interact(
                         editor_rect,
-                        ui.id().with("editor_canvas_interact"),
+                        ui.scope_id().with("editor_canvas_interact"),
                         egui::Sense::click_and_drag(),
                     ))
                 } else {
@@ -346,7 +348,7 @@ impl ViviviGuiApp {
                 if !self.is_any_modal_open()
                     && !context_menu_open
                     && !self.menu_bar.dropdown_open
-                    && !ctx.memory(|m| m.any_popup_open())
+                    && !egui::Popup::is_any_open(ctx)
                     && editor_response.as_ref().is_some_and(|r| r.hovered())
                 {
                     ctx.set_cursor_icon(egui::CursorIcon::Text);
@@ -448,14 +450,14 @@ impl ViviviGuiApp {
                             .clicked()
                         {
                             self.copy_selection_to_clipboard();
-                            ui.close_menu();
+                            ui.close();
                         }
                         if ui
                             .add_enabled(has_selection, egui::Button::new("✂ 切り取り (Ctrl+X)"))
                             .clicked()
                         {
                             self.cut_selection_to_clipboard();
-                            ui.close_menu();
+                            ui.close();
                         }
                         if ui.button("📄 貼り付け (Ctrl+V)").clicked() {
                             if !self.core.guard_read_only()
@@ -470,12 +472,12 @@ impl ViviviGuiApp {
                                     clip_text.chars().count()
                                 ));
                             }
-                            ui.close_menu();
+                            ui.close();
                         }
                         ui.separator();
                         if ui.button("🔠 すべて選択 (Ctrl+A)").clicked() {
                             self.select_all_buffer();
-                            ui.close_menu();
+                            ui.close();
                         }
                     });
                 }
@@ -512,8 +514,10 @@ impl ViviviGuiApp {
                     };
                     ctx.output_mut(|o| {
                         o.ime = Some(egui::output::IMEOutput {
+                            purpose: egui::IMEPurpose::Normal,
                             rect: cursor_rect,
                             cursor_rect,
+                            should_interrupt_composition: false,
                         });
                     });
                 } else {

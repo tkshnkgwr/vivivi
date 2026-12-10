@@ -330,7 +330,9 @@ impl ViviviGuiApp {
 }
 
 impl eframe::App for ViviviGuiApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        let ctx = &ctx;
         // テーマや外観設定（Exコマンドや外部設定ファイル読込等）の動的同期
         if !Self::theme_name_matches(
             &self.core.config.appearance.theme,
@@ -446,16 +448,16 @@ impl eframe::App for ViviviGuiApp {
         }
 
         // 1. トップパネル（メニューバー ＆ マルチタブバー）
-        self.render_top_panel(ctx);
+        self.render_top_panel(ui);
 
         // 2. ボトムパネル（ステータスバー ＆ コマンドライン行）
-        self.render_bottom_panel(ctx);
+        self.render_bottom_panel(ui);
 
         // 3. サイドパネル（ファイルツリー / アウトライン）
-        self.render_sidebar(ctx);
+        self.render_sidebar(ui);
 
         // 4. セントラルパネル（Painter描画、カーソル＆IME座標通知、ミニマップ）
-        self.render_central_panel(ctx);
+        self.render_central_panel(ui);
 
         // 5. モーダルウィンドウ（ヘルプ、印刷プレビュー、履歴、ファイラー等）
         self.render_modals(ctx);

@@ -23,14 +23,14 @@ impl ViviviGuiApp {
         let mut close_clicked = false;
 
         egui::Window::new(format!("💡 OnePointTips ({} / {})", current_idx + 1, total))
-            .id(egui::Id::new("vivivi_one_point_tips_modal"))
+            .id(egui::Id::unique("vivivi_one_point_tips_modal"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
             .fixed_size(egui::vec2(520.0, 260.0))
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .frame(
-                Frame::window(&ctx.style())
+                Frame::window(&ctx.global_style())
                     .fill(pal.bg_panel)
                     .stroke(Stroke::new(1.0_f32, pal.border))
                     .corner_radius(CornerRadius::same(6))

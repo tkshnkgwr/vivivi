@@ -8,11 +8,11 @@ use super::super::ViviviGuiApp;
 
 impl ViviviGuiApp {
     /// 3. ステータスバー ＆ 最下段コマンドラインの描画（`TextEdit` 不使用）
-    pub fn render_bottom_panel(&mut self, ctx: &egui::Context) {
+    pub fn render_bottom_panel(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
-        egui::TopBottomPanel::bottom("bottom_status_panel")
+        egui::Panel::bottom("bottom_status_panel")
             .frame(Frame::NONE.fill(pal.bg_panel))
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 // 上段: ステータスライン
                 Frame::NONE
                     .fill(pal.bg_statusline)

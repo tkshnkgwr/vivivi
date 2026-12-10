@@ -3,7 +3,8 @@
 //! ViVi 3 / ViVi 4 独自のキラー編集機能（インラインCSV整列、Migemoローマ字検索、
 //! Unicode罫線自動結合、行末空白トリミング）の高速性を統計的に測定します。
 
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_group, criterion_main};
+use std::hint::black_box;
 use vivivi_modes::csv::{CsvMode, CsvOptions};
 use vivivi_modes::keisen::{
     KeisenDirection, KeisenType, char_to_keisen_state, state_to_keisen_char,

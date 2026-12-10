@@ -169,20 +169,18 @@ pub fn fetch_latest_release_from_github(config: &UpdateConfig) -> Result<Release
 
     let user_agent = format!("moult-update/{}", env!("CARGO_PKG_VERSION"));
 
-    let response = ureq::get(&url)
-        .set("User-Agent", &user_agent)
-        .set("Accept", "application/vnd.github.v3+json")
+    let mut response = ureq::get(&url)
+        .header("User-Agent", &user_agent)
+        .header("Accept", "application/vnd.github.v3+json")
         .call()
         .map_err(|e| match e {
-            ureq::Error::Status(code, resp) => {
-                let msg = resp.into_string().unwrap_or_default();
-                MoultError::Http(code, msg)
-            }
-            ureq::Error::Transport(t) => MoultError::Network(t.to_string()),
+            ureq::Error::StatusCode(code) => MoultError::Http(code, format!("HTTP {code}")),
+            other => MoultError::Network(other.to_string()),
         })?;
 
     let github_resp: GithubReleaseResponse = response
-        .into_json()
+        .body_mut()
+        .read_json()
         .map_err(|e| MoultError::Json(e.to_string()))?;
 
     parse_github_response(github_resp)

@@ -180,16 +180,18 @@ impl ViviviGuiApp {
     }
 
     /// 1. メニューバー ＆ マルチタブバーの描画
-    pub fn render_top_panel(&mut self, ctx: &egui::Context) {
+    pub fn render_top_panel(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let ctx = &ctx;
         self.core.sync_active_tab_state();
         let pal = self.palette();
         let mut top_menu_rects: [Option<egui::Rect>; TOP_MENU_COUNT] = [None; TOP_MENU_COUNT];
         let mut top_bar_rect: Option<egui::Rect> = None;
 
-        egui::TopBottomPanel::top("top_panel")
+        egui::Panel::top("top_panel")
             .frame(Frame::NONE.fill(pal.bg_panel))
-            .show(ctx, |ui| {
-                let bar_resp = egui::menu::bar(ui, |ui| {
+            .show(ui, |ui| {
+                let bar_resp = egui::MenuBar::new().ui(ui, |ui| {
                     ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
                     ui.visuals_mut().widgets.hovered.bg_fill = pal.bg_hover;
 
@@ -304,8 +306,13 @@ impl ViviviGuiApp {
                             .and_then(|n| n.to_str())
                             .unwrap_or("[No Name]");
 
+                        let file_icon = tab
+                            .file_path
+                            .as_deref()
+                            .map(super::file_icon_for_path)
+                            .unwrap_or("📄");
                         let dirty_badge = if tab.buffer.is_modified() { " •" } else { "" };
-                        let tab_label = format!("{}{}", file_name, dirty_badge);
+                        let tab_label = format!("{} {}{}", file_icon, file_name, dirty_badge);
 
                         let bg_color = if is_active {
                             pal.bg_editor
@@ -410,15 +417,15 @@ impl ViviviGuiApp {
             } else {
                 Color32::from_rgb(155, 24, 32)
             };
-            egui::TopBottomPanel::top("readonly_banner")
-                .exact_height(24.0)
+            egui::Panel::top("readonly_banner")
+                .exact_size(24.0)
                 .frame(
                     Frame::NONE
                         .fill(banner_bg)
                         .stroke(egui::Stroke::new(1.0_f32, pal.accent_red))
                         .inner_margin(egui::Margin::symmetric(10, 2)),
                 )
-                .show(ctx, |ui| {
+                .show(ui, |ui| {
                     ui.horizontal_centered(|ui| {
                         ui.label(
                             egui::RichText::new(
@@ -484,7 +491,7 @@ impl ViviviGuiApp {
             self.menu_bar.color_theme_submenu_open = false;
         }
 
-        let popup_resp = egui::Area::new(egui::Id::new("top_menu_dropdown_popup"))
+        let popup_resp = egui::Area::new(egui::Id::unique("top_menu_dropdown_popup"))
             .order(egui::Order::Foreground)
             .fixed_pos(anchor_pos)
             .show(ctx, |ui| {
@@ -819,7 +826,7 @@ impl ViviviGuiApp {
             && self.menu_bar.color_theme_submenu_open
             && let Some(sub_pos) = color_theme_anchor
         {
-            let sub_resp = egui::Area::new(egui::Id::new("top_menu_color_theme_submenu"))
+            let sub_resp = egui::Area::new(egui::Id::unique("top_menu_color_theme_submenu"))
                 .order(egui::Order::Foreground)
                 .fixed_pos(sub_pos)
                 .show(ctx, |ui| {
@@ -861,7 +868,7 @@ impl ViviviGuiApp {
 
         // ポップアップおよびトップメニューバーの外側をクリックしたら閉じる
         // ※ `ctx.input` のクロージャ内で `ctx.memory` を呼ぶと RwLock デッドロックになるため事前に取得する
-        let any_egui_popup_open = ctx.memory(|m| m.any_popup_open());
+        let any_egui_popup_open = egui::Popup::is_any_open(ctx);
         let clicked_outside = ctx.input(|i| {
             if i.pointer.any_pressed()
                 && let Some(pos) = i.pointer.interact_pos()

@@ -249,7 +249,7 @@ impl ViviviGuiApp {
             let mut do_delete = false;
             let mut do_cancel = false;
             egui::Window::new("🗑 ファイル削除の確認")
-                .id(egui::Id::new("vivivi_filer_confirm_delete_modal"))
+                .id(egui::Id::unique("vivivi_filer_confirm_delete_modal"))
                 .collapsible(false)
                 .resizable(false)
                 .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))

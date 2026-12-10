@@ -118,3 +118,66 @@ pub(super) fn apply_menu_popup_style(ui: &mut egui::Ui, width: f32) {
     let border_color = ui.visuals().widgets.noninteractive.bg_stroke.color;
     ui.visuals_mut().widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, border_color);
 }
+
+/// ファイルパス（ファイル名・拡張子）に応じた絵文字アイコンを返します。
+pub(super) fn file_icon_for_path(path: &std::path::Path) -> &'static str {
+    if let Some(file_name) = path.file_name().and_then(|n| n.to_str()) {
+        match file_name.to_ascii_lowercase().as_str() {
+            "cargo.toml" | "cargo.lock" => return "📦",
+            "dockerfile" => return "🐳",
+            "makefile" => return "🔨",
+            ".gitignore" | ".gitattributes" | ".gitmodules" => return "🔀",
+            "license" | "license.md" | "license.txt" => return "📜",
+            "readme" | "readme.md" | "readme.txt" => return "📖",
+            _ => {}
+        }
+    }
+
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("rs") => "🦀",
+        Some("py" | "pyw" | "pyi") => "🐍",
+        Some("js" | "mjs" | "cjs" | "jsx") => "🟨",
+        Some("ts" | "mts" | "cts" | "tsx") => "🔷",
+        Some("html" | "htm") => "🌐",
+        Some("css" | "scss" | "sass" | "less") => "🎨",
+        Some("json" | "jsonc" | "json5") => "📋",
+        Some("toml" | "yaml" | "yml" | "ini" | "cfg" | "conf" | "env") => "⚙",
+        Some("md" | "markdown" | "mdx") => "📝",
+        Some("csv" | "tsv") => "📊",
+        Some("sql" | "db" | "sqlite") => "🗄",
+        Some("sh" | "bash" | "zsh" | "fish" | "ps1" | "psm1" | "bat" | "cmd") => "💻",
+        Some("c" | "h" | "cpp" | "cc" | "cxx" | "hpp" | "hxx") => "⚡",
+        Some("java" | "kt" | "kts") => "☕",
+        Some("go") => "🐹",
+        Some("rb") => "💎",
+        Some("xml" | "svg") => "🏷",
+        Some("png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico") => "🖼",
+        Some("pdf") => "📕",
+        Some("zip" | "tar" | "gz" | "xz" | "7z" | "rar") => "🗜",
+        Some("exe" | "dll" | "so" | "dylib" | "bin") => "🧩",
+        _ => "📄",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::file_icon_for_path;
+    use std::path::Path;
+
+    #[test]
+    fn test_file_icon_for_path_special_names_and_extensions() {
+        assert_eq!(file_icon_for_path(Path::new("Cargo.toml")), "📦");
+        assert_eq!(file_icon_for_path(Path::new("README.md")), "📖");
+        assert_eq!(file_icon_for_path(Path::new("src/main.rs")), "🦀");
+        assert_eq!(file_icon_for_path(Path::new("script.PY")), "🐍");
+        assert_eq!(file_icon_for_path(Path::new("notes.md")), "📝");
+        assert_eq!(file_icon_for_path(Path::new("config.toml")), "⚙");
+        assert_eq!(file_icon_for_path(Path::new("data.csv")), "📊");
+        assert_eq!(file_icon_for_path(Path::new("unknown.xyz")), "📄");
+    }
+}
