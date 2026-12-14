@@ -6,7 +6,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Rust 2024](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](https://www.rust-lang.org)
-[![Version](https://img.shields.io/badge/version-v1.3.1-brightgreen.svg)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v1.4.0-brightgreen.svg)](Cargo.toml)
 [![Platform](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://github.com/tkshnkgwr/vivivi)
 
 [English](./README.md) | [日本語](./README_JA.md)
@@ -27,7 +27,7 @@ It would be a privilege if former ViVi or OpenViVi users find a home here, thoug
 * **Development Approach**:  
   The Rust implementation is developed in active collaboration with AI (Gemini). As I am relatively new to GitHub and open-source workflows, I appreciate your patience and understanding.
 * **Current Status**:  
-  Official Stable Release (`v1.3.1`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` (0.38) are implemented and share a unified headless core.
+  Official Stable Release (`v1.4.0`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` (0.38) are implemented and share a unified headless core.
 * **GUI & TUI Dual Architecture**:  
   Use `vivivi` for ultra-fast terminal/SSH workflows, or launch `vivivi-gui` for a modern Tokyo Night desktop experience with PlemolJP typography, extension-aware emoji icons in the file tree and tab bar, inline Japanese IME, minimap, and gravity-drop deletion animations.
 
@@ -89,7 +89,7 @@ It faithfully ports the core Vi editing mechanics and data structures while inte
   - View syntax-highlighted diffs between unsaved buffers and disk files, or compare against external files.
 - 📄 **Direct Markdown to PDF Export (`:pdf [path]`)**:
   - Directly export active Markdown documents to PDF with embedded Japanese font support.
-- 📑 **Template Auto-Expansion & Persistent Undo (`:undofile`, `doc/templates/`)**:
+- 📑 **Template Auto-Expansion & Persistent Undo (`:undofile`, `%USERPROFILE%\.vivivi\templates\`)**:
   - Auto-populates new files from language templates and supports manual persistent undo history storage.
 - 🌐 **Early Charset & Newline Auto-Detection**:
   - Instant early-return detection for UTF-8, UTF-8 BOM, Shift_JIS (CP932), EUC-JP, UTF-16LE/BE, and CRLF / LF / CR (resolving on first signature byte and 3 consecutive line endings), preserving original formatting on save.
@@ -109,7 +109,12 @@ It faithfully ports the core Vi editing mechanics and data structures while inte
   - Integrates `tree-sitter` for multi-layered AST highlighting and syntax node-based smart selection (`Alt+Up` / `Alt+Down`, `:smartselect`, `:ast`).
 - 🌐 **2D Force-Directed Project Visualizer (`:visualize`, `:graph`) & Self-Update (`moult-update`)**:
   - Visualizes file sizes, edit freshness, and include dependencies as an interactive 2D physics graph.
-  - Background GitHub Releases update checking, SHA-256 verification, and Windows lock-free in-place binary swapping (`:checkupdate`, `:update`, `:restart`).
+  - Background GitHub Releases update checking with `ETag` 304 caching, mandatory SHA-256 verification, download cancellation (`:updatecancel`), version skipping (`:updateskip`), unsaved-buffer `E37` protection, and Windows lock-free in-place pair binary swapping preserving open tabs (`:checkupdate`, `:update`, `:restart`).
+- 🔀 **Zed-Style Git Integration & GUI File Tree Context Menu**:
+  - Zero-dependency async `git` CLI engine coloring sidebar Files tree & tab bar (`M`/`U`/`A`/`R`/`!`), rendering real-time `HEAD`-relative left gutter diff bars (GUI & TUI), and showing branch + diff summary (`🔀 main (+12 -3)`) in the status bar.
+  - Supports `]c` / `[c` hunk navigation, gutter-click & `:gitdiff` / `:hunk` red/green diff popups, undoable `:gitrevert`, `:gitadd` / `:gitunstage`, and right-click file actions ("Open in New Tab", "Open", "Git Stage") in the left `Files` panel.
+- 🪟 **Windows Explorer Integration (UAC-Free)**:
+  - Toggle "Open with Vivivi" (file & folder context menus), Windows 11 "Open with", and "Send to" (`SendTo`) shortcuts directly from Settings -> General without administrator privileges.
 
 ---
 
@@ -134,17 +139,18 @@ graph TD
     App --> Core
     App --> Moult
     Vi --> Core
+    Vi --> Modes
     Modes --> Core
 ```
 
-| Crate Name     | Responsibilities & Roles                                                       | Dependencies              |
-| :------------- | :----------------------------------------------------------------------------- | :------------------------ |
-| `vivivi-core`  | GapBuffer, line manager, cursor, Undo/Redo, early charset & newline detection  | None                      |
-| `vivivi-vi`    | Vi state machine, command parser, registers, block editing, ex commands        | `vivivi-core`             |
-| `vivivi-modes` | CSV/TSV, Unicode box drawing, outline, conversions, Hex, LSP, Tree-sitter      | `vivivi-core`             |
-| `moult-update` | GitHub Releases query, SHA-256 verification, Windows in-place binary swap      | None (Standalone crate)   |
-| `vivivi-app`   | Headless editor session library (`App`, `Tab`, `WindowTreeNode`) & TUI binary  | Core / Vi / Modes / Moult |
-| `vivivi-gui`   | Native desktop GUI (`egui` / `eframe`), inline IME, minimap, 2D graph, physics | All crates                |
+| Crate Name     | Responsibilities & Roles                                                       | Dependencies                 |
+| :------------- | :----------------------------------------------------------------------------- | :--------------------------- |
+| `vivivi-core`  | GapBuffer, line manager, cursor, Undo/Redo, early charset & newline detection  | None                         |
+| `vivivi-vi`    | Vi state machine, command parser, registers, block editing, ex commands        | `vivivi-core`, `vivivi-modes` |
+| `vivivi-modes` | CSV/TSV, Unicode box drawing, outline, Git diff, Hex, LSP, Tree-sitter         | `vivivi-core`                |
+| `moult-update` | GitHub Releases query, SHA-256 verification, Windows in-place binary swap      | None (Standalone crate)      |
+| `vivivi-app`   | Headless editor session library (`App`, `Tab`, `WindowTreeNode`) & TUI binary  | Core / Vi / Modes / Moult    |
+| `vivivi-gui`   | Native desktop GUI (`egui` / `eframe`), inline IME, minimap, 2D graph, physics | All crates                   |
 
 ---
 

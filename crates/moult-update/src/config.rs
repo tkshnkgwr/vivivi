@@ -2,6 +2,11 @@
 
 use std::path::PathBuf;
 
+/// 現在の OS と CPU アーキテクチャから標準アセットフィルタ文字列（例: `"windows-x86_64"`）を生成します。
+pub fn default_platform_asset_filter() -> String {
+    format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
+}
+
 /// 自動アップデートの設定パラメータ
 #[derive(Debug, Clone)]
 pub struct UpdateConfig {
@@ -21,6 +26,16 @@ pub struct UpdateConfig {
     pub cache_dir: Option<PathBuf>,
     /// キャッシュ有効秒数 (デフォルト: 86400秒 = 24時間)
     pub cache_ttl_secs: u64,
+    /// SHA-256 チェックサム検証を必須とするか (デフォルト: true)
+    pub require_checksum: bool,
+    /// GitHub API ベース URL (未指定時は `"https://api.github.com"`)
+    pub api_base_url: Option<String>,
+    /// プレリリース版（alpha / beta / rc）も更新対象に含めるか (デフォルト: false)
+    pub include_prerelease: bool,
+    /// ユーザーがスキップ指定したバージョン (例: Some("1.4.0"))
+    pub skipped_version: Option<String>,
+    /// 一時的なネットワーク失敗時の最大リトライ回数 (デフォルト: 2)
+    pub max_retries: u32,
 }
 
 impl UpdateConfig {
@@ -40,6 +55,11 @@ impl UpdateConfig {
             asset_filter: None,
             cache_dir: None,
             cache_ttl_secs: 86400,
+            require_checksum: true,
+            api_base_url: None,
+            include_prerelease: false,
+            skipped_version: None,
+            max_retries: 2,
         }
     }
 
@@ -64,6 +84,36 @@ impl UpdateConfig {
     /// キャッシュ有効秒数を設定
     pub fn with_cache_ttl_secs(mut self, ttl: u64) -> Self {
         self.cache_ttl_secs = ttl;
+        self
+    }
+
+    /// SHA-256 チェックサム検証を必須とするかを設定（既定は `true`）
+    pub fn with_require_checksum(mut self, require: bool) -> Self {
+        self.require_checksum = require;
+        self
+    }
+
+    /// GitHub API ベース URL を差し替えます（ローカルモックサーバー検証やエンタープライズ向け）
+    pub fn with_api_base_url(mut self, base_url: impl Into<String>) -> Self {
+        self.api_base_url = Some(base_url.into());
+        self
+    }
+
+    /// プレリリース版（alpha / beta / rc）を更新対象に含めるかを設定します
+    pub fn with_include_prerelease(mut self, include: bool) -> Self {
+        self.include_prerelease = include;
+        self
+    }
+
+    /// 自動通知をスキップするバージョンを設定します
+    pub fn with_skipped_version(mut self, version: Option<String>) -> Self {
+        self.skipped_version = version;
+        self
+    }
+
+    /// 一時的ネットワーク失敗時の最大リトライ回数を設定します
+    pub fn with_max_retries(mut self, retries: u32) -> Self {
+        self.max_retries = retries;
         self
     }
 }

@@ -58,6 +58,9 @@ jobs:
       - name: Run workspace tests
         run: cargo test --workspace --all-targets
 
+      - name: Run workspace doctests
+        run: cargo test --workspace --doc
+
       - name: Build release binaries (TUI & GUI)
         run: cargo build --release --workspace
 

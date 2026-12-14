@@ -247,6 +247,7 @@ impl App {
         self.vi.smartcase = cfg.editing.smartcase;
         self.active_theme = crate::theme::Theme::load_by_name(&cfg.appearance.theme);
         self.config = cfg.clone();
+        self.sync_update_config();
     }
 
     /// 現在のエディタ実行時状態（行番号、折り返し、不可視文字など）を設定構造体に同期させます。

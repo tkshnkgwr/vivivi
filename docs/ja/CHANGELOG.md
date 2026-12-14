@@ -4,6 +4,22 @@
 
 ---
 
+## [1.4.0] - 2026-12-14
+
+### Added
+- **GUI 左サイドバー「Files」右クリックメニュー**:
+  - ファイル行の右クリックから「📑 新しいタブで開く」「📄 開く」、および Git リポジトリ内では「➕ Git ステージング (`git add`)」を実行可能に。
+- **自動アップデート（`moult-update`）本格実装＆堅牢化**:
+  - **セキュリティ＆安定性**: SHA-256 チェックサム検証を既定必須（フェイルクローズ）化し、DL 失敗時の `UpdateStatus::Failed` 遷移を保証。`Program Files` 等の書き込み権限チェック（`MoultError::PermissionDenied`）、`.old` 削除リトライ、`%TEMP%\moult_staging` 掃除、プラットフォーム動的アセットフィルタを導入。
+  - **未保存保護＆セッション引き継ぎ**: `:restart` および GUI `[再起動]` で全タブ（Hex モード含む）の未保存変更を `E37` 保護（強制は `:restart!`）。再起動時に現在開いている全タブのファイルパスを引き継ぎ。
+  - **ネットワーク＆UX**: `ETag` / `If-None-Match` (`304 Not Modified`) キャッシュ再利用、一時エラーリトライ、DL キャンセル（`:updatecancel` / GUI `✕`）、バージョン通知スキップ（`:updateskip`）、リリースページ起動（`:updateweb`）、チェック間隔・プレリリース設定（`config.toml` & 設定画面）、手動確認結果・エラー通知表示、ローカルモック HTTP サーバー E2E テストを追加。
+- **Zed 風 Git 統合（Phase 1〜3）**:
+  - **Phase 1（視覚化基盤）**: 追加クレートゼロの `git` CLI 非同期エンジン（`vivivi_modes::git` / `vivivi_app::tui::app::git`）を実装。サイドバー Files ツリー＆タブバーの色分け・バッジ（`M`/`U`/`A`/`R`/`!`）、GUI/TUI ガター Diff 縦バー（緑/青/赤）、ステータスバーのブランチ名＋差分サマリー（`🔀 branch (+A -D)`）を追加。
+  - **Phase 2（Hunk 移動＆プレビュー）**: `]c` / `[c`（`:gitnext` / `:gitprev`）による Hunk ジャンプ、ガタークリック＆`:gitdiff` / `:hunk` による赤緑ハイライト Hunk Diff ポップアップ（GUI/TUI 両対応）を実装。
+  - **Phase 3（簡易 Git 操作）**: Undo 可能な Hunk 単位の `HEAD` 復元（`:gitrevert` / `:hunkrevert`）および簡易ステージング／アンステージング（`:gitadd` / `:gitstage` / `:gitunstage` / `:gitstatus`）を実装。
+
+---
+
 ## [1.3.1] - 2026-12-10
 
 ### Fixed

@@ -245,6 +245,11 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         lsp_view::render_lsp_diagnostics(frame, app, size);
     }
 
+    // 8.9 Git Hunk Diff ポップアップの描画
+    if app.show_git_hunk_popup {
+        render_git_hunk_popup(frame, app, size);
+    }
+
     // 9. カーソルの画面配置
 
     set_terminal_cursor(
@@ -254,6 +259,49 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         status_area,
         prefix_width,
     );
+}
+
+/// Git Hunk Diff プレビューポップアップを描画します（`:gitdiff` / `:hunk`）。
+fn render_git_hunk_popup(frame: &mut Frame, app: &App, area: Rect) {
+    let Some((idx, hunk)) = app.current_git_hunk() else {
+        return;
+    };
+    let width = (area.width * 8 / 10).clamp(40, area.width.saturating_sub(2).max(1));
+    let height = (area.height * 6 / 10).clamp(8, area.height.saturating_sub(2).max(1));
+    let popup = Rect::new(
+        area.x + area.width.saturating_sub(width) / 2,
+        area.y + area.height.saturating_sub(height) / 2,
+        width,
+        height,
+    );
+    clear_modal_area(frame, popup);
+
+    let mut lines: Vec<ratatui::text::Line> = Vec::new();
+    for old in &hunk.old_lines {
+        lines.push(ratatui::text::Line::from(ratatui::text::Span::styled(
+            format!("- {old}"),
+            ratatui::style::Style::default().fg(ratatui::style::Color::Red),
+        )));
+    }
+    for new in &hunk.new_lines {
+        lines.push(ratatui::text::Line::from(ratatui::text::Span::styled(
+            format!("+ {new}"),
+            ratatui::style::Style::default().fg(ratatui::style::Color::Green),
+        )));
+    }
+
+    let title = format!(
+        " Git Hunk ({}/{}) L{} — [n/p] 移動  [r] Revert  [a] Stage  [q/Esc] 閉じる ",
+        idx + 1,
+        app.git_hunks.len(),
+        hunk.start_line + 1
+    );
+    let block = Block::default()
+        .title(title)
+        .borders(Borders::ALL)
+        .style(ratatui::style::Style::default().bg(ratatui::style::Color::Black));
+    let para = ratatui::widgets::Paragraph::new(lines).block(block);
+    frame.render_widget(para, popup);
 }
 
 /// エディタ本文描画の左プレフィックス（行番号＋ガター＋余白）幅を計算

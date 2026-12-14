@@ -1,6 +1,7 @@
 //! テスト容易性のためのモック生成・シミュレーション支援
 
 use crate::check::{AssetInfo, ReleaseInfo};
+use crate::error::{MoultError, Result};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::Write;
@@ -10,10 +11,15 @@ use zip::write::SimpleFileOptions;
 
 /// テスト用のダミーリリースアセット一式をローカルディレクトリに生成
 pub struct MockReleaseBuilder {
+    /// モックリリースのバージョン文字列（例: `"0.9.15"`）
     pub version: String,
+    /// メインバイナリのファイル名（例: `"vivivi-gui.exe"`）
     pub target_bin_name: String,
+    /// メインバイナリのダミーバイト列
     pub target_bin_content: Vec<u8>,
+    /// 同時同梱するペアバイナリのファイル名（任意）
     pub pair_bin_name: Option<String>,
+    /// ペアバイナリのダミーバイト列（任意）
     pub pair_bin_content: Option<Vec<u8>>,
 }
 
@@ -42,33 +48,36 @@ impl MockReleaseBuilder {
         self
     }
 
-    /// 指定ディレクトリに ZIP アーカイブと SHA256SUMS を生成し、ReleaseInfo を返す
-    pub fn build(self, output_dir: &Path) -> (ReleaseInfo, PathBuf, String) {
-        fs::create_dir_all(output_dir).unwrap();
+    /// 指定ディレクトリに ZIP アーカイブと SHA256SUMS を生成し、`ReleaseInfo` 一式を返します。
+    pub fn build(self, output_dir: &Path) -> Result<(ReleaseInfo, PathBuf, String)> {
+        fs::create_dir_all(output_dir)?;
 
         let zip_name = format!("mock-release-{}-windows-x86_64.zip", self.version);
         let zip_path = output_dir.join(&zip_name);
 
         // ZIP 作成
-        let file = File::create(&zip_path).unwrap();
+        let file = File::create(&zip_path)?;
         let mut zip = ZipWriter::new(file);
         let options =
             SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
         // ターゲットバイナリ追加
-        zip.start_file(&self.target_bin_name, options).unwrap();
-        zip.write_all(&self.target_bin_content).unwrap();
+        zip.start_file(&self.target_bin_name, options)
+            .map_err(|e| MoultError::Zip(format!("Failed to start target zip entry: {e}")))?;
+        zip.write_all(&self.target_bin_content)?;
 
         // ペアバイナリ追加
         if let (Some(pair_name), Some(pair_content)) = (self.pair_bin_name, self.pair_bin_content) {
-            zip.start_file(&pair_name, options).unwrap();
-            zip.write_all(&pair_content).unwrap();
+            zip.start_file(&pair_name, options)
+                .map_err(|e| MoultError::Zip(format!("Failed to start pair zip entry: {e}")))?;
+            zip.write_all(&pair_content)?;
         }
 
-        zip.finish().unwrap();
+        zip.finish()
+            .map_err(|e| MoultError::Zip(format!("Failed to finish mock zip: {e}")))?;
 
         // SHA-256 チェックサム計算
-        let zip_bytes = fs::read(&zip_path).unwrap();
+        let zip_bytes = fs::read(&zip_path)?;
         let mut hasher = Sha256::new();
         hasher.update(&zip_bytes);
         let digest = hasher.finalize();
@@ -81,7 +90,7 @@ impl MockReleaseBuilder {
         let sha256_filename = format!("{}.sha256", zip_name);
         let sha256_content = format!("{}  {}\n", sha256_hash, zip_name);
         let sha256_path = output_dir.join(&sha256_filename);
-        fs::write(&sha256_path, &sha256_content).unwrap();
+        fs::write(&sha256_path, &sha256_content)?;
 
         let release = ReleaseInfo {
             version: self.version.clone(),
@@ -113,6 +122,6 @@ impl MockReleaseBuilder {
             published_at: Some("2026-11-09T00:00:00Z".to_string()),
         };
 
-        (release, zip_path, sha256_hash)
+        Ok((release, zip_path, sha256_hash))
     }
 }

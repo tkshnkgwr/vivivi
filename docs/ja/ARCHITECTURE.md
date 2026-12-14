@@ -40,17 +40,18 @@ graph TD
     App --> Core
     App --> Moult
     Vi --> Core
+    Vi --> Modes
     Modes --> Core
 ```
 
-| クレート名     | 役割・責務                                                                                                                   | 依存クレート              |
-| :------------- | :--------------------------------------------------------------------------------------------------------------------------- | :------------------------ |
-| `vivivi-core`  | ギャップバッファ (`GapBuffer`)、行管理、カーソル、UndoMgr、永続Undo (`undofile`)、文字コード・改行早期判別、対応括弧探索     | なし                      |
-| `vivivi-vi`    | Vi状態機械、コマンドパーサー、レジスタ、モーション、矩形編集、独自vi拡張、Foldingキーバインド、exコマンド統合                | `vivivi-core`             |
-| `vivivi-modes` | 編集支援＆ツール機能（罫線、CSV、式置換、文字変換、DIFF、DiffLog、Template、ToDo、Folding、Grep、Filer、PDF、Hex、LSP、AST） | `vivivi-core`             |
-| `moult-update` | GitHub Releases 非同期照会、SHA-256 検証、Windows インプレース・スワップ自己更新、GUI/TUI ペアバイナリ一括同期               | なし (独立汎用クレート)   |
-| `vivivi-app`   | ヘッドレス共通セッション基盤 (`App`, `Tab`, `WindowTreeNode`)、Ratatui TUI フロントエンド、設定・テーマ管理                  | Core / Vi / Modes / Moult |
-| `vivivi-gui`   | ネイティブ・デスクトップ GUI (`egui` / `eframe`)、日本語 IME インライン統合、ミニマップ、落下アニメーション、2D力学グラフ    | 全クレート                |
+| クレート名     | 役割・責務                                                                                                                   | 依存クレート                 |
+| :------------- | :--------------------------------------------------------------------------------------------------------------------------- | :--------------------------- |
+| `vivivi-core`  | ギャップバッファ (`GapBuffer`)、行管理、カーソル、UndoMgr、永続Undo (`undofile`)、文字コード・改行早期判別、対応括弧探索     | なし                         |
+| `vivivi-vi`    | Vi状態機械、コマンドパーサー、レジスタ、モーション、矩形編集、独自vi拡張、Foldingキーバインド、exコマンド統合                | `vivivi-core`, `vivivi-modes` |
+| `vivivi-modes` | 編集支援＆ツール機能（罫線、CSV、式置換、文字変換、DIFF、Git、Template、ToDo、Folding、Grep、Filer、PDF、Hex、LSP、AST）     | `vivivi-core`                |
+| `moult-update` | GitHub Releases 非同期照会、SHA-256 検証、Windows インプレース・スワップ自己更新、GUI/TUI ペアバイナリ一括同期               | なし (独立汎用クレート)      |
+| `vivivi-app`   | ヘッドレス共通セッション基盤 (`App`, `Tab`, `WindowTreeNode`)、Ratatui TUI フロントエンド、設定・テーマ管理                  | Core / Vi / Modes / Moult    |
+| `vivivi-gui`   | ネイティブ・デスクトップ GUI (`egui` / `eframe`)、日本語 IME インライン統合、ミニマップ、落下アニメーション、2D力学グラフ    | 全クレート                   |
 
 ---
 
@@ -69,7 +70,7 @@ graph TD
 ### 4.2 `vivivi-vi`
 Vi/VimおよびViVi互換のモード状態遷移とコマンドパース、exコマンドディスパッチを担当します。
 - `mode.rs`: Normal, Insert, Replace, Visual, VisualLine, VisualBlock, CommandLine モード定義。
-- `command.rs` / `parser/`: カウント・レジスタ・2打鍵・Foldアクション（`zc`, `zo`, `za`, `zM`, `zR`, `z<lvl>`）を含む状態機械パーサー。
+- `command.rs` / `parser/`: カウント・レジスタ・2打鍵・Foldアクション（`zc`, `zo`, `za`, `zM`, `zR`, `z<lvl>`）・Git Hunk ナビゲーション（`]c`, `[c`）を含む状態機械パーサー。
 - `register.rs`: 無名、名前付き、クリップボード、矩形（`BlockWise`）レジスタおよび履歴管理。
 - `engine/`: サブモジュール分割された実行コア（`motion.rs`, `operate.rs`, `visual.rs`, `text_object.rs`, `ex.rs`）。
 
@@ -80,25 +81,26 @@ ViVi特有のキラー編集支援機能およびモダンツール機能エン�
 - `treesitter.rs`: `tree-sitter` 抽象構文木（AST）解析（18言語対応: Rust / C・C++ / Python / JS・TS / JSON / Markdown / SQL / PL・SQL / Java / HTML / Bash / Go / Ruby / TOML / PowerShell / YAML / XML / Batch）、行トークン抽出、スマート選択拡大/縮小（`AstSelectionRange`）、自動差分インクリメンタルパース（`parse_incremental`）。
 - `trim.rs`: 半角・タブ・全角スペース対応のゼロコピー行末空白トリミング。
 - `diff.rs` / `difflog.rs`: LCSアルゴリズムに基づくUnified Diff生成と `.difflog` 世代バックアップ。
+- `git.rs`: `git` CLI ベースの非同期リポジトリスナップショット・`HEAD` 基準行差分・Hunk ナビゲーション・Revert/Stage エンジン。
 - `template.rs` / `todo.rs` / `folding.rs` / `grep.rs` / `filer.rs` / `project.rs` / `print.rs`。
 - `migemo.rs` / `keisen/` / `outline.rs` / `csv.rs` / `expr_subst.rs` / `conv.rs` / `align.rs` / `renumber.rs` / `dabbrev.rs` / `abbrev.rs` / `dynamic_macro.rs` / `lex_edit.rs` / `zen_coding.rs` / `calc.rs` / `syntax/`。
 
 ### 4.4 `moult-update`
 アプリケーション非依存の汎用自己更新ライブラリです。
-- `check.rs`: GitHub Releases API 照会、24時間TTLキャッシュ、`semver` 比較。
-- `download.rs`: ストリーミングダウンロード、SHA-256 チェックサム照合、Zip Slip 防御付き展開。
-- `swap.rs` / `cleanup.rs`: Windows 実行中ロックを回避する `.old` リネーム＆スワップ、起動時自動クリーンアップ。
+- `check.rs`: GitHub Releases API 照会、TTL・ETag（`If-None-Match` / `304`）キャッシュ、リトライ、プレリリース／スキップ判定、`semver` 比較。
+- `download.rs`: ストリーミングダウンロード（キャンセル対応）、SHA-256 必須チェックサム照合、Zip Slip 防御付き展開。
+- `swap.rs` / `cleanup.rs`: 書き込み権限プローブ、Windows 実行中ロックを回避する `.old` リネーム＆スワップ、引数・タブ引き継ぎ再起動、起動時リトライ付き `.old`＆ステージング自動クリーンアップ。
 
 ### 4.5 `vivivi-app`
 ヘッドレス共通セッション層および Ratatui/Crossterm 端末フロントエンドを担当します。
 - `config.rs` / `theme.rs` / `panic_log.rs`: 6大カテゴリ TOML 設定管理、5大ビルトインテーマ、パニックログ＆`vivicrsh.out` 未保存バッファ集約ダンプ。
-- `tui/app/`: アプリケーション状態・大容量軽量モード (`mod.rs`)、マルチタブ管理 (`tabs.rs`)、画面分割 (`windows.rs`)、ファイル I/O (`files.rs`)、外部プロセス連携 (`process.rs`)、LSP/Tree-sitter 統合 (`lsp_treesitter.rs`)、編集・ダイアログ支援 (`editing_ops.rs`, `dialogs_and_config.rs`, `update.rs`, `tools/`)。
+- `tui/app/`: アプリケーション状態・大容量軽量モード (`mod.rs`)、マルチタブ管理 (`tabs.rs`)、画面分割 (`windows.rs`)、ファイル I/O (`files.rs`)、外部プロセス連携 (`process.rs`)、LSP/Tree-sitter 統合 (`lsp_treesitter.rs`)、Zed 風 Git 統合 (`git.rs`)、編集・ダイアログ支援 (`editing_ops.rs`, `dialogs_and_config.rs`, `update.rs`, `tools/`)。
 - `tui/event/`: キーイベントディスパッチ (`mod.rs`, `modes.rs`)、モーダル制御 (`modals.rs`)、Hex 入力 (`hex.rs`)、Windows ショートカット共存 (`windows_keys.rs`)、Ex コマンド実行 (`ex/mod.rs`, `ex/settings/`, `ex/substitute.rs`, `ex/text.rs`, `ex/tools.rs`)。
 - `tui/ui/`: TUI ウィジェット描画（`editor.rs`, `help.rs`, `markdown.rs`, `hex_view.rs`, `lsp_view.rs`, `outline.rs`, `status.rs`, `settings.rs`, `cmd_exec.rs` 等）。
 
 ### 4.6 `vivivi-gui`
 `egui` / `eframe` によるネイティブ・デスクトップ GUI フロントエンドを担当します。
-- `app/`: メインループ (`mod.rs`)、キャンバス描画 (`canvas/`: `mod.rs`, `editor_pane.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`)、入力・IME 保護・パーティクル発火 (`input.rs`)、UI ペイン (`panels/`: `mod.rs`, `top_bar.rs`, `sidebar.rs`, `bottom_bar.rs`)、モーダル (`modals.rs`)、2ペイン設定ダイアログ (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`)、非同期クラウド耐障害ツリー (`async_tree.rs`)。
+- `app/`: メインループ (`mod.rs`)、キャンバス描画 (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`)、入力・IME 保護・パーティクル発火 (`input.rs`)、UI ペイン (`panels/`: `mod.rs`, `top_bar.rs`, `sidebar.rs`, `bottom_bar.rs`)、モーダル (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `tips.rs`)、2ペイン設定ダイアログ (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`)、非同期クラウド耐障害ツリー (`async_tree.rs`)。
 - `visualize.rs`: 2D 力学モデル（Force-Directed Graph）によるプロジェクト可視化グラフ。
 - `particles.rs`: 削除文字の物理重力落下アニメーションと 0% CPU アイドル制御。
 

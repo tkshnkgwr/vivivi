@@ -417,9 +417,13 @@ cargo run -p vivivi-gui -- -R file1.rs file2.rs
 - `:ast`: Opens a preview window inspecting the buffer's Tree-sitter S-expression AST.
 
 ### (4) Self-Update Engine (`moult-update`)
-- `:checkupdate`: Queries GitHub Releases in the background for newer versions.
-- `:update`: Downloads, verifies SHA-256 checksums, and stages the update archive.
-- `:restart`: Performs an in-place binary swap (synchronizing both GUI and TUI binaries) and restarts immediately.
+- `:checkupdate`: Queries GitHub Releases in the background (with `ETag` / `If-None-Match` 304 caching and automatic retries).
+- `:update`: Downloads, enforces **mandatory SHA-256 checksum verification**, and stages the update archive.
+- `:updatecancel`: Cancels an in-progress download (also available via the `✕` button in the GUI status bar and Settings dialog).
+- `:updateskip`: Skips automatic notifications for the currently available version (can be cleared in Settings).
+- `:updateweb` / `:updatenotes`: Opens the GitHub release page (release notes & manual download) in the default browser.
+- `:restart` / `:restart!`: Performs an in-place binary swap (synchronizing both GUI and TUI binaries) and restarts immediately while **preserving all open tab file paths**. Unsaved buffers are protected with `E37` (use `:restart!` to force).
+- **Settings Dialog (General Tab)**: Configure check interval (every launch / 24h / weekly), prerelease channel (`alpha`/`beta`/`rc`), and skipped version reset.
 
 ### (5) LargeFile Lightweight Mode (`:largemode`, `:large`)
 - **Automatic Activation**: Automatically engages when opening files exceeding **5 MB** or **50,000 lines**, displaying a **`[LargeFile]`** badge in both TUI and GUI status bars.
@@ -443,5 +447,18 @@ cargo run -p vivivi-gui -- -R file1.rs file2.rs
 - **Activation & Detection**: Enabled via CLI flag `-R` (`--readonly`), `:view [file]`, `:set ro`, or automatically when opening files with OS read-only permissions.
 - **High-Visibility Indicators**: Displays a prominent top **`🔒 READ-ONLY`** banner (with a one-click `🔓 編集を許可` unlock button in GUI), a **`🔒 [RO]`** status bar badge, and a **`🔒`** prefix on tab titles.
 - **Edit & Write Protection**: Blocks insertions, deletions, pastes, Undo/Redo, and standard `:w` while permitting navigation, search, and yanking/copying. Override with `:w!` / `:wq!` or unlock via `:set noro`.
+
+### (10) Zed-Style Git Integration & File Tree Context Menu
+- **Visual Foundation (Phase 1)**:
+  - Color-codes entries in the sidebar Files tree and tab bar by Git status (Modified: yellow `M`, Untracked/Added: green `U`/`A`, Deleted/Conflicted: red, `.gitignore`: dimmed).
+  - Renders real-time `HEAD`-relative Git diff vertical bars in the left editor gutter (Added: green, Modified: blue/cyan, Deleted: red marker) and displays the branch name with diff summary (e.g. `🔀 main (+12 -3)`) in both TUI and GUI status bars.
+- **Hunk Navigation & Diff Preview (Phase 2)**:
+  - Jump between diff hunks with `]c` / `[c` (or `:gitnext` / `:gitprev`).
+  - Open the red/green highlighted Hunk Diff popup via `:gitdiff` / `:hunk`, clicking a gutter diff marker, or clicking the branch summary in the GUI status bar.
+- **Hunk Revert & Lightweight Staging (Phase 3)**:
+  - Run `:gitrevert` / `:hunkrevert` (or click `↩ Hunk 取消` in the popup) to revert only the target hunk back to `HEAD` (applied as an undoable buffer edit via `u`).
+  - Run `:gitadd` (`:gitstage`), `:gitunstage`, or `:gitstatus` to stage/unstage the active file or inspect repository status.
+- **GUI Files Tree Context Menu**:
+  - Right-click any file row in the left `Files` panel to open `📑 Open in New Tab`, `📄 Open`, or `➕ Git Stage (git add)` (when inside a Git repository).
 
 

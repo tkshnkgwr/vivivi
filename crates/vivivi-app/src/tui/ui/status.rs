@@ -121,6 +121,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
     );
 
     let update_badge = match app.update_status() {
+        moult_update::UpdateStatus::Checking => " [🔄 更新確認中...]".to_string(),
         moult_update::UpdateStatus::UpdateAvailable(ref rel) => {
             format!(" [⬆ v{}利用可能 (:update)]", rel.version)
         }
@@ -135,6 +136,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
         moult_update::UpdateStatus::ReadyToApply { ref release, .. } => {
             format!(" [✨ v{}準備完了 (:restart)]", release.version)
         }
+        moult_update::UpdateStatus::Failed(_) => " [⚠ 更新エラー]".to_string(),
         _ => String::new(),
     };
 
@@ -191,8 +193,19 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
 
     let rec_badge = if app.is_recording_macro { " [REC]" } else { "" };
 
+    let git_badge = if let Some(ref snap) = app.git_snapshot {
+        let sum = app.git_diff_summary;
+        if sum.added > 0 || sum.deleted > 0 {
+            format!(" [🔀 {} +{} -{}]", snap.branch, sum.added, sum.deleted)
+        } else {
+            format!(" [🔀 {}]", snap.branch)
+        }
+    } else {
+        String::new()
+    };
+
     let left_info = format!(
-        "{mode_str}{ro_badge}{keisen_badge}{csv_badge}{large_badge}{rec_badge}{hex_badge}{lsp_badge} {file_name}{modified_badge}"
+        "{mode_str}{ro_badge}{keisen_badge}{csv_badge}{large_badge}{rec_badge}{hex_badge}{lsp_badge}{git_badge} {file_name}{modified_badge}"
     );
     let right_info = format!(
         "{update_badge}{enc_info} {}:{} | {percent}% ",

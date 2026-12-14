@@ -65,6 +65,8 @@ pub enum ParserState {
     WaitingForMacroExecute,
     /// コード折り畳み待ち (`z` の後)
     WaitingForZ,
+    /// ブラケットプレフィックス待ち (`]` / `[` の後: `]c` / `[c` Git Hunk 移動)
+    WaitingForBracket { forward: bool },
     /// 単一文字置換の置換文字待ち (`r` の後)
     WaitingForReplaceChar { count: usize },
     /// ビジュアルモードでの一括文字置換待ち (`r` の後)
@@ -695,6 +697,18 @@ impl CommandParser {
                     d if d.is_ascii_digit() => {
                         let lvl = d.to_digit(10).unwrap_or(0) as usize;
                         Some(ViCommand::Fold(crate::command::FoldAction::CloseLevel(lvl)))
+                    }
+                    _ => None,
+                }
+            }
+
+            ParserState::WaitingForBracket { forward } => {
+                let is_forward = *forward;
+                self.state = ParserState::Idle;
+                match ch {
+                    'c' => {
+                        let cmd = if is_forward { "gitnext" } else { "gitprev" };
+                        Some(ViCommand::ExCommand(cmd.to_string()))
                     }
                     _ => None,
                 }

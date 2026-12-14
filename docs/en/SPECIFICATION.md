@@ -4,17 +4,17 @@ This document defines all functional specifications, data structures, algorithms
 
 ## 🏷️ Specification Lineage Summary
 
-`vivivi` is built with deep respect for **ViVi (ViVi3/ViVi4)** by Nobuhide Tsuda, **OpenViVi**, and **Vim / Gvim**, faithfully inheriting their core design philosophy and power tools while modernizing and extending them in Rust. Below is the lineage breakdown across all **75** sub-specifications in this document (**52 items / ~69%** inherit directly from the ViVi / OpenViVi / Vim & Gvim lineage):
+`vivivi` is built with deep respect for **ViVi (ViVi3/ViVi4)** by Nobuhide Tsuda, **OpenViVi**, and **Vim / Gvim**, faithfully inheriting their core design philosophy and power tools while modernizing and extending them in Rust. Below is the lineage breakdown across all **77** sub-specifications in this document (**52 items / ~68%** inherit directly from the ViVi / OpenViVi / Vim & Gvim lineage):
 
-| Lineage Category                              |  Count |    Share | Representative Specifications                                                  |
-| :-------------------------------------------- | -----: | -------: | :----------------------------------------------------------------------------- |
-| **ViVi3/ViVi4 Base**                          |     24 |    32.0% | Inline CSV/TSV, Migemo search, Expr substitute, Box calc, Filer, DiffLog, etc. |
-| **OpenViVi Base**                             |     11 |    14.7% | GapBuffer, UndoMgr, Vi engine, Gutter markers, Gravity-drop animation, etc.    |
-| **OpenViVi & ViVi Common**                    |      9 |    12.0% | Unicode Keisen auto-join, Outline, Multi-tab, VisualBlock, Swap recovery, etc. |
-| **Vim / Gvim Base (incl. ViVi Common)**       |      2 |     2.7% | Split windows (`:split`/`Ctrl-w`), Search highlight (`:noh`), etc. (+2 below)  |
-| **Inherited (ViVi/OpenViVi/Gvim) + Original** |      6 |     8.0% | Persistent Undo, Invisibles, PDF export, External process, 4-pane GUI, etc.    |
-| **vivivi Original**                           |     23 |    30.7% | Tree-sitter 18 langs, TOML config/themes, Cloud-resilient tree, Auto-update    |
-| **Total**                                     | **75** | **100%** | —                                                                              |
+| Lineage Category                              |  Count |    Share | Representative Specifications                                                         |
+| :-------------------------------------------- | -----: | -------: | :------------------------------------------------------------------------------------ |
+| **ViVi3/ViVi4 Base**                          |     24 |    31.2% | Inline CSV/TSV, Migemo search, Expr substitute, Box calc, Filer, DiffLog, etc.        |
+| **OpenViVi Base**                             |     11 |    14.3% | GapBuffer, UndoMgr, Vi engine, Gutter markers, Gravity-drop animation, etc.           |
+| **OpenViVi & ViVi Common**                    |      9 |    11.7% | Unicode Keisen auto-join, Outline, Multi-tab, VisualBlock, Swap recovery, etc.        |
+| **Vim / Gvim Base (incl. ViVi Common)**       |      2 |     2.6% | Split windows (`:split`/`Ctrl-w`), Search highlight (`:noh`), etc. (+2 below)         |
+| **Inherited (ViVi/OpenViVi/Gvim) + Original** |      6 |     7.8% | Persistent Undo, Invisibles, PDF export, External process, 4-pane GUI, etc.           |
+| **vivivi Original**                           |     25 |    32.5% | Tree-sitter 18 langs, TOML config/themes, Cloud tree, Auto-update, Git integration    |
+| **Total**                                     | **77** | **100%** | —                                                                                     |
 
 ---
 
@@ -772,32 +772,52 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 ### 21.2 Network & Verification Architecture (`moult_update::check`, `moult_update::download` / vivivi Original)
 - **Lightweight HTTP Client (`ureq`)**:
   - Avoids heavyweight asynchronous runtimes (tokio) by using minimal synchronous `ureq` running inside dedicated background worker threads (`std::thread::Builder`).
-  - Checks GitHub Releases API (`/releases/latest`) and compares `tag_name` with `CARGO_PKG_VERSION` via `semver`.
-  - Rate-limit protection via TTL caching (4h–24h) and configuration toggles (`config.general.auto_update_check`).
-- **Integrity & Extraction (`sha2`, `zip`)**:
-  - Verifies SHA-256 checksums prior to binary deployment.
-  - Safely extracts into an isolated temporary folder (`%TEMP%\vivivi_update\`).
+  - Checks GitHub Releases API (`/releases/latest`, or `/releases?per_page=10` when prereleases are enabled) and compares `tag_name` with `CARGO_PKG_VERSION` via `semver`.
+  - Rate-limit protection via configurable TTL caching (`config.general.update_check_interval_hours`, default 24h), `ETag` / `If-None-Match` (`304 Not Modified` reuse), transient network retries, and settings (`config.general.check_update` / `update_prerelease` / `skipped_update_version`).
+- **Integrity Verification (`sha2`, `zip`) & Cancellation**:
+  - Enforces **mandatory SHA-256 checksum verification by default (fail-closed)**; missing, unreachable, or mismatched `.sha256` assets abort extraction.
+  - Checks an atomic cancellation flag (`cancel_download()`) every 16 KB chunk, removing partial archives and cleanly restoring `UpdateAvailable` status.
+  - Safely extracts into an isolated temporary folder (`%TEMP%\moult_staging\`) with Zip Slip protection.
 
 ### 21.3 Windows In-place Rename & Swap Mechanism (`moult_update::swap` / vivivi Original)
 - **Bypassing OS File Locks (Rename & Swap)**:
   1. Rename running active binary (e.g. `vivivi-gui.exe`) to `vivivi-gui.exe.old` (permitted by Windows kernel).
   2. Copy extracted new executable to the canonical path (`vivivi-gui.exe`).
   3. Atomically overwrite the inactive sibling binary (e.g. `vivivi.exe`).
-  4. Spawn the new binary process forwarding runtime command-line arguments (`std::process::Command::spawn`).
+  4. Spawn the new binary process forwarding all currently open tab file paths (falling back to original CLI arguments) via `spawn_new_process_with_args`.
   5. Terminate the active legacy process immediately (`std::process::exit(0)`).
+- **Pre-Flight Guards (Permissions & Unsaved Buffers)**:
+  - Probes write permissions on the installation directory before swapping, returning `MoultError::PermissionDenied` for protected directories (e.g., `Program Files`) and directing users to manual download (`:updateweb`).
+  - Standard `:restart` and GUI `[Restart]` buttons check all tabs (including Hex mode) for unsaved changes and block with `E37` (override via `:restart!`).
 - **Startup Cleanup (`moult_update::cleanup`)**:
-  - At the very beginning of `main()`, locate and silently purge any lingering `*.old` binaries.
+  - At the start of `main()`, purges lingering `*.old` binaries with short retry backoff (only when locked) and cleans up `%TEMP%\moult_staging\`.
 
 ### 21.4 User Interface & Ex Commands (vivivi Original)
 - **GUI Frontend (`vivivi-gui`)**:
-  - Live statusline progress indicator (`🔄 v0.9.15 (45%)`) and restart pill (`✨ v0.9.15 Ready [Restart]`).
-  - Settings dialog General tab manual check button and automated check toggle.
+  - Status bar displays Checking, Available (hover release-note preview & right-click menu for download/release page/skip), Download progress + `✕` cancel button, Ready (`[Restart]`), and Error badge (with details & manual download link).
+  - Settings dialog General tab exposes check interval, prerelease toggle, skipped version reset, and manual check/cancel/manual-download actions.
 - **TUI Frontend (`vivivi-app`)**:
-  - Non-intrusive notification in statusline. Update command `:update` for download and installation.
+  - Statusline displays checking/available/progress/ready/error states and surfaces manual check outcomes (`UpToDate` / errors) in the status message.
 - **Ex Commands**:
   - `:checkupdate` / `:checkup`: Manual query for newer releases.
   - `:update` / `:upgrade`: Download and prepare deployment.
-  - `:restart`: Execute binary swap and restart into latest version.
+  - `:updatecancel`: Cancel an active download.
+  - `:updateskip`: Skip automatic notifications for the currently available version.
+  - `:updateweb` / `:updatenotes`: Open the release page in the default browser.
+  - `:restart` / `:restart!`: Execute binary swap and restart preserving open tabs (`!` bypasses unsaved-buffer guard).
 
 ### 21.5 Testability & Mock Architecture (`moult_update::mock` / vivivi Original)
-- Full in-memory and local temporary directory test fixtures ensuring complete coverage of query, download, swap, and cleanup cycles without external network calls.
+- Automated E2E tests using a local mock HTTP server (`TcpListener`) and `MockReleaseBuilder` verify the entire check → ETag 304 cache → skip/prerelease → download & SHA-256 verify & extract → swap → `.old` & staging cleanup lifecycle without external network calls.
+
+---
+
+## 22. Zed-Style Git Integration Specification (`vivivi_modes::git` / vivivi Original)
+
+### 22.1 Async CLI Engine & Real-Time Diff
+- **Zero-Dependency Backend**: Invokes the `git` CLI on background threads (with Windows `CREATE_NO_WINDOW`) on startup, save, file open, tab switch, and sidebar navigation—avoiding heavy native `git2` dependencies.
+- **Zero-Lag Gutter Diffs**: Caches `git show HEAD:<rel_path>` lines in memory and recomputes `GitLineChange`, `Vec<GitHunk>`, and `GitDiffSummary` via the existing LCS diff engine (`vivivi_modes::diff::diff_slices`) only when buffer revisions change (automatically skipped in LargeFile mode).
+
+### 22.2 UI Visualization, Hunk Actions & Ex Commands
+- **Visualization**: Color-coded sidebar Files tree & tab bar (Modified: yellow `M`, Untracked/Added: green `U`/`A`, Deleted/Conflicted: red, Ignored: dimmed), left editor gutter diff bars (GUI & TUI), and branch + diff summary (`🔀 branch (+A -D)`) in the status bar.
+- **Navigation & Preview**: Jump between hunks via `]c` / `[c` (`:gitnext` / `:gitprev`); inspect red/green highlighted Hunk Diff popups via gutter click or `:gitdiff` / `:hunk` (GUI & TUI).
+- **Lightweight Git Actions**: Undoable per-hunk revert (`:gitrevert` / `:hunkrevert`), file staging/unstaging (`:gitadd` / `:gitstage` / `:gitunstage` / `:gitstatus`), and right-click staging from the GUI Files tree.

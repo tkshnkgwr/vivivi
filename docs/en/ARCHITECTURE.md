@@ -40,17 +40,18 @@ graph TD
     App --> Core
     App --> Moult
     Vi --> Core
+    Vi --> Modes
     Modes --> Core
 ```
 
-| Crate Name     | Responsibilities & Roles                                                                                                    | Dependencies              |
-| :------------- | :-------------------------------------------------------------------------------------------------------------------------- | :------------------------ |
-| `vivivi-core`  | GapBuffer, line manager, cursor, UndoMgr, persistent undo (undofile), early charset/newline detection, bracket match        | None                      |
-| `vivivi-vi`    | Vi state machine, command parser, register history, motions, visual block, custom extensions, folding, ex commands          | `vivivi-core`             |
-| `vivivi-modes` | Editing assists & tooling: keisen, CSV, expr subst, DIFF, DiffLog, template, ToDo, folding, grep, filer, PDF, Hex, LSP, AST | `vivivi-core`             |
-| `moult-update` | GitHub Releases async query, SHA-256 verification, Windows in-place binary swap, synchronized GUI/TUI pair upgrade          | None (Standalone crate)   |
-| `vivivi-app`   | Headless session core (`App`, `Tab`, `WindowTreeNode`), Ratatui TUI frontend, configuration & theme management              | Core / Vi / Modes / Moult |
-| `vivivi-gui`   | Native desktop GUI (`egui` / `eframe`), inline Japanese IME, minimap, gravity-drop animation, 2D force-directed graph       | All crates                |
+| Crate Name     | Responsibilities & Roles                                                                                                    | Dependencies                 |
+| :------------- | :-------------------------------------------------------------------------------------------------------------------------- | :--------------------------- |
+| `vivivi-core`  | GapBuffer, line manager, cursor, UndoMgr, persistent undo (undofile), early charset/newline detection, bracket match        | None                         |
+| `vivivi-vi`    | Vi state machine, command parser, register history, motions, visual block, custom extensions, folding, ex commands          | `vivivi-core`, `vivivi-modes` |
+| `vivivi-modes` | Editing assists & tooling: keisen, CSV, expr subst, DIFF, Git, template, ToDo, folding, grep, filer, PDF, Hex, LSP, AST     | `vivivi-core`                |
+| `moult-update` | GitHub Releases async query, SHA-256 verification, Windows in-place binary swap, synchronized GUI/TUI pair upgrade          | None (Standalone crate)      |
+| `vivivi-app`   | Headless session core (`App`, `Tab`, `WindowTreeNode`), Ratatui TUI frontend, configuration & theme management              | Core / Vi / Modes / Moult    |
+| `vivivi-gui`   | Native desktop GUI (`egui` / `eframe`), inline Japanese IME, minimap, gravity-drop animation, 2D force-directed graph       | All crates                   |
 
 ---
 
@@ -69,7 +70,7 @@ Provides fundamental data structures, transactional undo, and encoding I/O.
 ### 4.2 `vivivi-vi`
 Handles Vi/Vim/ViVi modal state transitions, key sequence parsing, and ex commands.
 - `mode.rs`: Mode definitions for Normal, Insert, Replace, Visual, VisualLine, VisualBlock, CommandLine.
-- `command.rs` / `parser/`: Stateful command parser handling counts, registers, 2-key sequences, and Fold actions (`zc`, `zo`, `za`, `zM`, `zR`, `z<lvl>`).
+- `command.rs` / `parser/`: Stateful command parser handling counts, registers, 2-key sequences, Fold actions (`zc`, `zo`, `za`, `zM`, `zR`, `z<lvl>`), and Git hunk navigation (`]c`, `[c`).
 - `register.rs`: Unnamed, named, system clipboard, and rectangular (`BlockWise`) registers.
 - `engine/`: Decomposed submodules (`motion.rs`, `operate.rs`, `visual.rs`, `text_object.rs`, `ex.rs`).
 
@@ -80,25 +81,26 @@ Houses editing assistance modes and tooling engines.
 - `treesitter.rs`: `tree-sitter` AST parsing (18 languages: Rust, C/C++, Python, JS/TS, JSON, Markdown, SQL, PL/SQL, Java, HTML, Bash, Go, Ruby, TOML, PowerShell, YAML, XML, Batch), line token extraction, smart selection expand/shrink (`AstSelectionRange`), automatic diff incremental parsing (`parse_incremental`).
 - `trim.rs`: Zero-copy trailing whitespace trimming for ASCII spaces, tabs, and full-width spaces.
 - `diff.rs` / `difflog.rs`: LCS Unified Diff generation and `.difflog` revision backups.
+- `git.rs`: Zero-dependency `git` CLI async snapshot, `HEAD`-relative line diff, hunk navigation, and revert/stage engine.
 - `template.rs` / `todo.rs` / `folding.rs` / `grep.rs` / `filer.rs` / `project.rs` / `print.rs`.
 - `migemo.rs` / `keisen/` / `outline.rs` / `csv.rs` / `expr_subst.rs` / `conv.rs` / `align.rs` / `renumber.rs` / `dabbrev.rs` / `abbrev.rs` / `dynamic_macro.rs` / `lex_edit.rs` / `zen_coding.rs` / `calc.rs` / `syntax/`.
 
 ### 4.4 `moult-update`
 Standalone application-agnostic self-update crate.
-- `check.rs`: GitHub Releases API query, 24h TTL rate-limit cache, `semver` evaluation.
-- `download.rs`: Streaming download, SHA-256 verification, Zip Slip protected extraction.
-- `swap.rs` / `cleanup.rs`: Windows lock-free `.old` rename & swap, startup old binary cleanup.
+- `check.rs`: GitHub Releases API query, TTL + ETag (`If-None-Match` / `304`) caching, retries, prerelease/skip evaluation, and `semver` comparison.
+- `download.rs`: Cancellable streaming download, mandatory SHA-256 verification, Zip Slip protected extraction.
+- `swap.rs` / `cleanup.rs`: Install-dir write permission probe, Windows lock-free `.old` rename & swap, argument/tab-preserving restart, and retryable `.old` & staging cleanup on startup.
 
 ### 4.5 `vivivi-app`
 Provides the headless session layer and terminal TUI frontend.
 - `config.rs` / `theme.rs` / `panic_log.rs`: 6-category TOML configuration, 5 built-in color themes, panic logs, and `vivicrsh.out` aggregate crash dump engine.
-- `tui/app/`: Session state & LargeFile mode (`mod.rs`), multi-tab management (`tabs.rs`), window splitting (`windows.rs`), file I/O (`files.rs`), external process piping (`process.rs`), Hex/LSP/Tree-sitter orchestration (`lsp_treesitter.rs`), and editing helpers (`editing_ops.rs`, `dialogs_and_config.rs`, `update.rs`, `tools/`).
+- `tui/app/`: Session state & LargeFile mode (`mod.rs`), multi-tab management (`tabs.rs`), window splitting (`windows.rs`), file I/O (`files.rs`), external process piping (`process.rs`), Hex/LSP/Tree-sitter orchestration (`lsp_treesitter.rs`), Zed-style Git integration (`git.rs`), and editing helpers (`editing_ops.rs`, `dialogs_and_config.rs`, `update.rs`, `tools/`).
 - `tui/event/`: Key dispatch (`mod.rs`, `modes.rs`), modals (`modals.rs`), Hex input (`hex.rs`), Windows shortcuts (`windows_keys.rs`), and Ex command execution (`ex/mod.rs`, `ex/settings/`, `ex/substitute.rs`, `ex/text.rs`, `ex/tools.rs`).
 - `tui/ui/`: Modular TUI widgets & shared help Markdown parser (`editor.rs`, `help.rs`, `markdown.rs`, `hex_view.rs`, `lsp_view.rs`, `outline.rs`, `status.rs`, `settings.rs`, `cmd_exec.rs`).
 
 ### 4.6 `vivivi-gui`
 Provides the native desktop GUI frontend powered by `egui` / `eframe`.
-- `app/`: Main update loop (`mod.rs`), canvas renderer (`canvas/`: `mod.rs`, `editor_pane.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`), input & IME protection & particles (`input.rs`), UI panels (`panels/`: `mod.rs`, `top_bar.rs`, `sidebar.rs`, `bottom_bar.rs`), modals (`modals.rs`), 2-pane preferences dialog (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`), and asynchronous file tree (`async_tree.rs`).
+- `app/`: Main update loop (`mod.rs`), canvas renderer (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`), input & IME protection & particles (`input.rs`), UI panels (`panels/`: `mod.rs`, `top_bar.rs`, `sidebar.rs`, `bottom_bar.rs`), modals (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `tips.rs`), 2-pane preferences dialog (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`), and asynchronous file tree (`async_tree.rs`).
 - `visualize.rs`: 2D Force-Directed Graph for project dependency and freshness visualization.
 - `particles.rs`: Gravity-drop character deletion physics and 0% CPU reactive idle control.
 

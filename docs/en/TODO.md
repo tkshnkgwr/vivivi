@@ -526,7 +526,7 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
   - **CLI Arguments & Launch Behavior**:
     - Define and verify behavior when folder paths or multiple file paths are passed via CLI arguments (e.g., opening in sidebar tree/filer, setting working directory, or integrating with an existing window)
 
-- [ ] **Production-Ready Auto-Update (`moult-update`) Design & Hardening**
+- [x] **Production-Ready Auto-Update (`moult-update`) Design & Hardening** (Implemented: enforced SHA-256 verification, ETag 304 caching & retries, prerelease/interval/skip settings, download cancellation, install-dir permission checks & manual download fallback, unsaved-buffer E37 guard & open-tabs restart preservation, and local mock HTTP server E2E tests; cryptographic signing/SmartScreen remains future work)
   - **Strict Release Artifact Contract (GitHub Releases / CI)**:
     - Align ZIP asset naming conventions (per OS/architecture) with `moult-update` asset discovery logic
     - Automate `.sha256` checksum generation and upload in release workflows, and enforce verification (define policy when checksums are missing)
@@ -546,7 +546,7 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
   - **End-to-End Verification**:
     - Establish a real-environment E2E verification workflow (local mock server or test release) covering check → download → SHA-256 verification → swap → restart → `.old` cleanup
 
-- [ ] **Zed-Style Git Integration (Status Coloring, Gutter Diffs & Hunk Preview)**
+- [x] **Zed-Style Git Integration (Status Coloring, Gutter Diffs & Hunk Preview)** (Phases 1–3 implemented: `vivivi_modes::git` async CLI engine, file tree & tab bar coloring/badges, GUI/TUI gutter diff bars & branch summary, `]c`/`[c` hunk navigation, gutter-click & `:gitdiff`/`:hunk` diff popup, `:gitrevert` & `:gitadd`/`:gitunstage`, and real Git repo E2E tests)
   - **Backend Engine (`git` CLI-based, Async Updates)**:
     - Avoid heavy native dependencies (`git2`); invoke `git rev-parse --abbrev-ref HEAD`, `git status --porcelain=v1 -z`, and `git show HEAD:<rel_path>` asynchronously on background threads (on startup, save, and tab switch)
     - Compute real-time line-by-line diffs between cached `HEAD` text and the active `GapBuffer` in memory with zero UI lag
@@ -581,10 +581,10 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
     - Headless Markdown-to-A4 PDF export (e.g., `vivivi --export-pdf in.md out.pdf`)
     - Exposing Tree-sitter outline extraction, inline CSV alignment, and ToDo scanning via CLI or MCP
 
-- [ ] **[On Hold] Integration of Companion Tools (MyNkf / MyMsg / MyTree) into `vivivi`**
-  - **MyNkf Integration (Batch Encoding & Newline Conversion)**: Combine with `vivivi-core`'s encoding detection to support directory-wide batch charset/newline conversion (e.g., `:nkf`) directly inside `vivivi`
-  - **MyMsg Integration (Outlook `.msg` Viewer)**: Open `.msg` files via D&D or "Open with Vivivi" to inspect subject, sender, body, and attachments cleanly without launching Outlook (pairs well with future AI summarization)
-  - **MyTree Integration (Enhanced Tree View)**: Reuse `MyTree`'s fast, feature-rich directory tree engine for `vivivi`'s sidebar and tree views
+- [ ] **[On Hold] Integration of Companion Tools (MyNKF / MyMsg / MyTree) into `vivivi`**
+  - **MyNKF Integration (Batch Encoding & Newline Conversion)**: Combine with `vivivi-core`'s encoding detection to support directory-wide batch charset/newline conversion (e.g., `:nkf`) directly inside `vivivi`
+  - **MyMsg Integration (Always-on-Top Popup Notifications & Reminders)**: Integrate with the companion lightweight popup notification tool `MyMsg` (`egui/eframe`, always-on-top popups, `--delay`/`--interval`/`--at` timers, and OS toast notifications) to trigger build/command completion alerts or work reminders (e.g., `:notify` / `:remind`) directly from `vivivi`
+  - **MyTree Integration (Enhanced Tree View)**: Reuse `MyTree`'s fast, feature-rich directory tree engine (`.gitignore` filtering, line/size summaries, structured output, etc.) for `vivivi`'s sidebar and tree views
 
 - [ ] **Mermaid Diagram Rendering in Markdown Preview (Lazy Execution, Native Painter + Optional CLI)**
   - **Zero Startup Impact**:

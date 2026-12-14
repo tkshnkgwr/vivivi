@@ -205,18 +205,54 @@ impl ViviviGuiApp {
             );
         }
 
-        let marker = self.core.change_tracker.marker_at(line_idx, raw_line);
-        let marker_color = match marker {
-            LineChangeState::Added | LineChangeState::Modified => Some(pal.gutter_modified),
-            LineChangeState::SavedModified => Some(pal.gutter_saved),
-            LineChangeState::Unchanged => None,
-        };
-        if let Some(mc) = marker_color {
-            let marker_rect = Rect::from_min_size(
-                Pos2::new(geom.gutter_rect.right() - 3.0, row_y + 2.0),
-                Vec2::new(2.5, geom.line_height - 4.0),
-            );
-            painter.rect_filled(marker_rect, 1.0, mc);
+        let git_change = self.core.git_line_change_at(line_idx);
+        match git_change {
+            vivivi_modes::GitLineChange::Added => {
+                let marker_rect = Rect::from_min_size(
+                    Pos2::new(geom.gutter_rect.right() - 3.0, row_y + 2.0),
+                    Vec2::new(2.5, geom.line_height - 4.0),
+                );
+                painter.rect_filled(marker_rect, 1.0, pal.accent_green);
+            }
+            vivivi_modes::GitLineChange::Modified => {
+                let marker_rect = Rect::from_min_size(
+                    Pos2::new(geom.gutter_rect.right() - 3.0, row_y + 2.0),
+                    Vec2::new(2.5, geom.line_height - 4.0),
+                );
+                painter.rect_filled(marker_rect, 1.0, pal.accent_blue);
+            }
+            vivivi_modes::GitLineChange::DeletedAbove => {
+                let marker_rect = Rect::from_min_size(
+                    Pos2::new(geom.gutter_rect.right() - 5.0, row_y + 1.0),
+                    Vec2::new(5.0, 2.5),
+                );
+                painter.rect_filled(marker_rect, 1.0, pal.accent_red);
+            }
+            vivivi_modes::GitLineChange::DeletedBelow => {
+                let marker_rect = Rect::from_min_size(
+                    Pos2::new(
+                        geom.gutter_rect.right() - 5.0,
+                        row_y + geom.line_height - 3.5,
+                    ),
+                    Vec2::new(5.0, 2.5),
+                );
+                painter.rect_filled(marker_rect, 1.0, pal.accent_red);
+            }
+            vivivi_modes::GitLineChange::Unchanged => {
+                let marker = self.core.change_tracker.marker_at(line_idx, raw_line);
+                let marker_color = match marker {
+                    LineChangeState::Added | LineChangeState::Modified => Some(pal.gutter_modified),
+                    LineChangeState::SavedModified => Some(pal.gutter_saved),
+                    LineChangeState::Unchanged => None,
+                };
+                if let Some(mc) = marker_color {
+                    let marker_rect = Rect::from_min_size(
+                        Pos2::new(geom.gutter_rect.right() - 3.0, row_y + 2.0),
+                        Vec2::new(2.5, geom.line_height - 4.0),
+                    );
+                    painter.rect_filled(marker_rect, 1.0, mc);
+                }
+            }
         }
     }
 

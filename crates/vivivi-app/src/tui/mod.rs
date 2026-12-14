@@ -109,7 +109,6 @@ pub fn run(mut app: App) -> anyhow::Result<()> {
     let mut last_cursor_mode = None;
     let mut needs_cursor_style_sync = true;
     let mut needs_redraw = true;
-    let mut last_update_status = format!("{:?}", app.update_status());
 
     while !app.should_quit {
         let current_mode = app.mode();
@@ -135,15 +134,17 @@ pub fn run(mut app: App) -> anyhow::Result<()> {
             needs_redraw = true;
         }
 
-        let current_update_status = format!("{:?}", app.update_status());
-        if current_update_status != last_update_status {
-            last_update_status = current_update_status;
+        if app.poll_update_status() {
+            needs_redraw = true;
+        }
+        if app.poll_git() {
             needs_redraw = true;
         }
 
-        // バッファ変更時の AST 構文木・アウトライン・CSV列幅・クラッシュダンプスナップショット自動同期
+        // バッファ変更時の AST 構文木・アウトライン・CSV列幅・Git Diff・クラッシュダンプスナップショット自動同期
         app.sync_treesitter_if_dirty();
         app.sync_csv_widths_if_dirty();
+        app.sync_git_diff_if_dirty();
         app.update_csv_widths_for_visible_range(app.scroll.0, 60);
         app.sync_crash_dump_snapshot();
         if app.show_outline {

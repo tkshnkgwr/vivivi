@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.4.0] - 2026-12-14
+
+### Added
+- **GUI Left Sidebar "Files" Right-Click Context Menu**:
+  - Added file-row context menu actions: "📑 Open in New Tab", "📄 Open", and "➕ Git Stage (`git add`)" when inside a Git repository.
+- **Production-Ready Auto-Update (`moult-update`) Hardening**:
+  - **Security & Reliability**: Enforced mandatory SHA-256 verification by default (fail-closed), guaranteed `UpdateStatus::Failed` transitions on download failures, added install-dir write permission checks (`MoultError::PermissionDenied`), retryable `.old` cleanup, `%TEMP%\moult_staging` cleanup, and dynamic platform asset filtering.
+  - **Unsaved Protection & Session Preservation**: Guarded `:restart` and GUI `[Restart]` with `E37` when any tab (including Hex mode) has unsaved edits (`:restart!` overrides), and forwarded all currently open tab file paths across restarts.
+  - **Networking & UX**: Added `ETag` / `If-None-Match` (`304 Not Modified`) caching, transient retries, download cancellation (`:updatecancel` / GUI `✕`), version skipping (`:updateskip`), browser release-page launch (`:updateweb`), check interval & prerelease settings (`config.toml` & Settings UI), manual check/error feedback, and local mock HTTP server E2E tests.
+- **Zed-Style Git Integration (Phases 1–3)**:
+  - **Phase 1 (Visual Foundation)**: Implemented zero-dependency async `git` CLI engine (`vivivi_modes::git` / `vivivi_app::tui::app::git`), color-coded sidebar Files tree & tab bar with badges (`M`/`U`/`A`/`R`/`!`), GUI/TUI left gutter diff bars (green/blue/red), and status bar branch + diff summary (`🔀 branch (+A -D)`).
+  - **Phase 2 (Hunk Navigation & Preview)**: Added `]c` / `[c` (`:gitnext` / `:gitprev`) hunk jumping and red/green highlighted Hunk Diff popups via gutter click or `:gitdiff` / `:hunk` (GUI & TUI).
+  - **Phase 3 (Lightweight Git Actions)**: Added undoable per-hunk revert to `HEAD` (`:gitrevert` / `:hunkrevert`) and file staging/unstaging (`:gitadd` / `:gitstage` / `:gitunstage` / `:gitstatus`).
+
+---
+
 ## [1.3.1] - 2026-12-10
 
 ### Fixed

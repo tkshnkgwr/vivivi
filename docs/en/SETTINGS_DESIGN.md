@@ -63,6 +63,9 @@ default_fileformat = "unix"    # "unix" (LF) or "dos" (CRLF)
 clipboard = "unnamedplus"      # "none", "unnamed" (*), "unnamedplus" (+)
 crash_recovery = true          # Background swap file recovery on crash
 check_update = true            # Check for GitHub releases on launch
+update_check_interval_hours = 24 # Check interval in hours (0 = every launch)
+update_prerelease = false      # Include prerelease builds (alpha/beta/rc)
+# skipped_update_version = "1.4.0" # Optional version to skip auto-notifications
 
 # ==========================================
 # 2. Appearance

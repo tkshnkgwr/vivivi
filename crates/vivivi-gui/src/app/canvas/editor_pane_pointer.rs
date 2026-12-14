@@ -310,6 +310,20 @@ impl ViviviGuiApp {
     ) {
         let win_rect = geom.win_rect;
 
+        // ガター上の Git Diff マーカークリックで該当行の Hunk Diff ポップアップを表示
+        if let Some(pos) = pointer.pressed_pos
+            && geom.gutter_rect.contains(pos)
+            && !self.core.git_hunks.is_empty()
+        {
+            let clicked_pos = self.resolve_pointer_position(pos, geom);
+            if self.core.git_line_change_at(clicked_pos.line)
+                != vivivi_modes::GitLineChange::Unchanged
+            {
+                self.core.open_git_hunk_popup_at(clicked_pos.line);
+                return;
+            }
+        }
+
         if pointer.triple_clicked
             && let Some(pos) = pointer.drag_pos.or(pointer.pressed_pos)
             && win_rect.contains(pos)

@@ -199,7 +199,8 @@ mod imp {
         Ok(())
     }
 
-    pub fn detect_current_state() -> ShellIntegrationState {
+    /// Windows レジストリおよび SendTo フォルダから現在の連携状態を読み取ります。
+    pub(super) fn detect_current_state() -> ShellIntegrationState {
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
         let file_key =
             format!("Software\\Classes\\SystemFileAssociations\\text\\shell\\{MENU_KEY_NAME}");
@@ -212,7 +213,8 @@ mod imp {
         }
     }
 
-    pub fn apply_state(state: &ShellIntegrationState) -> Result<(), String> {
+    /// 指定された連携状態を Windows レジストリおよび SendTo フォルダへ反映します。
+    pub(super) fn apply_state(state: &ShellIntegrationState) -> Result<(), String> {
         let exe_path = std::env::current_exe()
             .map_err(|e| format!("実行ファイルパスの取得に失敗しました: {e}"))?;
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
@@ -259,11 +261,13 @@ mod imp {
 mod imp {
     use super::ShellIntegrationState;
 
-    pub fn detect_current_state() -> ShellIntegrationState {
+    /// 非 Windows 環境向けのフォールバック実装（常にすべて無効を返します）。
+    pub(super) fn detect_current_state() -> ShellIntegrationState {
         ShellIntegrationState::default()
     }
 
-    pub fn apply_state(_state: &ShellIntegrationState) -> Result<(), String> {
+    /// 非 Windows 環境向けのフォールバック実装（何もしません）。
+    pub(super) fn apply_state(_state: &ShellIntegrationState) -> Result<(), String> {
         Ok(())
     }
 }

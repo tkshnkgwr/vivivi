@@ -272,7 +272,9 @@ impl ViviviGuiApp {
         if target_dir.is_dir() {
             self.cached_files = Self::read_directory_entries(&target_dir);
             self.async_tree.navigate_to(target_dir.clone());
-            self.current_dir = target_dir;
+            self.current_dir = target_dir.clone();
+            #[cfg(not(test))]
+            self.core.request_git_refresh(Some(target_dir));
         }
     }
 
@@ -473,6 +475,22 @@ impl eframe::App for ViviviGuiApp {
         if self.needs_theme_reapply {
             crate::theme::apply_theme(ctx, &self.active_theme);
             self.needs_theme_reapply = false;
+        }
+
+        // バックグラウンドの自動アップデート状態変化を同期（進行中は定期的に再描画を要求）
+        if self.core.poll_update_status() {
+            ctx.request_repaint();
+        }
+        // バックグラウンドの Git 状態変化およびバッファ編集に伴う Git Diff を同期
+        if self.core.poll_git() {
+            ctx.request_repaint();
+        }
+        self.core.sync_git_diff_if_dirty();
+        if matches!(
+            self.core.update_status(),
+            moult_update::UpdateStatus::Checking | moult_update::UpdateStatus::Downloading { .. }
+        ) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
 
         // 1. トップパネル（メニューバー ＆ マルチタブバー）

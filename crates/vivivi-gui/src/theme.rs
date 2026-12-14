@@ -12,7 +12,6 @@ pub fn to_color32(c: ThemeColor) -> Color32 {
 }
 
 /// Tokyo Night パレット定数群（互換用）。
-#[allow(dead_code)]
 pub mod colors {
     use egui::Color32;
 

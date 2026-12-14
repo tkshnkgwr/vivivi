@@ -62,6 +62,8 @@ pub enum UpdateCheckResult {
 #[derive(Debug, Serialize, Deserialize)]
 struct CacheEntry {
     timestamp: u64,
+    #[serde(default)]
+    etag: Option<String>,
     release: ReleaseInfo,
 }
 
@@ -72,6 +74,10 @@ struct GithubReleaseResponse {
     body: Option<String>,
     html_url: String,
     published_at: Option<String>,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
     assets: Vec<GithubAssetResponse>,
 }
 
@@ -98,33 +104,40 @@ fn get_cache_file_path(config: &UpdateConfig) -> PathBuf {
             config.repo_owner, config.repo_name
         ))
     });
-    dir.join("latest_release.json")
+    let file_name = if config.include_prerelease {
+        "latest_prerelease.json"
+    } else {
+        "latest_release.json"
+    };
+    dir.join(file_name)
 }
 
-/// キャッシュからリリース情報を読み込む (TTL 内なら有効)
-fn read_cache(cache_path: &Path, ttl_secs: u64) -> Option<ReleaseInfo> {
+/// キャッシュエントリをそのまま読み込む（TTL 切れでも ETag 再利用のために参照）
+fn read_cache_entry(cache_path: &Path) -> Option<CacheEntry> {
     if !cache_path.exists() {
         return None;
     }
-
     let content = fs::read_to_string(cache_path).ok()?;
-    let entry: CacheEntry = serde_json::from_str(&content).ok()?;
-    let now = current_unix_timestamp();
-
-    if now >= entry.timestamp && (now - entry.timestamp) < ttl_secs {
-        Some(entry.release)
-    } else {
-        None
-    }
+    serde_json::from_str(&content).ok()
 }
 
-/// キャッシュへリリース情報を保存
-fn write_cache(cache_path: &Path, release: &ReleaseInfo) {
+/// キャッシュエントリが TTL 内か判定
+fn is_cache_fresh(entry: &CacheEntry, ttl_secs: u64) -> bool {
+    if ttl_secs == 0 {
+        return false;
+    }
+    let now = current_unix_timestamp();
+    now >= entry.timestamp && (now - entry.timestamp) < ttl_secs
+}
+
+/// キャッシュへリリース情報と ETag を保存
+fn write_cache(cache_path: &Path, release: &ReleaseInfo, etag: Option<String>) {
     if let Some(parent) = cache_path.parent() {
         let _ = fs::create_dir_all(parent);
     }
     let entry = CacheEntry {
         timestamp: current_unix_timestamp(),
+        etag,
         release: release.clone(),
     };
     if let Ok(content) = serde_json::to_string_pretty(&entry) {
@@ -160,12 +173,36 @@ fn parse_github_response(resp: GithubReleaseResponse) -> Result<ReleaseInfo> {
     })
 }
 
-/// GitHub API を実際に呼び出して最新リリースを取得
-pub fn fetch_latest_release_from_github(config: &UpdateConfig) -> Result<ReleaseInfo> {
-    let url = format!(
-        "https://api.github.com/repos/{}/{}/releases/latest",
-        config.repo_owner, config.repo_name
-    );
+/// 内部取得結果（304 Not Modified または新規 ReleaseInfo + ETag）
+enum FetchOutcome {
+    NotModified,
+    Fetched {
+        release: ReleaseInfo,
+        etag: Option<String>,
+    },
+}
+
+/// GitHub API を ETag・リトライ付きで呼び出す内部関数
+fn fetch_latest_with_etag(
+    config: &UpdateConfig,
+    if_none_match: Option<&str>,
+) -> Result<FetchOutcome> {
+    let base = config
+        .api_base_url
+        .as_deref()
+        .unwrap_or("https://api.github.com")
+        .trim_end_matches('/');
+    let url = if config.include_prerelease {
+        format!(
+            "{base}/repos/{}/{}/releases?per_page=10",
+            config.repo_owner, config.repo_name
+        )
+    } else {
+        format!(
+            "{base}/repos/{}/{}/releases/latest",
+            config.repo_owner, config.repo_name
+        )
+    };
 
     let user_agent = format!("moult-update/{}", env!("CARGO_PKG_VERSION"));
     let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -173,40 +210,108 @@ pub fn fetch_latest_release_from_github(config: &UpdateConfig) -> Result<Release
         .build()
         .into();
 
-    let mut response = agent
-        .get(&url)
-        .header("User-Agent", &user_agent)
-        .header("Accept", "application/vnd.github.v3+json")
-        .call()
-        .map_err(|e| match e {
-            ureq::Error::StatusCode(code) => MoultError::Http(code, format!("HTTP {code}")),
-            other => MoultError::Network(other.to_string()),
-        })?;
+    let mut last_err: Option<MoultError> = None;
+    for attempt in 0..=config.max_retries {
+        let mut req = agent
+            .get(&url)
+            .header("User-Agent", &user_agent)
+            .header("Accept", "application/vnd.github.v3+json");
+        if let Some(etag) = if_none_match {
+            req = req.header("If-None-Match", etag);
+        }
 
-    let github_resp: GithubReleaseResponse = response
-        .body_mut()
-        .read_json()
-        .map_err(|e| MoultError::Json(e.to_string()))?;
+        match req.call() {
+            Ok(mut response) => {
+                if response.status().as_u16() == 304 {
+                    return Ok(FetchOutcome::NotModified);
+                }
+                let etag = response
+                    .headers()
+                    .get("etag")
+                    .and_then(|v| v.to_str().ok())
+                    .map(|s| s.to_string());
 
-    parse_github_response(github_resp)
+                if config.include_prerelease {
+                    let releases: Vec<GithubReleaseResponse> = response
+                        .body_mut()
+                        .read_json()
+                        .map_err(|e| MoultError::Json(e.to_string()))?;
+                    let chosen = releases.into_iter().find(|r| !r.draft).ok_or_else(|| {
+                        MoultError::Json("No non-draft releases found".to_string())
+                    })?;
+                    let _ = chosen.prerelease;
+                    let release = parse_github_response(chosen)?;
+                    return Ok(FetchOutcome::Fetched { release, etag });
+                } else {
+                    let github_resp: GithubReleaseResponse = response
+                        .body_mut()
+                        .read_json()
+                        .map_err(|e| MoultError::Json(e.to_string()))?;
+                    let release = parse_github_response(github_resp)?;
+                    return Ok(FetchOutcome::Fetched { release, etag });
+                }
+            }
+            Err(ureq::Error::StatusCode(304)) => return Ok(FetchOutcome::NotModified),
+            Err(ureq::Error::StatusCode(code)) => {
+                let err = MoultError::Http(code, format!("HTTP {code}"));
+                // 5xx 以外はリトライせず即座にエラー返却
+                if code < 500 || attempt == config.max_retries {
+                    return Err(err);
+                }
+                last_err = Some(err);
+            }
+            Err(other) => {
+                let err = MoultError::Network(other.to_string());
+                if attempt == config.max_retries {
+                    return Err(err);
+                }
+                last_err = Some(err);
+            }
+        }
+
+        std::thread::sleep(std::time::Duration::from_millis(200 * (attempt as u64 + 1)));
+    }
+
+    Err(last_err.unwrap_or_else(|| MoultError::Network("Unknown network error".to_string())))
+}
+
+/// GitHub API を実際に呼び出して最新リリースを取得
+pub fn fetch_latest_release_from_github(config: &UpdateConfig) -> Result<ReleaseInfo> {
+    match fetch_latest_with_etag(config, None)? {
+        FetchOutcome::Fetched { release, .. } => Ok(release),
+        FetchOutcome::NotModified => Err(MoultError::Network(
+            "Unexpected 304 Not Modified without ETag".to_string(),
+        )),
+    }
 }
 
 /// 最新リリースが存在するか確認し、アップデート判定を実施
 pub fn check_for_update(config: &UpdateConfig, force: bool) -> Result<UpdateCheckResult> {
     let cache_path = get_cache_file_path(config);
+    let cached_entry = read_cache_entry(&cache_path);
 
-    let release = if !force {
-        if let Some(cached) = read_cache(&cache_path, config.cache_ttl_secs) {
-            cached
-        } else {
-            let fetched = fetch_latest_release_from_github(config)?;
-            write_cache(&cache_path, &fetched);
-            fetched
-        }
+    let release = if !force
+        && let Some(ref entry) = cached_entry
+        && is_cache_fresh(entry, config.cache_ttl_secs)
+    {
+        entry.release.clone()
     } else {
-        let fetched = fetch_latest_release_from_github(config)?;
-        write_cache(&cache_path, &fetched);
-        fetched
+        let etag = cached_entry.as_ref().and_then(|e| e.etag.as_deref());
+        match fetch_latest_with_etag(config, etag)? {
+            FetchOutcome::NotModified => {
+                if let Some(entry) = cached_entry {
+                    // キャッシュのタイムスタンプのみ更新して再利用
+                    write_cache(&cache_path, &entry.release, entry.etag);
+                    entry.release
+                } else {
+                    fetch_latest_release_from_github(config)?
+                }
+            }
+            FetchOutcome::Fetched { release, etag } => {
+                write_cache(&cache_path, &release, etag);
+                release
+            }
+        }
     };
 
     let cur_str = config.current_version.trim_start_matches('v').trim();
@@ -217,6 +322,16 @@ pub fn check_for_update(config: &UpdateConfig, force: bool) -> Result<UpdateChec
         .map_err(|e| MoultError::VersionParse(format!("{}: {}", release.version, e)))?;
 
     if latest_ver <= current_ver {
+        return Ok(UpdateCheckResult::UpToDate {
+            current_version: config.current_version.clone(),
+        });
+    }
+
+    // 自動チェック時にスキップ指定バージョンと一致する場合は通知を抑止
+    if !force
+        && let Some(ref skipped) = config.skipped_version
+        && skipped.trim_start_matches('v').trim() == release.version
+    {
         return Ok(UpdateCheckResult::UpToDate {
             current_version: config.current_version.clone(),
         });

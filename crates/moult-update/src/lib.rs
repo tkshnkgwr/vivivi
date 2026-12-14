@@ -13,15 +13,25 @@ pub mod mock;
 pub mod swap;
 
 pub use check::{AssetInfo, ReleaseInfo, UpdateCheckResult, check_for_update};
-pub use cleanup::{cleanup_old_binaries, cleanup_old_files_in_dir};
-pub use config::UpdateConfig;
-pub use download::{ProgressCallback, download_and_extract, extract_zip, parse_checksum};
+pub use cleanup::{
+    cleanup_old_binaries, cleanup_old_files_in_dir, cleanup_old_files_in_dir_with_retry,
+    cleanup_staging_dir, cleanup_staging_dir_at,
+};
+pub use config::{UpdateConfig, default_platform_asset_filter};
+pub use download::{
+    ProgressCallback, download_and_extract, download_and_extract_cancellable, extract_zip,
+    parse_checksum,
+};
 pub use error::{MoultError, Result};
 pub use swap::{
-    find_binary_in_extracted, restart_process, spawn_new_process, swap_in_place, swap_single_binary,
+    check_install_dir_writable, find_binary_in_extracted, is_dir_writable, restart_process,
+    restart_process_with_args, spawn_new_process, spawn_new_process_with_args, swap_in_place,
+    swap_single_binary,
 };
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// アップデートマネージャーの動作ステータス
@@ -55,6 +65,14 @@ pub enum UpdateStatus {
     Failed(String),
 }
 
+/// 実行時に動的に変更可能なアップデート設定オーバーライド
+#[derive(Debug, Clone)]
+struct RuntimeOptions {
+    cache_ttl_secs: u64,
+    include_prerelease: bool,
+    skipped_version: Option<String>,
+}
+
 /// 高レベルなアップデート管理エンジン
 ///
 /// # Examples
@@ -67,21 +85,58 @@ pub enum UpdateStatus {
 /// ```
 pub struct UpdateManager {
     config: UpdateConfig,
+    runtime: Mutex<RuntimeOptions>,
     status: Arc<Mutex<UpdateStatus>>,
+    cancel_flag: Arc<AtomicBool>,
 }
 
 impl UpdateManager {
     /// 新規マネージャーを作成
     pub fn new(config: UpdateConfig) -> Self {
+        let runtime = RuntimeOptions {
+            cache_ttl_secs: config.cache_ttl_secs,
+            include_prerelease: config.include_prerelease,
+            skipped_version: config.skipped_version.clone(),
+        };
         Self {
             config,
+            runtime: Mutex::new(runtime),
             status: Arc::new(Mutex::new(UpdateStatus::Idle)),
+            cancel_flag: Arc::new(AtomicBool::new(false)),
         }
     }
 
     /// 現在の設定を参照
     pub fn config(&self) -> &UpdateConfig {
         &self.config
+    }
+
+    /// 動的設定（チェック間隔・プレリリース・スキップバージョン）を反映した有効な [`UpdateConfig`] を返します。
+    pub fn effective_config(&self) -> UpdateConfig {
+        let rt = self.runtime.lock().unwrap_or_else(|e| e.into_inner());
+        let mut cfg = self.config.clone();
+        cfg.cache_ttl_secs = rt.cache_ttl_secs;
+        cfg.include_prerelease = rt.include_prerelease;
+        cfg.skipped_version = rt.skipped_version.clone();
+        cfg
+    }
+
+    /// 実行時にチェック間隔・プレリリースチャネル・スキップ対象バージョンを更新します。
+    pub fn update_runtime_options(
+        &self,
+        cache_ttl_secs: u64,
+        include_prerelease: bool,
+        skipped_version: Option<String>,
+    ) {
+        let mut rt = self.runtime.lock().unwrap_or_else(|e| e.into_inner());
+        rt.cache_ttl_secs = cache_ttl_secs;
+        rt.include_prerelease = include_prerelease;
+        rt.skipped_version = skipped_version;
+    }
+
+    /// 進行中のダウンロードにキャンセル要求を出します。
+    pub fn cancel_download(&self) {
+        self.cancel_flag.store(true, Ordering::Relaxed);
     }
 
     /// 現在のステータスを取得
@@ -100,7 +155,8 @@ impl UpdateManager {
     /// 更新があるか確認
     pub fn check(&self, force: bool) -> Result<UpdateCheckResult> {
         *self.status.lock().unwrap_or_else(|e| e.into_inner()) = UpdateStatus::Checking;
-        match check_for_update(&self.config, force) {
+        let cfg = self.effective_config();
+        match check_for_update(&cfg, force) {
             Ok(UpdateCheckResult::UpdateAvailable {
                 latest_release,
                 target_asset,
@@ -130,6 +186,10 @@ impl UpdateManager {
     }
 
     /// 新バージョンのダウンロード＆展開を実行
+    ///
+    /// `config.require_checksum` が `true`（既定）の場合、チェックサムアセットの未添付・取得失敗・
+    /// 対象ファイル名の不一致はいずれもエラーとなり、未検証アーカイブの展開を行いません。
+    /// 処理中にエラーが発生した場合は、内部ステータスを [`UpdateStatus::Failed`] に遷移させます。
     pub fn download(
         &self,
         release: &ReleaseInfo,
@@ -137,40 +197,80 @@ impl UpdateManager {
         sha256_asset: Option<&AssetInfo>,
         staging_parent: Option<&Path>,
     ) -> Result<PathBuf> {
-        let parent = staging_parent
-            .map(PathBuf::from)
-            .unwrap_or_else(|| std::env::temp_dir().join("moult_staging"));
-
-        let stage_dir = parent.join(format!("{}_{}", self.config.repo_name, release.version));
-
-        // 期待される SHA-256 チェックサムの取得
-        let expected_sha256 = if let Some(sha_asset) = sha256_asset {
-            download::fetch_checksum_content(sha_asset)
-                .ok()
-                .and_then(|c| download::parse_checksum(&c, &target_asset.name))
-        } else {
-            None
+        self.cancel_flag.store(false, Ordering::Relaxed);
+        let initial_total = (target_asset.size > 0).then_some(target_asset.size);
+        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = UpdateStatus::Downloading {
+            downloaded: 0,
+            total: initial_total,
         };
 
-        let status_arc = Arc::clone(&self.status);
-        let progress_cb = move |downloaded: u64, total: Option<u64>| {
-            *status_arc.lock().unwrap_or_else(|e| e.into_inner()) =
-                UpdateStatus::Downloading { downloaded, total };
-        };
+        let result: Result<PathBuf> = (|| {
+            let parent = staging_parent
+                .map(PathBuf::from)
+                .unwrap_or_else(|| std::env::temp_dir().join("moult_staging"));
 
-        let extract_path = download_and_extract(
-            target_asset,
-            expected_sha256.as_deref(),
-            &stage_dir,
-            Some(&progress_cb),
-        )?;
+            let stage_dir = parent.join(format!("{}_{}", self.config.repo_name, release.version));
 
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = UpdateStatus::ReadyToApply {
-            release: release.clone(),
-            staging_dir: extract_path.clone(),
-        };
+            // 期待される SHA-256 チェックサムの取得
+            let expected_sha256 = if let Some(sha_asset) = sha256_asset {
+                match download::fetch_checksum_content(sha_asset) {
+                    Ok(content) => match download::parse_checksum(&content, &target_asset.name) {
+                        Some(hash) => Some(hash),
+                        None if self.config.require_checksum => {
+                            return Err(MoultError::ChecksumMissing(format!(
+                                "No matching SHA-256 entry for '{}' in '{}'",
+                                target_asset.name, sha_asset.name
+                            )));
+                        }
+                        None => None,
+                    },
+                    Err(e) if self.config.require_checksum => return Err(e),
+                    Err(_) => None,
+                }
+            } else if self.config.require_checksum {
+                return Err(MoultError::ChecksumMissing(format!(
+                    "SHA-256 checksum asset is missing for '{}'",
+                    target_asset.name
+                )));
+            } else {
+                None
+            };
 
-        Ok(extract_path)
+            let status_arc = Arc::clone(&self.status);
+            let progress_cb = move |downloaded: u64, total: Option<u64>| {
+                *status_arc.lock().unwrap_or_else(|e| e.into_inner()) =
+                    UpdateStatus::Downloading { downloaded, total };
+            };
+
+            download_and_extract_cancellable(
+                target_asset,
+                expected_sha256.as_deref(),
+                &stage_dir,
+                Some(&progress_cb),
+                Some(&self.cancel_flag),
+            )
+        })();
+
+        match result {
+            Ok(extract_path) => {
+                *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                    UpdateStatus::ReadyToApply {
+                        release: release.clone(),
+                        staging_dir: extract_path.clone(),
+                    };
+                Ok(extract_path)
+            }
+            Err(MoultError::Cancelled) => {
+                *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                    UpdateStatus::UpdateAvailable(release.clone());
+                Err(MoultError::Cancelled)
+            }
+            Err(e) => {
+                *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                    UpdateStatus::Failed(e.to_string());
+                Err(e)
+            }
+        }
     }
 
     /// スワップを適用（新バイナリへ置換）
@@ -184,5 +284,11 @@ impl UpdateManager {
     pub fn apply_and_restart(&self, staging_dir: &Path) -> Result<()> {
         self.apply(staging_dir)?;
         restart_process();
+    }
+
+    /// スワップを適用し、指定された起動引数（タブ・ファイル一覧等）を引き継いで即時再起動します。
+    pub fn apply_and_restart_with_args(&self, staging_dir: &Path, args: &[OsString]) -> Result<()> {
+        self.apply(staging_dir)?;
+        restart_process_with_args(args);
     }
 }

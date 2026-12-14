@@ -47,6 +47,13 @@ impl App {
             }
             self.refresh_outline();
             self.reinit_treesitter();
+            self.git_head_lines = None;
+            self.git_line_changes.clear();
+            self.git_hunks.clear();
+            self.git_diff_summary = vivivi_modes::GitDiffSummary::default();
+            self.git_last_revision = None;
+            #[cfg(not(test))]
+            self.request_git_refresh(None);
         }
     }
 
@@ -105,7 +112,6 @@ impl App {
     }
 
     /// 指定番号のタブに切り替えます (`[count]gt`)。1-based index。
-    #[allow(dead_code)]
     pub fn switch_tab_1based(&mut self, tab_number: usize) {
         if tab_number == 0 || tab_number > self.tabs.len() {
             return;

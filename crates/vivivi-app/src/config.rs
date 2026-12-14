@@ -127,6 +127,9 @@ fn default_outline_width() -> usize {
 fn default_preset() -> String {
     "vi".to_string()
 }
+fn default_update_interval_hours() -> u64 {
+    24
+}
 
 /// 1. 一般設定 (General)
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -146,6 +149,15 @@ pub struct GeneralConfig {
     /// 起動時の自動更新確認
     #[serde(default = "default_true")]
     pub check_update: bool,
+    /// 自動更新チェック間隔（時間単位、0 で毎回確認、既定 24 時間）
+    #[serde(default = "default_update_interval_hours")]
+    pub update_check_interval_hours: u64,
+    /// プレリリース版（alpha / beta / rc）も更新対象に含めるか
+    #[serde(default)]
+    pub update_prerelease: bool,
+    /// 自動通知をスキップするバージョン（例: "1.4.0"）
+    #[serde(default)]
+    pub skipped_update_version: Option<String>,
 }
 
 impl Default for GeneralConfig {
@@ -156,6 +168,9 @@ impl Default for GeneralConfig {
             clipboard: default_clipboard(),
             crash_recovery: true,
             check_update: true,
+            update_check_interval_hours: default_update_interval_hours(),
+            update_prerelease: false,
+            skipped_update_version: None,
         }
     }
 }
@@ -666,6 +681,8 @@ default_fileformat = "unix"    # "unix" (LF) または "dos" (CRLF)
 clipboard = "unnamedplus"      # "none", "unnamed" (*), "unnamedplus" (+)
 crash_recovery = true          # 異常終了時の自動スワップ保存
 check_update = true            # 起動時の自動更新確認
+update_check_interval_hours = 24 # 自動更新チェック間隔（時間、0で毎回確認）
+update_prerelease = false      # プレリリース版 (alpha/beta/rc) を更新対象に含めるか
 
 # ==========================================
 # 2. 表示・外観 (Appearance)

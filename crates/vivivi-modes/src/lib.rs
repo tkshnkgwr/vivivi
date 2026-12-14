@@ -37,6 +37,7 @@ pub mod diff;
 pub mod difflog;
 pub mod filer;
 pub mod folding;
+pub mod git;
 pub mod grep;
 pub mod gutter;
 pub mod hex;
@@ -67,6 +68,12 @@ pub use expr_subst::{ExprContext, ExprParser, ExprValue, execute_expr_substitute
 pub use fftt::{char_matches_fftt, find_char_backward, find_char_forward};
 pub use filer::{ActiveFilerPane, FileEntry, FilerPane, TwoPaneFiler};
 pub use folding::{FoldManager, FoldRange};
+pub use git::{
+    GitDiffSummary, GitFileStatus, GitHunk, GitHunkKind, GitLineChange, GitRepoSnapshot,
+    apply_revert_hunk, compute_git_diff, fetch_head_file_lines, fetch_repo_snapshot,
+    find_hunk_at_or_nearest, find_next_hunk_index, find_prev_hunk_index, normalize_git_path,
+    parse_porcelain_z, stage_file, unstage_file,
+};
 pub use grep::{GrepMatch, GrepSession, execute_grep};
 pub use gutter::{ChangeTracker, LineChangeState};
 pub use hex::{

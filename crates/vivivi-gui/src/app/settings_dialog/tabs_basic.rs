@@ -102,11 +102,93 @@ impl ViviviGuiApp {
             &mut self.settings_dialog.draft_config.general.check_update,
             "起動時の更新確認 (Check for Updates)",
         );
+        ui.checkbox(
+            &mut self.settings_dialog.draft_config.general.update_prerelease,
+            "プレリリース版 (alpha / beta / rc) も更新対象に含める",
+        );
+
+        ui.add_space(4.0);
+        egui::Grid::new("general_update_grid")
+            .num_columns(2)
+            .spacing([12.0, 6.0])
+            .show(ui, |ui| {
+                Self::nowrap_label(ui, "自動更新チェック間隔:");
+                let interval = self
+                    .settings_dialog
+                    .draft_config
+                    .general
+                    .update_check_interval_hours;
+                let interval_label = match interval {
+                    0 => "毎回起動時に確認 (0時間)",
+                    24 => "1日1回 (24時間)",
+                    168 => "1週間ごと (168時間)",
+                    h => {
+                        let _ = h;
+                        "カスタム間隔"
+                    }
+                };
+                egui::ComboBox::from_id_salt("general_update_interval")
+                    .selected_text(interval_label)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(
+                            &mut self
+                                .settings_dialog
+                                .draft_config
+                                .general
+                                .update_check_interval_hours,
+                            0,
+                            "毎回起動時に確認 (0時間)",
+                        );
+                        ui.selectable_value(
+                            &mut self
+                                .settings_dialog
+                                .draft_config
+                                .general
+                                .update_check_interval_hours,
+                            24,
+                            "1日1回 (24時間)",
+                        );
+                        ui.selectable_value(
+                            &mut self
+                                .settings_dialog
+                                .draft_config
+                                .general
+                                .update_check_interval_hours,
+                            168,
+                            "1週間ごと (168時間)",
+                        );
+                    });
+                ui.end_row();
+            });
+
+        if let Some(skipped) = self
+            .settings_dialog
+            .draft_config
+            .general
+            .skipped_update_version
+            .clone()
+        {
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                Self::nowrap_label(
+                    ui,
+                    egui::RichText::new(format!("スキップ中のバージョン: v{skipped}"))
+                        .color(pal.fg_dimmed),
+                );
+                if ui.button("スキップ解除").clicked() {
+                    self.settings_dialog
+                        .draft_config
+                        .general
+                        .skipped_update_version = None;
+                }
+            });
+        }
 
         ui.add_space(8.0);
         let status = self.core.update_status();
         ui.horizontal_wrapped(|ui| {
             if ui.button("🔄 今すぐ更新を確認 (:checkupdate)").clicked() {
+                self.core.status_message = Some("🔄 アップデートを確認中...".to_string());
                 self.core.check_for_updates(true);
             }
 
@@ -121,6 +203,23 @@ impl ViviviGuiApp {
                     if ui.button("ダウンロード").clicked() {
                         self.core.download_update();
                     }
+                    if ui.button("🌐 リリースページ").clicked()
+                        && let Err(e) = self.core.open_release_page()
+                    {
+                        self.core.status_message = Some(e);
+                    }
+                    if ui.button("⏭ スキップ").clicked() {
+                        match self.core.skip_available_update() {
+                            Ok(_) => {
+                                self.settings_dialog
+                                    .draft_config
+                                    .general
+                                    .skipped_update_version =
+                                    self.core.config.general.skipped_update_version.clone();
+                            }
+                            Err(e) => self.core.status_message = Some(e),
+                        }
+                    }
                 }
                 moult_update::UpdateStatus::Downloading { downloaded, total } => {
                     let text = if let Some(tot) = total {
@@ -130,6 +229,9 @@ impl ViviviGuiApp {
                         "ダウンロード中...".to_string()
                     };
                     Self::nowrap_label(ui, egui::RichText::new(text).color(pal.accent_yellow));
+                    if ui.button("✕ キャンセル").clicked() {
+                        self.core.cancel_update_download();
+                    }
                 }
                 moult_update::UpdateStatus::ReadyToApply { ref release, .. } => {
                     Self::nowrap_label(
@@ -138,8 +240,10 @@ impl ViviviGuiApp {
                             .color(pal.accent_green)
                             .strong(),
                     );
-                    if ui.button("反映して再起動").clicked() {
-                        let _ = self.core.apply_update_and_restart();
+                    if ui.button("反映して再起動").clicked()
+                        && let Err(e) = self.core.apply_update_and_restart()
+                    {
+                        self.core.status_message = Some(e);
                     }
                 }
                 moult_update::UpdateStatus::UpToDate => {
@@ -151,7 +255,13 @@ impl ViviviGuiApp {
                 moult_update::UpdateStatus::Checking => {
                     Self::nowrap_label(ui, egui::RichText::new("照会中...").color(pal.accent_blue));
                 }
-                moult_update::UpdateStatus::Failed(_) => {}
+                moult_update::UpdateStatus::Failed(_) => {
+                    if ui.button("🌐 手動ダウンロード").clicked()
+                        && let Err(e) = self.core.open_release_page()
+                    {
+                        self.core.status_message = Some(e);
+                    }
+                }
                 _ => {}
             }
         });

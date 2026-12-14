@@ -4,17 +4,17 @@
 
 ## 🏷️ 仕様ルーツ（由来）サマリー
 
-`vivivi` は、津田伸秀氏による名作エディタ **ViVi（ViVi3 / ViVi4）**、**OpenViVi**、および **Vim / Gvim** の優れた設計思想と機能群に深い敬意を表し、それらを中核として現代の Rust で再構築・拡張したエディタです。本書内の全 **75** サブ仕様のルーツ内訳は以下の通りです（うち **52件・約 69%** が ViVi / OpenViVi / Vim・Gvim の系譜を継承しています）。
+`vivivi` は、津田伸秀氏による名作エディタ **ViVi（ViVi3 / ViVi4）**、**OpenViVi**、および **Vim / Gvim** の優れた設計思想と機能群に深い敬意を表し、それらを中核として現代の Rust で再構築・拡張したエディタです。本書内の全 **77** サブ仕様のルーツ内訳は以下の通りです（うち **52件・約 68%** が ViVi / OpenViVi / Vim・Gvim の系譜を継承しています）。
 
-| ルーツ区分                                   |   件数 |     割合 | 主な代表仕様                                                              |
-| :------------------------------------------- | -----: | -------: | :------------------------------------------------------------------------ |
-| **ViVi3 / ViVi4 準拠**                       |     24 |    32.0% | インラインCSV/TSV、Migemo検索、式置換、BOX集計、ファイラー、DiffLog 等    |
-| **OpenViVi 準拠**                            |     11 |    14.7% | GapBuffer、UndoMgr、Viエンジン、変更行ガター、落下アニメーション等        |
-| **OpenViVi・ViVi 共通**                      |      9 |    12.0% | Unicode罫線自動結合、アウトライン、マルチタブ、矩形編集、スワップ復旧等   |
-| **Vim / Gvim 準拠（ViVi 共通含む）**         |      2 |     2.7% | 画面分割（`:split`/`Ctrl-w`）、検索ハイライト（`:noh`）等（※下段にも2件） |
-| **原典継承（ViVi/OpenViVi/Gvim）＋オリジナル** |    6 |     8.0% | 永続Undo、不可視文字可視化、PDF出力、外部プロセス連携、4ペインGUI描画等   |
-| **vivivi オリジナル**                        |     23 |    30.7% | Tree-sitter 18言語、Rust設定基盤・テーマ、クラウド耐障害ツリー、自動更新等 |
-| **合計**                                     | **75** | **100%** | —                                                                         |
+| ルーツ区分                                     |   件数 |     割合 | 主な代表仕様                                                                       |
+| :--------------------------------------------- | -----: | -------: | :--------------------------------------------------------------------------------- |
+| **ViVi3 / ViVi4 準拠**                         |     24 |    31.2% | インラインCSV/TSV、Migemo検索、式置換、BOX集計、ファイラー、DiffLog 等             |
+| **OpenViVi 準拠**                              |     11 |    14.3% | GapBuffer、UndoMgr、Viエンジン、変更行ガター、落下アニメーション等                 |
+| **OpenViVi・ViVi 共通**                        |      9 |    11.7% | Unicode罫線自動結合、アウトライン、マルチタブ、矩形編集、スワップ復旧等            |
+| **Vim / Gvim 準拠（ViVi 共通含む）**           |      2 |     2.6% | 画面分割（`:split`/`Ctrl-w`）、検索ハイライト（`:noh`）等（※下段にも2件）          |
+| **原典継承（ViVi/OpenViVi/Gvim）＋オリジナル** |      6 |     7.8% | 永続Undo、不可視文字可視化、PDF出力、外部プロセス連携、4ペインGUI描画等            |
+| **vivivi オリジナル**                          |     25 |    32.5% | Tree-sitter 18言語、Rust設定基盤・テーマ、クラウド耐障害ツリー、自動更新、Git統合等 |
+| **合計**                                       | **77** | **100%** | —                                                                                  |
 
 ---
 
@@ -823,32 +823,52 @@ stateDiagram-v2
 ### 21.2 通信＆検証アーキテクチャ (`moult_update::check`, `moult_update::download` / viviviオリジナル)
 - **軽量HTTPクライアント (`ureq`)**:
   - 重厚な非同期ランタイム（tokio等）を排除し、軽量・同期型の `ureq` を専用ワーカースレッド（`std::thread::Builder`）で駆動。
-  - GitHub Releases API (`/releases/latest`) を照会し、`tag_name` と `CARGO_PKG_VERSION` を `semver` 規格で判定。
-  - レートリミット保護のため、照会キャッシュ間隔（4時間〜24時間）および設定（`config.general.auto_update_check`）を導入。
-- **整合性検証 (`sha2`, `zip`)**:
-  - ダウンロード完了時、アセットの SHA-256 チェックサムを照合し、破損や改ざんのあるバイナリの適用を未然に防止。
-  - 一時ディレクトリ（`%TEMP%\vivivi_update\` 等）へ安全にストリーム展開。
+  - GitHub Releases API（`/releases/latest` またはプレリリース有効時は `/releases?per_page=10`）を照会し、`tag_name` と `CARGO_PKG_VERSION` を `semver` 規格で判定。
+  - レートリミット保護のため、TTL キャッシュ（`config.general.update_check_interval_hours`、既定 24 時間）・`ETag` / `If-None-Match`（`304 Not Modified` 再利用）・一時エラー時のリトライ・設定（`config.general.check_update` / `update_prerelease` / `skipped_update_version`）を導入。
+- **整合性検証 (`sha2`, `zip`) ＆ キャンセル制御**:
+  - 既定で **SHA-256 チェックサム検証を必須（フェイルクローズ）** とし、`.sha256` 未添付・取得失敗・ハッシュ不一致時は未検証展開を禁止。
+  - 16KB チャンク読み込みループでキャンセルフラグ（`cancel_download()`）を監視し、中断時は一時アーカイブを削除して `UpdateAvailable` 状態へ復帰。
+  - 一時ディレクトリ（`%TEMP%\moult_staging\`）へ Zip Slip 対策付きで安全にストリーム展開。
 
 ### 21.3 Windows インプレース・リネーム＆スワップ機構 (`moult_update::swap` / viviviオリジナル)
 - **ファイルロック回避 (Rename & Swap)**:
   1. 実行中のカレント実行ファイル（例: `vivivi-gui.exe`）を `vivivi-gui.exe.old` へリネーム（Windows OSで実行中リネームは許可）。
   2. 展開された新バイナリを本来のパス（`vivivi-gui.exe`）へ配置。
   3. 停止中のペアバイナリ（例: `vivivi.exe`）も新バイナリへ直接上書き配置。
-  4. 新しい実行ファイル（`vivivi-gui.exe`）を子プロセスとして引数を引き継いでスポーン（`std::process::Command::spawn`）。
+  4. 現在開いている全タブのファイルパス（未オープン時は元の CLI 引数）を引き継いで新しい実行ファイルを子プロセスとしてスポーン（`spawn_new_process_with_args`）。
   5. 旧プロセス（自身）を即座に正常終了（`std::process::exit(0)`）。
+- **事前ガード（権限・未保存保護）**:
+  - スワップ前に配置ディレクトリの書き込み権限をプローブ検証し、`Program Files` 等の保護領域では `MoultError::PermissionDenied` を返して手動ダウンロード（`:updateweb`）へ誘導。
+  - 通常 `:restart` および GUI `[再起動]` ボタンでは全タブ（Hex モード含む）の未保存変更を検査し、未保存時は `E37` でブロック（強制実行は `:restart!`）。
 - **起動時クリーンアップ (`moult_update::cleanup`)**:
-  - 新バイナリ起動時の `main()` 冒頭で、自身の実行ディレクトリ内にある `*.old` ファイルを探索し、バックグラウンドで完全消去。
+  - 新バイナリ起動時の `main()` 冒頭で、実行ディレクトリ内の `*.old` をリトライ付き（最大 3 回、残存時のみ待機）で削除し、`%TEMP%\moult_staging\` の残骸も一掃。
 
 ### 21.4 UI 表現 & Ex コマンド体系（viviviオリジナル）
 - **GUI版 (`vivivi-gui`)**:
-  - ステータスバー右端に進行状況インジケータ（`🔄 v0.9.15 (45%)`）および完了バッジ（`✨ v0.9.15 準備完了 [再起動]`）を表示。
-  - 設定ダイアログの「General」タブに「手動更新チェック」ボタンと「起動時自動チェック」トグルを配備。
+  - ステータスバー右端に確認中・利用可能（ホバーでリリースノート抜粋、右クリックで DL/リリースページ/スキップ）・DL 進捗＋`✕` キャンセルボタン・完了バッジ（`[再起動]`）・エラーバッジ（詳細表示＆手動 DL 導線）を表示。
+  - 設定ダイアログの「一般」タブにチェック間隔・プレリリース・スキップ解除・手動確認/キャンセル/手動 DL 操作を配備。
 - **TUI版 (`vivivi-app`)**:
-  - ステータスラインに通知を表示。Ex コマンド `:update` でダウンロード＆適用、`:checkupdate` で手動照会。
+  - ステータスラインに確認中・利用可能・進捗・準備完了・エラーを表示し、手動確認時の結果（最新判定・エラー詳細）をステータス行へ即時通知。
 - **Ex コマンド一覧**:
   - `:checkupdate` / `:checkup`: 最新バージョンの有無を手動照会。
   - `:update` / `:upgrade`: 新バージョンのダウンロードと適用準備。
-  - `:restart`: 更新を即時スワップ適用してアプリケーションを再起動。
+  - `:updatecancel`: 進行中のダウンロードをキャンセル。
+  - `:updateskip`: 現在利用可能なバージョンをスキップ対象に登録。
+  - `:updateweb` / `:updatenotes`: リリースページ（手動ダウンロード・ノート）をブラウザで開く。
+  - `:restart` / `:restart!`: 更新を即時スワップ適用して全タブ引き継ぎで再起動（`!` で未保存ガードを無視）。
 
 ### 21.5 テスト容易性・モック設計 (`moult_update::mock` / viviviオリジナル)
-- `cfg(test)` 環境下では実際の外部ネットワークを叩かず、ローカル一時ディレクトリを用いたダミーアセット展開・リネーム・スワップ・クリーンアップの全行程を安全・高速に検証可能とする。
+- ローカルモック HTTP サーバー（`TcpListener`）および `MockReleaseBuilder` を用い、外部ネットワーク不要で「照会 → ETag 304 キャッシュ再利用 → スキップ判定 → プレリリース取得 → DL＆SHA-256 検証＆展開 → スワップ → `.old`＆ステージング掃除」の全行程を自動 E2E 検証。
+
+---
+
+## 22. Zed 風 Git 統合仕様（`vivivi_modes::git` / viviviオリジナル）
+
+### 22.1 非同期 CLI エンジン & リアルタイム Diff
+- **ゼロ依存設計**: `git2` 等のネイティブ依存を追加せず、`git` CLI を Windows `CREATE_NO_WINDOW` 付きでバックグラウンドスレッド実行（起動・保存・ファイルオープン・タブ切替・フォルダ移動時）。
+- **ゼロ遅延ガター Diff**: `git show HEAD:<rel_path>` で取得した `HEAD` テキストをメモリキャッシュし、編集時はバッファリビジョン変化時のみ既存 LCS 差分エンジン（`vivivi_modes::diff::diff_slices`）で `GitLineChange`・`Vec<GitHunk>`・`GitDiffSummary` を再計算（大容量モード時は自動スキップ）。
+
+### 22.2 UI 視覚化・Hunk 操作・Ex コマンド
+- **視覚化**: サイドバー Files ツリー＆タブバーの色分け（Modified: 黄 `M` / Untracked・Added: 緑 `U`/`A` / Deleted・Conflicted: 赤 / Ignored: 薄灰）、エディタ左ガター Diff 縦バー（GUI/TUI 両対応）、ステータスバーのブランチ名＋差分サマリー（`🔀 branch (+A -D)`）。
+- **ナビゲーション & プレビュー**: `]c` / `[c`（`:gitnext` / `:gitprev`）による Hunk 移動、ガタークリックまたは `:gitdiff` / `:hunk` による赤緑ハイライト Hunk Diff ポップアップ（GUI/TUI 両対応）。
+- **簡易 Git 操作**: `:gitrevert` / `:hunkrevert`（Undo 可能な Hunk 単位の `HEAD` 復元）、`:gitadd` / `:gitstage` / `:gitunstage` / `:gitstatus`、GUI Files ツリー右クリックからのステージング。

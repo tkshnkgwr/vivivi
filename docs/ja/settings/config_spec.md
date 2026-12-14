@@ -51,6 +51,9 @@ default_fileformat = "unix"    # "unix" (LF) または "dos" (CRLF)
 clipboard = "unnamedplus"      # "none", "unnamed" (*), "unnamedplus" (+)
 crash_recovery = true          # 異常終了時の自動スワップ保存
 check_update = true            # 起動時の自動更新確認
+update_check_interval_hours = 24 # 自動更新チェック間隔（時間、0で毎回確認）
+update_prerelease = false      # プレリリース版 (alpha/beta/rc) を更新対象に含めるか
+# skipped_update_version = "1.4.0" # 自動更新通知をスキップするバージョン（任意）
 
 # ==========================================
 # 2. 表示・外観 (Appearance)

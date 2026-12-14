@@ -218,6 +218,16 @@ impl CommandParser {
             return None;
         }
 
+        // ブラケットプレフィックス (`]c` / `[c` Git Hunk ナビゲーション)
+        if ch == ']' {
+            self.state = ParserState::WaitingForBracket { forward: true };
+            return None;
+        }
+        if ch == '[' {
+            self.state = ParserState::WaitingForBracket { forward: false };
+            return None;
+        }
+
         // コマンドライン・検索開始
         if ch == ':' || ch == '/' || ch == '?' {
             self.state = ParserState::CommandLine {

@@ -197,22 +197,47 @@ pub fn render_editor(frame: &mut Frame, app: &App, area: Rect, win_idx: usize, i
         // 行テキストの取得（CSVモード有効時は整列フォーマット適用）
         let raw_line = app.buffer.get_line(line_idx).unwrap_or_default();
 
-        // ガター変更マーカーのスタイル判定（O(1) アロケーションフリー判定）
-        let marker = app.change_tracker.marker_at(line_idx, &raw_line);
-        let (gutter_sym, gutter_style) = match marker {
-            vivivi_modes::LineChangeState::Added | vivivi_modes::LineChangeState::Modified => (
-                "▌",
-                Style::default()
-                    .fg(Color::Yellow)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            vivivi_modes::LineChangeState::SavedModified => (
+        // ガター変更マーカーのスタイル判定（Git Diff 優先、未検出時は ChangeTracker にフォールバック）
+        let git_change = app.git_line_change_at(line_idx);
+        let (gutter_sym, gutter_style) = match git_change {
+            vivivi_modes::GitLineChange::Added => (
                 "▌",
                 Style::default()
                     .fg(Color::Green)
                     .add_modifier(Modifier::BOLD),
             ),
-            vivivi_modes::LineChangeState::Unchanged => ("│", Style::default().fg(Color::DarkGray)),
+            vivivi_modes::GitLineChange::Modified => (
+                "▌",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            vivivi_modes::GitLineChange::DeletedAbove
+            | vivivi_modes::GitLineChange::DeletedBelow => (
+                "▾",
+                Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+            ),
+            vivivi_modes::GitLineChange::Unchanged => {
+                let marker = app.change_tracker.marker_at(line_idx, &raw_line);
+                match marker {
+                    vivivi_modes::LineChangeState::Added
+                    | vivivi_modes::LineChangeState::Modified => (
+                        "▌",
+                        Style::default()
+                            .fg(Color::Yellow)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    vivivi_modes::LineChangeState::SavedModified => (
+                        "▌",
+                        Style::default()
+                            .fg(Color::Green)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    vivivi_modes::LineChangeState::Unchanged => {
+                        ("│", Style::default().fg(Color::DarkGray))
+                    }
+                }
+            }
         };
         let display_line = if app.is_csv_active {
             app.csv_mode.format_line(&raw_line, is_current_line)

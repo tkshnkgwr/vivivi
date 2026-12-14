@@ -11,7 +11,6 @@ use vivivi_modes::{ChangeTracker, SyntaxLang};
 #[derive(Debug, Clone)]
 pub struct TabPage {
     /// 一意なタブ識別ID
-    #[allow(dead_code)]
     pub id: usize,
     /// 編集中のテキストバッファ
     pub buffer: TextBuffer,

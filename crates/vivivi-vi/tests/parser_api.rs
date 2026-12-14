@@ -212,3 +212,20 @@ fn test_command_and_search_history_navigation() {
     assert!(parser.history_prev());
     assert_eq!(parser.command_line_buffer(), Some((&'/', "alpha")));
 }
+
+#[test]
+fn test_git_hunk_bracket_motions() {
+    let mut parser = CommandParser::new();
+
+    assert_eq!(parser.feed_char(']', ViMode::Normal), None);
+    assert_eq!(
+        parser.feed_char('c', ViMode::Normal),
+        Some(ViCommand::ExCommand("gitnext".to_string()))
+    );
+
+    assert_eq!(parser.feed_char('[', ViMode::Normal), None);
+    assert_eq!(
+        parser.feed_char('c', ViMode::Normal),
+        Some(ViCommand::ExCommand("gitprev".to_string()))
+    );
+}

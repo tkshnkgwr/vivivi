@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// ダウンロード進捗の通知用コールバックトレイト
 pub trait ProgressCallback: Fn(u64, Option<u64>) + Send + Sync {}
@@ -69,6 +70,21 @@ pub fn download_and_extract(
     dest_dir: &Path,
     on_progress: Option<&dyn ProgressCallback>,
 ) -> Result<PathBuf> {
+    download_and_extract_cancellable(asset, expected_sha256, dest_dir, on_progress, None)
+}
+
+/// キャンセルフラグ付きでアセットを一時ディレクトリへダウンロードし、SHA-256 検証後に ZIP 解凍します。
+pub fn download_and_extract_cancellable(
+    asset: &AssetInfo,
+    expected_sha256: Option<&str>,
+    dest_dir: &Path,
+    on_progress: Option<&dyn ProgressCallback>,
+    cancel_flag: Option<&AtomicBool>,
+) -> Result<PathBuf> {
+    if cancel_flag.is_some_and(|f| f.load(Ordering::Relaxed)) {
+        return Err(MoultError::Cancelled);
+    }
+
     fs::create_dir_all(dest_dir)?;
 
     let archive_path = dest_dir.join(&asset.name);
@@ -104,6 +120,12 @@ pub fn download_and_extract(
     let mut hasher = Sha256::new();
 
     loop {
+        if cancel_flag.is_some_and(|f| f.load(Ordering::Relaxed)) {
+            drop(file);
+            let _ = fs::remove_file(&archive_path);
+            return Err(MoultError::Cancelled);
+        }
+
         let bytes_read = reader
             .read(&mut buffer)
             .map_err(|e| MoultError::Network(format!("Download stream read error: {}", e)))?;

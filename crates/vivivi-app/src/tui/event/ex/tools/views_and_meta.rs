@@ -290,13 +290,97 @@ pub(super) fn handle(app: &mut App, trimmed: &str) -> bool {
             }
             true
         }
-        "restart" => match app.apply_update_and_restart() {
-            Ok(_) => true,
+        "restart" => match app.apply_update_for_graceful_restart_forced(false) {
+            Ok(_) => {
+                app.should_quit = true;
+                true
+            }
             Err(e) => {
-                app.status_message = Some(format!("再起動エラー: {e}"));
+                app.status_message = Some(e);
                 true
             }
         },
+        "restart!" => match app.apply_update_for_graceful_restart_forced(true) {
+            Ok(_) => {
+                app.should_quit = true;
+                true
+            }
+            Err(e) => {
+                app.status_message = Some(e);
+                true
+            }
+        },
+        "updatecancel" => {
+            app.cancel_update_download();
+            true
+        }
+        "updateskip" => {
+            if let Err(e) = app.skip_available_update() {
+                app.status_message = Some(e);
+            }
+            true
+        }
+        "updateweb" | "updatenotes" => match app.open_release_page() {
+            Ok(url) => {
+                app.status_message = Some(format!("🌐 リリースページを開きました: {url}"));
+                true
+            }
+            Err(e) => {
+                app.status_message = Some(e);
+                true
+            }
+        },
+
+        // --- Zed 風 Git 統合 (:gitdiff, :hunk, :gitnext, :gitprev, :gitrevert, :gitadd, :gitunstage, :gitstatus) ---
+        "gitdiff" | "hunk" => {
+            app.open_git_hunk_popup();
+            true
+        }
+        "gitnext" => {
+            app.jump_next_git_hunk();
+            true
+        }
+        "gitprev" => {
+            app.jump_prev_git_hunk();
+            true
+        }
+        "gitrevert" | "hunkrevert" => {
+            if let Err(e) = app.revert_git_hunk(None) {
+                app.status_message = Some(e);
+            }
+            true
+        }
+        "gitadd" | "gitstage" => {
+            if let Err(e) = app.stage_current_file() {
+                app.status_message = Some(e);
+            }
+            true
+        }
+        "gitunstage" => {
+            if let Err(e) = app.unstage_current_file() {
+                app.status_message = Some(e);
+            }
+            true
+        }
+        "gitstatus" => {
+            app.sync_git_diff_if_dirty();
+            if let Some(ref snap) = app.git_snapshot {
+                let sum = app.git_diff_summary;
+                app.status_message = Some(format!(
+                    "🔀 Git: {} | 変更ファイル: {}件 | 現在ファイル: +{} -{} ({} Hunks)",
+                    snap.branch,
+                    snap.file_statuses.len(),
+                    sum.added,
+                    sum.deleted,
+                    sum.hunk_count
+                ));
+            } else {
+                app.status_message = Some("Git リポジトリ外です".to_string());
+            }
+            #[cfg(not(test))]
+            app.request_git_refresh(None);
+            true
+        }
 
         // --- バージョン情報表示 (:version, :ver) ---
         "version" | "ver" => {

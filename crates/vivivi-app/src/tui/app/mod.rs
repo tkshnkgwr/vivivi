@@ -29,6 +29,7 @@ use vivivi_vi::{RegisterContent, ViEngine, ViMode};
 mod dialogs_and_config;
 mod editing_ops;
 mod files;
+mod git;
 mod lsp_treesitter;
 pub use lsp_treesitter::path_to_file_uri;
 pub mod process;
@@ -274,6 +275,30 @@ pub struct App {
     pub update_target: SharedUpdateTarget,
     /// ダウンロード・解凍済みステージングディレクトリ（適用準備完了時）
     pub update_staging_dir: std::sync::Arc<std::sync::Mutex<Option<PathBuf>>>,
+    /// 手動確認・ダウンロード実行時に結果通知（UpToDate / Failed 等）をステータスへ反映するフラグ
+    pub update_notify_enabled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// 直近でUI通知へ同期したアップデートステータス
+    pub last_polled_update_status: Option<moult_update::UpdateStatus>,
+
+    // --- Zed 風 Git 統合 ---
+    /// 非同期取得済みの Git リポジトリスナップショット（ブランチ・ファイル状態）
+    pub git_snapshot: Option<vivivi_modes::GitRepoSnapshot>,
+    /// アクティブファイルの `HEAD` 時点の行キャッシュ
+    pub git_head_lines: Option<Vec<String>>,
+    /// 現在バッファの各行に対応する Git ガター差分状態
+    pub git_line_changes: Vec<vivivi_modes::GitLineChange>,
+    /// 現在バッファの Git 変更ブロック（Hunk）一覧
+    pub git_hunks: Vec<vivivi_modes::GitHunk>,
+    /// 現在バッファの Git 差分サマリー（+追加 / -削除）
+    pub git_diff_summary: vivivi_modes::GitDiffSummary,
+    /// 直近で Git Diff を計算したバッファリビジョン
+    pub git_last_revision: Option<u64>,
+    /// 非同期 Git 走査結果の受信チャネル
+    pub(crate) git_rx: Option<git::GitResultReceiver>,
+    /// Hunk Diff プレビューポップアップ表示フラグ（`:gitdiff` / `:hunk`）
+    pub show_git_hunk_popup: bool,
+    /// Hunk Diff ポップアップで選択中の Hunk インデックス
+    pub active_git_hunk_idx: Option<usize>,
 }
 
 impl App {
@@ -458,7 +483,15 @@ impl App {
             target_bin,
         )
         .with_pair_bin(pair_bin)
-        .with_asset_filter("windows-x86_64");
+        .with_asset_filter(moult_update::default_platform_asset_filter())
+        .with_cache_ttl_secs(
+            config
+                .general
+                .update_check_interval_hours
+                .saturating_mul(3600),
+        )
+        .with_include_prerelease(config.general.update_prerelease)
+        .with_skipped_version(config.general.skipped_update_version.clone());
 
         let update_manager = std::sync::Arc::new(moult_update::UpdateManager::new(update_config));
         let update_target = std::sync::Arc::new(std::sync::Mutex::new(None));
@@ -643,8 +676,22 @@ impl App {
             update_manager,
             update_target,
             update_staging_dir,
+            update_notify_enabled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            last_polled_update_status: None,
+
+            git_snapshot: None,
+            git_head_lines: None,
+            git_line_changes: Vec::new(),
+            git_hunks: Vec::new(),
+            git_diff_summary: vivivi_modes::GitDiffSummary::default(),
+            git_last_revision: None,
+            git_rx: None,
+            show_git_hunk_popup: false,
+            active_git_hunk_idx: None,
         };
         app.refresh_outline();
+        #[cfg(not(test))]
+        app.request_git_refresh(None);
         app
     }
 
@@ -763,6 +810,11 @@ impl App {
                     }
                     _ => {}
                 }
+            }
+
+            if let vivivi_vi::ViCommand::ExCommand(ref ex_str) = cmd {
+                self.execute_ex(ex_str);
+                return;
             }
 
             let res = self.vi.execute(&cmd, &mut self.buffer, &mut self.cursor);

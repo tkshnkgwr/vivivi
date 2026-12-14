@@ -235,3 +235,16 @@ cargo build --release --workspace
 | 14-12 | Multi-Tab `:q` vs `:qa` / `:wqa` Separation             | Open 2+ tabs; run `:q` / `:wq` / `:x` on one tab, then test `:qa` / `:qall` / `:qa!` / `:wqa` / `:xa`         | `:q`/`:wq`/`:x` closes only the current tab (exiting on the last tab); `:qa`/`:wqa`/`:xa` closes all tabs and exits     |   [ ]   |
 | 14-13 | Multi-File CLI Startup (`-R` Support)                   | Launch `vivivi file1.txt file2.txt` and `vivivi-gui -R file1.txt file2.txt` from the command line             | Each file opens in its own tab with the first tab active; `-R` applies read-only mode to all opened tabs                |   [ ]   |
 
+---
+
+## 15. Files Context Menu, Auto-Update Hardening & Zed-Style Git Integration
+
+| No.  | Test Item                                     | Action / Key Sequence                                                                               | Expected Result                                                                                           | Checked |
+| :--- | :-------------------------------------------- | :-------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- | :-----: |
+| 15-1 | GUI Files Tree Right-Click "Open in New Tab"  | Right-click another file row in the left Files tree and choose "Open in New Tab"                    | Opens the target file in a new tab while preserving the current tab                                       |   [ ]   |
+| 15-2 | Auto-Update Unsaved Guard & Error Feedback    | Run `:restart` (or GUI `[Restart]`) with unsaved changes; run manual `:checkupdate`                 | Unsaved edits are protected with `E37` (`:restart!` overrides); manual check status/errors display in UI  |   [ ]   |
+| 15-3 | Auto-Update Settings, Cancel & Skip           | Adjust interval/prerelease in Settings General tab; test `:updatecancel`, `:updateskip`, `:updateweb` | Settings sync live; download cancellation, version skipping, and browser release-page launch work cleanly |   [ ]   |
+| 15-4 | Zed-Style Git Integration (Phase 1: Visuals)  | Open and edit a file inside a Git repo; inspect sidebar, tab bar, status bar, and left gutter       | Tree/tab coloring with `M`/`U` badges, branch + `+A -D` summary, and green/blue/red gutter bars render    |   [ ]   |
+| 15-5 | Zed-Style Git Integration (Phase 2: Hunks)    | Jump hunks with `]c` / `[c`; click a gutter diff bar or run `:gitdiff` / `:hunk`                    | Cursor jumps between hunks and displays the red/green highlighted Hunk Diff popup (GUI & TUI)             |   [ ]   |
+| 15-6 | Zed-Style Git Integration (Phase 3: Actions)  | Run `:gitrevert` (or popup Revert button) and `:gitadd` (or Files tree right-click Stage)           | Only the active hunk reverts to `HEAD` (undoable via `u`); target file is staged via `git add`            |   [ ]   |
+

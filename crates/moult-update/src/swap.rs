@@ -84,12 +84,45 @@ pub fn swap_single_binary(installed_bin: &Path, new_bin_src: &Path) -> Result<()
     Ok(())
 }
 
+/// 指定ディレクトリへ書き込み可能か（Program Files 等の権限保護領域でないか）をプローブファイルで判定します。
+pub fn is_dir_writable(dir: &Path) -> bool {
+    let probe = dir.join(format!(".moult_write_probe_{}", std::process::id()));
+    match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+    {
+        Ok(file) => {
+            drop(file);
+            let _ = fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// 現在の実行ファイル配置ディレクトリが書き込み可能かを検証します。
+pub fn check_install_dir_writable() -> Result<()> {
+    let current_exe = std::env::current_exe()?;
+    let bin_dir = current_exe
+        .parent()
+        .ok_or_else(|| MoultError::SwapFailed("Current exe has no parent directory".to_string()))?;
+    if !is_dir_writable(bin_dir) {
+        return Err(MoultError::PermissionDenied(bin_dir.display().to_string()));
+    }
+    Ok(())
+}
+
 /// カレント実行ファイルおよびペアバイナリを一括スワップ
 pub fn swap_in_place(extracted_dir: &Path, config: &UpdateConfig) -> Result<()> {
     let current_exe = std::env::current_exe()?;
     let bin_dir = current_exe
         .parent()
         .ok_or_else(|| MoultError::SwapFailed("Current exe has no parent directory".to_string()))?;
+
+    if !is_dir_writable(bin_dir) {
+        return Err(MoultError::PermissionDenied(bin_dir.display().to_string()));
+    }
 
     // 1. カレント実行ファイルの特定とスワップ
     let current_name = current_exe
@@ -154,10 +187,9 @@ pub fn swap_explicit(
     Ok(())
 }
 
-/// 更新された新バイナリを子プロセスとして起動し、引数を引き継ぐ
-pub fn spawn_new_process() -> Result<std::process::Child> {
+/// 更新された新バイナリを指定引数で子プロセスとして起動します。
+pub fn spawn_new_process_with_args(args: &[std::ffi::OsString]) -> Result<std::process::Child> {
     let current_exe = std::env::current_exe()?;
-    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
 
     Command::new(&current_exe).args(args).spawn().map_err(|e| {
         MoultError::SwapFailed(format!(
@@ -167,13 +199,25 @@ pub fn spawn_new_process() -> Result<std::process::Child> {
     })
 }
 
-/// 新プロセスを起動して現在の旧プロセスを即時終了する
-pub fn restart_process() -> ! {
-    match spawn_new_process() {
+/// 更新された新バイナリを子プロセスとして起動し、引数を引き継ぐ
+pub fn spawn_new_process() -> Result<std::process::Child> {
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    spawn_new_process_with_args(&args)
+}
+
+/// 新プロセスを指定引数で起動して現在の旧プロセスを即時終了する
+pub fn restart_process_with_args(args: &[std::ffi::OsString]) -> ! {
+    match spawn_new_process_with_args(args) {
         Ok(_) => std::process::exit(0),
         Err(e) => {
             eprintln!("[moult-update] Fatal: Failed to restart process: {}", e);
             std::process::exit(1);
         }
     }
+}
+
+/// 新プロセスを起動して現在の旧プロセスを即時終了する
+pub fn restart_process() -> ! {
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    restart_process_with_args(&args)
 }

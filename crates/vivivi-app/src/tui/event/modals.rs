@@ -9,6 +9,34 @@ use crate::tui::app::App;
 ///
 /// 処理した場合は `true` を返します。
 pub(super) fn handle_primary_modals(app: &mut App, key: KeyEvent, is_esc: bool) -> bool {
+    // Git Hunk Diff ポップアップ表示中のキーハンドリング
+    if app.show_git_hunk_popup {
+        if is_esc || matches!(key.code, KeyCode::Char('q') | KeyCode::Char('Q')) {
+            app.show_git_hunk_popup = false;
+            return true;
+        }
+        match key.code {
+            KeyCode::Char('n') | KeyCode::Char('j') | KeyCode::Down => {
+                app.jump_next_git_hunk();
+            }
+            KeyCode::Char('p') | KeyCode::Char('k') | KeyCode::Up => {
+                app.jump_prev_git_hunk();
+            }
+            KeyCode::Char('r') | KeyCode::Char('R') => {
+                if let Err(e) = app.revert_git_hunk(None) {
+                    app.status_message = Some(e);
+                }
+            }
+            KeyCode::Char('a') | KeyCode::Char('A') => {
+                if let Err(e) = app.stage_current_file() {
+                    app.status_message = Some(e);
+                }
+            }
+            _ => {}
+        }
+        return true;
+    }
+
     // ヘルプ表示中のキーハンドリング
     if app.show_help {
         if is_esc || matches!(key.code, KeyCode::Char('q') | KeyCode::Char('Q')) {

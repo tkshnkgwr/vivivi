@@ -34,6 +34,10 @@ pub enum MoultError {
         actual: String,
     },
 
+    /// SHA-256 チェックサムが見つからない、または解析できない
+    #[error("Checksum missing or invalid: {0}")]
+    ChecksumMissing(String),
+
     /// セマンティックバージョン解析エラー
     #[error("Version parse error: {0}")]
     VersionParse(String),
@@ -56,6 +60,14 @@ pub enum MoultError {
     /// 不正な設定値
     #[error("Invalid configuration: {0}")]
     InvalidConfig(String),
+
+    /// ユーザーによるダウンロードキャンセル
+    #[error("Download cancelled by user")]
+    Cancelled,
+
+    /// インストール先ディレクトリへの書き込み権限不足（Program Files 等）
+    #[error("Permission denied for directory: {0}")]
+    PermissionDenied(String),
 }
 
 /// moult-update の Result 型エイリアス

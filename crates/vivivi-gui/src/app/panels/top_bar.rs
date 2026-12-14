@@ -320,10 +320,29 @@ impl ViviviGuiApp {
                             pal.bg_panel
                         };
 
-                        let text_color = if is_active {
-                            pal.fg_text
-                        } else {
-                            pal.fg_dimmed
+                        let git_status = tab
+                            .file_path
+                            .as_deref()
+                            .and_then(|p| self.core.git_status_for_path(p));
+                        let text_color = match git_status {
+                            Some(vivivi_modes::GitFileStatus::Modified) => pal.accent_yellow,
+                            Some(
+                                vivivi_modes::GitFileStatus::Untracked
+                                | vivivi_modes::GitFileStatus::Added,
+                            ) => pal.accent_green,
+                            Some(
+                                vivivi_modes::GitFileStatus::Deleted
+                                | vivivi_modes::GitFileStatus::Conflicted,
+                            ) => pal.accent_red,
+                            Some(vivivi_modes::GitFileStatus::Renamed) => pal.accent_cyan,
+                            Some(vivivi_modes::GitFileStatus::Ignored) => pal.fg_dimmed,
+                            None => {
+                                if is_active {
+                                    pal.fg_text
+                                } else {
+                                    pal.fg_dimmed
+                                }
+                            }
                         };
 
                         Frame::NONE
@@ -791,6 +810,8 @@ impl ViviviGuiApp {
                             }
                             ui.separator();
                             if menu_ctx.item(ui, "Check for Updates...", ":checkupdate") {
+                                self.core.status_message =
+                                    Some("🔄 アップデートを確認中...".to_string());
                                 self.core.check_for_updates(true);
                                 should_close = true;
                             }
@@ -802,7 +823,9 @@ impl ViviviGuiApp {
                                     ":restart",
                                 )
                             {
-                                let _ = self.core.apply_update_and_restart();
+                                if let Err(e) = self.core.apply_update_and_restart() {
+                                    self.core.status_message = Some(e);
+                                }
                                 should_close = true;
                             }
                             ui.separator();

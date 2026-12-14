@@ -9,5 +9,3 @@ license.workspace = true
 vivivi-core.workspace = true
 vivivi-modes.workspace = true
 regex.workspace = true
-
-[dev-dependencies]

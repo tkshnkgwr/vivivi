@@ -1,5 +1,6 @@
 //! モーダルウィンドウ（ヘルプ・印刷/Diffプレビュー・クリップボード履歴・最近使ったファイル・2ペインファイラー・LSP・外部コマンド実行）描画モジュール。
 
+mod git_hunk;
 mod help_preview;
 mod history_filer;
 mod lsp_cmd;
@@ -23,6 +24,7 @@ impl ViviviGuiApp {
             || self.core.lsp_show_hover
             || self.core.lsp_hover_text.is_some()
             || self.core.lsp_show_diagnostics_panel
+            || self.core.show_git_hunk_popup
             || self.settings_dialog.is_open
     }
 
@@ -37,6 +39,7 @@ impl ViviviGuiApp {
         self.core.lsp_hover_text = None;
         self.core.lsp_show_hover = false;
         self.core.lsp_show_diagnostics_panel = false;
+        self.core.show_git_hunk_popup = false;
         self.core.show_visualize_graph = false;
         self.visualize_graph = None;
         if self.core.show_filer {
@@ -66,6 +69,7 @@ impl ViviviGuiApp {
         self.render_filer_modal(ctx, &pal);
         self.render_lsp_hover_modal(ctx, &pal);
         self.render_lsp_diagnostics_modal(ctx, &pal);
+        self.render_git_hunk_modal(ctx, &pal);
         self.render_cmd_exec_modal(ctx, &pal);
     }
 }

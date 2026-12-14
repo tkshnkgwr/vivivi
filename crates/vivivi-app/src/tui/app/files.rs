@@ -152,6 +152,8 @@ impl App {
             self.refresh_outline();
             self.sync_treesitter_if_dirty();
             self.sync_active_tab_state();
+            #[cfg(not(test))]
+            self.request_git_refresh(None);
 
             self.status_message = Some(format!(
                 "\"{path:?}\" 書込完了 [{}/{}] (DiffLog & Undo永続化)",
@@ -308,6 +310,13 @@ impl App {
         self.newline = nl;
         self.cursor = TextCursor::new(0, 0);
         self.scroll = (0, 0);
+        self.git_head_lines = None;
+        self.git_line_changes.clear();
+        self.git_hunks.clear();
+        self.git_diff_summary = vivivi_modes::GitDiffSummary::default();
+        self.git_last_revision = None;
+        #[cfg(not(test))]
+        self.request_git_refresh(None);
 
         self.recent_manager.add_recent(path);
         let recent_file_path = get_recent_file_path();
