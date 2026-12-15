@@ -1,5 +1,6 @@
 //! 起動時の残存旧バイナリ (*.old) および一時ステージングディレクトリの自動クリーンアップ
 
+use crate::log::{LogLevel, log_if_configured};
 use std::fs;
 use std::path::Path;
 use std::time::Duration;
@@ -80,11 +81,29 @@ pub fn cleanup_staging_dir() -> usize {
 /// アプリ起動時（`main()` 冒頭やバックグラウンド初期化時）に呼び出すことで、
 /// 前回のアップデートで残された旧バイナリを安全・静粛に一掃します。
 pub fn cleanup_old_binaries() -> usize {
-    let _ = cleanup_staging_dir();
-    if let Ok(exe_path) = std::env::current_exe()
+    cleanup_old_binaries_with_log(None)
+}
+
+/// ログ出力先を指定して、実行ファイル配置ディレクトリの `*.old` および一時ステージング残骸を自動削除します。
+///
+/// 実際に 1 件以上のファイルを削除した場合のみログへ記録します（通常の起動時にログが肥大化しないようにするため）。
+pub fn cleanup_old_binaries_with_log(log_path: Option<&Path>) -> usize {
+    let removed_staging = cleanup_staging_dir();
+    let removed_old = if let Ok(exe_path) = std::env::current_exe()
         && let Some(dir) = exe_path.parent()
     {
-        return cleanup_old_files_in_dir_with_retry(dir, 3, 100);
+        cleanup_old_files_in_dir_with_retry(dir, 3, 100)
+    } else {
+        0
+    };
+    if removed_old > 0 || removed_staging > 0 {
+        log_if_configured(
+            log_path,
+            LogLevel::Info,
+            format!(
+                "cleanup: removed {removed_old} old binary file(s) and {removed_staging} staging entry(ies)"
+            ),
+        );
     }
-    0
+    removed_old
 }

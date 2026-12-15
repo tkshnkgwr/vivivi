@@ -2,6 +2,7 @@
 
 use crate::config::UpdateConfig;
 use crate::error::{MoultError, Result};
+use crate::log::{LogLevel, log_if_configured};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -205,10 +206,7 @@ fn fetch_latest_with_etag(
     };
 
     let user_agent = format!("moult-update/{}", env!("CARGO_PKG_VERSION"));
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(std::time::Duration::from_secs(30)))
-        .build()
-        .into();
+    let agent = crate::build_http_agent(30);
 
     let mut last_err: Option<MoultError> = None;
     for attempt in 0..=config.max_retries {
@@ -258,6 +256,15 @@ fn fetch_latest_with_etag(
                 if code < 500 || attempt == config.max_retries {
                     return Err(err);
                 }
+                log_if_configured(
+                    config.log_path.as_deref(),
+                    LogLevel::Warn,
+                    format!(
+                        "check: HTTP {code} on attempt {}/{}; retrying",
+                        attempt + 1,
+                        config.max_retries + 1
+                    ),
+                );
                 last_err = Some(err);
             }
             Err(other) => {
@@ -265,6 +272,15 @@ fn fetch_latest_with_etag(
                 if attempt == config.max_retries {
                     return Err(err);
                 }
+                log_if_configured(
+                    config.log_path.as_deref(),
+                    LogLevel::Warn,
+                    format!(
+                        "check: network error on attempt {}/{}: {other}; retrying",
+                        attempt + 1,
+                        config.max_retries + 1
+                    ),
+                );
                 last_err = Some(err);
             }
         }
@@ -287,6 +303,21 @@ pub fn fetch_latest_release_from_github(config: &UpdateConfig) -> Result<Release
 
 /// 最新リリースが存在するか確認し、アップデート判定を実施
 pub fn check_for_update(config: &UpdateConfig, force: bool) -> Result<UpdateCheckResult> {
+    let log_path = config.log_path.as_deref();
+    log_if_configured(
+        log_path,
+        LogLevel::Info,
+        format!(
+            "check: start repo={}/{} current={} force={} prerelease={} ttl={}s",
+            config.repo_owner,
+            config.repo_name,
+            config.current_version,
+            force,
+            config.include_prerelease,
+            config.cache_ttl_secs
+        ),
+    );
+
     let cache_path = get_cache_file_path(config);
     let cached_entry = read_cache_entry(&cache_path);
 
@@ -294,22 +325,46 @@ pub fn check_for_update(config: &UpdateConfig, force: bool) -> Result<UpdateChec
         && let Some(ref entry) = cached_entry
         && is_cache_fresh(entry, config.cache_ttl_secs)
     {
+        log_if_configured(
+            log_path,
+            LogLevel::Info,
+            format!("check: cache hit version={}", entry.release.version),
+        );
         entry.release.clone()
     } else {
         let etag = cached_entry.as_ref().and_then(|e| e.etag.as_deref());
-        match fetch_latest_with_etag(config, etag)? {
-            FetchOutcome::NotModified => {
+        match fetch_latest_with_etag(config, etag) {
+            Ok(FetchOutcome::NotModified) => {
+                log_if_configured(
+                    log_path,
+                    LogLevel::Info,
+                    "check: HTTP 304 Not Modified (ETag cache reused)",
+                );
                 if let Some(entry) = cached_entry {
                     // キャッシュのタイムスタンプのみ更新して再利用
                     write_cache(&cache_path, &entry.release, entry.etag);
                     entry.release
                 } else {
-                    fetch_latest_release_from_github(config)?
+                    fetch_latest_release_from_github(config).inspect_err(|e| {
+                        log_if_configured(log_path, LogLevel::Error, format!("check: failed: {e}"));
+                    })?
                 }
             }
-            FetchOutcome::Fetched { release, etag } => {
+            Ok(FetchOutcome::Fetched { release, etag }) => {
+                log_if_configured(
+                    log_path,
+                    LogLevel::Info,
+                    format!(
+                        "check: fetched release version={} tag={}",
+                        release.version, release.tag_name
+                    ),
+                );
                 write_cache(&cache_path, &release, etag);
                 release
+            }
+            Err(e) => {
+                log_if_configured(log_path, LogLevel::Error, format!("check: failed: {e}"));
+                return Err(e);
             }
         }
     };
@@ -322,6 +377,14 @@ pub fn check_for_update(config: &UpdateConfig, force: bool) -> Result<UpdateChec
         .map_err(|e| MoultError::VersionParse(format!("{}: {}", release.version, e)))?;
 
     if latest_ver <= current_ver {
+        log_if_configured(
+            log_path,
+            LogLevel::Info,
+            format!(
+                "check: up-to-date (current={}, latest={})",
+                current_ver, latest_ver
+            ),
+        );
         return Ok(UpdateCheckResult::UpToDate {
             current_version: config.current_version.clone(),
         });
@@ -332,6 +395,11 @@ pub fn check_for_update(config: &UpdateConfig, force: bool) -> Result<UpdateChec
         && let Some(ref skipped) = config.skipped_version
         && skipped.trim_start_matches('v').trim() == release.version
     {
+        log_if_configured(
+            log_path,
+            LogLevel::Info,
+            format!("check: skipped version={}", release.version),
+        );
         return Ok(UpdateCheckResult::UpToDate {
             current_version: config.current_version.clone(),
         });
@@ -354,8 +422,12 @@ pub fn check_for_update(config: &UpdateConfig, force: bool) -> Result<UpdateChec
                 .find(|a| a.name.to_lowercase().ends_with(".zip"))
         })
         .cloned()
-        .ok_or_else(|| MoultError::AssetNotFound {
-            pattern: filter.to_string(),
+        .ok_or_else(|| {
+            let err = MoultError::AssetNotFound {
+                pattern: filter.to_string(),
+            };
+            log_if_configured(log_path, LogLevel::Error, format!("check: {err}"));
+            err
         })?;
 
     // チェックサムアセットの特定 (例: .sha256 または SHA256SUMS)
@@ -367,6 +439,21 @@ pub fn check_for_update(config: &UpdateConfig, force: bool) -> Result<UpdateChec
             n.ends_with(".sha256") || n.contains("sha256")
         })
         .cloned();
+
+    log_if_configured(
+        log_path,
+        LogLevel::Info,
+        format!(
+            "check: update available {} -> {} (asset={}, sha256={})",
+            config.current_version,
+            release.version,
+            target_asset.name,
+            sha256_asset
+                .as_ref()
+                .map(|a| a.name.as_str())
+                .unwrap_or("none")
+        ),
+    );
 
     Ok(UpdateCheckResult::UpdateAvailable {
         current_version: config.current_version.clone(),

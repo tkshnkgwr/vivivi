@@ -152,12 +152,17 @@ fn test_help_modal_defaults_to_doubled_width() {
     }
 
     let rect = ctx
-        .memory(|mem| mem.area_rect(egui::Id::unique("vivivi_help_modal_v2")))
+        .memory(|mem| mem.area_rect(egui::Id::unique("vivivi_help_modal_v3")))
         .expect("ヘルプモーダルの矩形が取得できること");
     assert!(
         rect.width() >= 1200.0,
         "ヘルプモーダル幅が従来の 620px の約2倍（1240px 基準）であること: width={}",
         rect.width()
+    );
+    assert!(
+        rect.height() >= 750.0,
+        "ヘルプ／Markdownプレビューモーダル高さが 900px 画面で十分大きく確保されること: height={}",
+        rect.height()
     );
 }
 
@@ -281,8 +286,90 @@ fn test_gui_and_tui_help_markdown_preview_toggle() {
 }
 
 #[test]
+fn test_gui_and_tui_mdp_scroll_reaches_very_bottom_in_short_window() {
+    use egui::{Event, Modifiers};
+    use vivivi_app::tui::ui::help::render_markdown_preview_lines;
+
+    // 見出し・コードブロック・テーブルを多く含み、プレビュー展開後の高さ/行数が
+    // 生 Markdown 行数より大きく膨らむドキュメントを作成
+    let mut md_parts = Vec::new();
+    for i in 1..=12 {
+        md_parts.push(format!("# セクション {i}"));
+        md_parts.push(format!("## サブ見出し {i}"));
+        md_parts.push("```rust".to_string());
+        md_parts.push(format!("let x = {i};"));
+        md_parts.push("```".to_string());
+        md_parts.push("| ColA | ColB |".to_string());
+        md_parts.push("| --- | --- |".to_string());
+        md_parts.push(format!("| A{i} | B{i} |"));
+    }
+    md_parts.push("FINAL_BOTTOM_MARKER_LINE".to_string());
+    let md_text = md_parts.join("\n");
+
+    // 1. TUI 側: :mdp で展開後行数まで G キーで到達できること
+    let mut tui_app = App::new(
+        &md_text,
+        Some(std::path::PathBuf::from("long_doc.md")),
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    tui_app.execute_ex("mdp");
+    assert!(tui_app.show_help);
+    let raw_last = tui_app.help_lines.len().saturating_sub(1);
+    let rendered_last = render_markdown_preview_lines(&tui_app.help_lines, 80)
+        .len()
+        .saturating_sub(1);
+    assert!(
+        rendered_last > raw_last,
+        "テーブル・コード枠で展開後行数が元行数より増える前提"
+    );
+    assert_eq!(tui_app.effective_help_max_scroll(), rendered_last);
+
+    // 2. GUI 側: 縦の小さいウィンドウ (800x480) で描画し、実測高さベースの最大スクロールで末尾まで到達できること
+    let mut gui = ViviviGuiApp::from_core(tui_app);
+    let ctx = egui::Context::default();
+    let run_frame = |gui: &mut ViviviGuiApp| {
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 480.0),
+            )),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(raw, |ctx| {
+            gui.render_modals(ctx);
+        });
+        out.textures_delta.clear();
+    };
+
+    run_frame(&mut gui);
+    run_frame(&mut gui);
+
+    let measured_max = gui
+        .core
+        .help_max_scroll
+        .expect("GUI 描画後に実測最大スクロール行数が設定されるべき");
+    assert!(
+        measured_max > 0,
+        "縦の小さい初期ウィンドウではスクロール可能であるべき"
+    );
+
+    // G キー (末尾ジャンプ) で実測最大スクロール位置まで移動し、次フレームで切り詰められないこと
+    gui.process_egui_events(&[Event::Text("G".to_string())], Modifiers::SHIFT);
+    assert_eq!(gui.core.help_scroll, measured_max);
+    run_frame(&mut gui);
+    run_frame(&mut gui);
+    assert!(
+        gui.core.help_scroll + 1 >= measured_max,
+        "末尾到達後に生行数上限で押し戻されないこと (scroll={}, max={})",
+        gui.core.help_scroll,
+        measured_max
+    );
+}
+
+#[test]
 fn test_gui_preview_modal_keyboard_scroll_and_pdf_export() {
-    use egui::{Event, Key, Modifiers};
+    use egui::{Event, Modifiers};
 
     let tmp_dir =
         std::env::temp_dir().join(format!("vivivi_gui_preview_test_{}", std::process::id()));
@@ -447,7 +534,7 @@ fn test_gui_preview_modal_width_configuration_and_rewrap() {
 
 #[test]
 fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
-    use egui::{Event, Key, Modifiers};
+    use egui::{Event, Modifiers};
     use vivivi_modes::hex::HexPane;
 
     // 1. Hex モード: 矢印キー1回＝1バイト/16バイト移動、Tab＝ペイン切替、Esc＝終了しない（ニブルリセットのみ）
@@ -624,7 +711,7 @@ fn test_gui_batch_a_modal_hex_filer_lsp_and_outline_parity() {
 
 #[test]
 fn test_gui_batch_b_config_sync_shortcuts_and_ro_protection() {
-    use egui::{Event, Key, Modifiers};
+    use egui::{Event, Modifiers};
 
     let app = App::new("10\nul\n", None, CharEncoding::Utf8, NewlineType::Lf);
     let mut gui = ViviviGuiApp::from_core(app);
@@ -975,4 +1062,94 @@ fn test_gui_ime_guards_jis_keys_and_auto_restore_config() {
         egui_key_to_app_key(Key::Num6, Modifiers::CTRL).expect("Ctrl+6 は '^' に変換されること");
     assert_eq!(ctrl_6.code, KeyCode::Char('^'));
     assert!(ctrl_6.modifiers.contains(KeyModifiers::CONTROL));
+}
+
+#[test]
+fn test_gui_save_as_modal_changes_encoding_and_newline() {
+    use egui::{Event, Key, Modifiers};
+
+    let tmp_dir = std::env::temp_dir().join(format!("vivivi_save_as_e2e_{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&tmp_dir);
+    let out_sjis = tmp_dir.join("saved_sjis_crlf.txt");
+    let out_utf8bom = tmp_dir.join("saved_utf8bom_cr.txt");
+    let _ = std::fs::remove_file(&out_sjis);
+    let _ = std::fs::remove_file(&out_utf8bom);
+
+    let core = App::new(
+        "こんにちは\n世界",
+        None,
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    let mut gui = ViviviGuiApp::from_core(core);
+    gui.current_dir = tmp_dir.clone();
+
+    // 1. Ctrl+Shift+S で「名前を付けて保存」モーダルが開くこと
+    let ctrl_shift = Modifiers {
+        ctrl: true,
+        shift: true,
+        ..Default::default()
+    };
+    gui.process_egui_events(
+        &[Event::Key {
+            key: Key::S,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: ctrl_shift,
+        }],
+        ctrl_shift,
+    );
+    assert!(gui.save_as_dialog.open);
+    assert!(gui.is_any_modal_open());
+    assert_eq!(gui.save_as_dialog.encoding, CharEncoding::Utf8);
+    assert_eq!(gui.save_as_dialog.newline, NewlineType::Lf);
+
+    // 2. モーダル描画が安全に行われ、Shift_JIS + CRLF へ変更して保存できること
+    let ctx = egui::Context::default();
+    let mut out = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1024.0, 768.0),
+            )),
+            ..Default::default()
+        },
+        |ui| {
+            gui.render_modals(ui.ctx());
+        },
+    );
+    out.textures_delta.clear();
+
+    gui.save_as_dialog.path_input = out_sjis.to_string_lossy().into_owned();
+    gui.save_as_dialog.encoding = CharEncoding::ShiftJis;
+    gui.save_as_dialog.newline = NewlineType::Crlf;
+    assert!(gui.execute_save_as_from_dialog());
+    assert!(!gui.save_as_dialog.open);
+    assert_eq!(gui.core.file_path.as_deref(), Some(out_sjis.as_path()));
+    assert_eq!(gui.core.encoding, CharEncoding::ShiftJis);
+    assert_eq!(gui.core.newline, NewlineType::Crlf);
+
+    let bytes_sjis = std::fs::read(&out_sjis).expect("Shift_JIS ファイルが保存されているべき");
+    let expected_sjis = vivivi_core::encode_text(
+        "こんにちは\n世界",
+        CharEncoding::ShiftJis,
+        NewlineType::Crlf,
+    );
+    assert_eq!(bytes_sjis, expected_sjis);
+
+    // 3. 続けて UTF-8 (BOM) + CR で別名保存できること
+    gui.open_save_as_dialog();
+    assert_eq!(gui.save_as_dialog.encoding, CharEncoding::ShiftJis);
+    assert_eq!(gui.save_as_dialog.newline, NewlineType::Crlf);
+    gui.save_as_dialog.path_input = out_utf8bom.to_string_lossy().into_owned();
+    gui.save_as_dialog.encoding = CharEncoding::Utf8Bom;
+    gui.save_as_dialog.newline = NewlineType::Cr;
+    assert!(gui.execute_save_as_from_dialog());
+
+    let bytes_bom = std::fs::read(&out_utf8bom).expect("UTF-8 BOM ファイルが保存されているべき");
+    assert!(bytes_bom.starts_with(&[0xEF, 0xBB, 0xBF]));
+    assert!(bytes_bom.contains(&b'\r') && !bytes_bom.contains(&b'\n'));
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
 }

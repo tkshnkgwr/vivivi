@@ -1308,3 +1308,271 @@ fn test_gui_zed_git_integration_rendering_and_hunk_modal() {
     gui.close_all_modals();
     assert!(!gui.core.show_git_hunk_popup);
 }
+
+/// シナリオ 24: Minimap と右端縦スクロールバー（Overview Ruler）への Git 差分表示およびクリック連動スクロール検証。
+#[test]
+fn test_gui_minimap_and_vertical_scrollbar_git_diff_overview() {
+    let mut head_lines: Vec<String> = (1..=120).map(|i| format!("line {i}")).collect();
+    let mut current_lines = head_lines.clone();
+    // 10行目を変更、60行目付近に追加、100行目を削除
+    current_lines[9] = "line 10 modified".to_string();
+    current_lines.insert(60, "line 60.5 added".to_string());
+    current_lines.remove(100);
+    let content = format!("{}\n", current_lines.join("\n"));
+
+    let mut core = App::new(
+        &content,
+        Some(std::path::PathBuf::from("overview_demo.rs")),
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    core.git_head_lines = Some(std::mem::take(&mut head_lines));
+    core.recompute_git_diff();
+    assert!(
+        core.git_hunks.len() >= 3,
+        "変更・追加・削除の3ハンクが検出されるべき: {}",
+        core.git_hunks.len()
+    );
+
+    let mut gui = ViviviGuiApp::from_core(core);
+    gui.minimap_open = true;
+    gui.core.config.appearance.gui.show_minimap = true;
+
+    let ctx = egui::Context::default();
+    let run_canvas = |gui: &mut ViviviGuiApp, events: Vec<egui::Event>| {
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::vec2(1000.0, 480.0),
+                )),
+                events,
+                ..Default::default()
+            },
+            |ui| {
+                gui.render_central_panel(ui);
+            },
+        );
+        out.textures_delta.clear();
+    };
+
+    // 1. Minimap ON 時: Minimap と縦スクロールバーの両方が右端に配置されること
+    run_canvas(&mut gui, vec![]);
+    let mm_rect = gui
+        .last_minimap_rect
+        .expect("Minimap ON 時は last_minimap_rect が記録されるべき");
+    let sb_rect = gui
+        .last_scrollbar_rect
+        .expect("last_scrollbar_rect が記録されるべき");
+    assert!(sb_rect.left() >= mm_rect.right() - 0.5);
+    assert!(sb_rect.width() >= 10.0);
+
+    // 2. Minimap OFF 時でも縦スクロールバー（Overview Ruler）が常設され、下部クリックでスクロールすること
+    gui.minimap_open = false;
+    gui.core.config.appearance.gui.show_minimap = false;
+    run_canvas(&mut gui, vec![]);
+    assert!(gui.last_minimap_rect.is_none());
+    let sb_rect_off = gui
+        .last_scrollbar_rect
+        .expect("Minimap OFF 時も縦スクロールバーが描画されるべき");
+    assert_eq!(gui.core.scroll.0, 0);
+
+    let click_pos = Pos2::new(sb_rect_off.center().x, sb_rect_off.bottom() - 24.0);
+    run_canvas(
+        &mut gui,
+        vec![
+            egui::Event::PointerMoved(click_pos),
+            egui::Event::PointerButton {
+                pos: click_pos,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
+    );
+    run_canvas(
+        &mut gui,
+        vec![egui::Event::PointerButton {
+            pos: click_pos,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    assert!(
+        gui.core.scroll.0 > 20,
+        "スクロールバー下部クリックで下方向へスクロールするべき: scroll={}",
+        gui.core.scroll.0
+    );
+}
+
+/// シナリオ 25: Overview Ruler（縦スクロールバー＆Minimap）の検索ヒット・ブックマーク・LSP診断マーカー統合検証。
+#[test]
+fn test_gui_overview_ruler_search_bookmarks_and_lsp_diagnostics() {
+    let lines: Vec<String> = (0..60)
+        .map(|i| {
+            if i == 5 || i == 25 || i == 50 {
+                format!("line {i}: needle_token")
+            } else {
+                format!("line {i}: normal text")
+            }
+        })
+        .collect();
+    let content = format!("{}\n", lines.join("\n"));
+    let file_path = std::path::PathBuf::from("ruler_multi_demo.rs");
+
+    let mut core = App::new(
+        &content,
+        Some(file_path.clone()),
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    // 1. 検索を実行してハイライト有効化
+    core.feed_vi_char('/');
+    for ch in "needle_token\n".chars() {
+        core.feed_vi_char(ch);
+    }
+    assert!(core.active_search_regex().is_some());
+
+    // 2. ブックマーク（Vi マーク 'a'）を 15 行目へ設定
+    core.vi.marks.insert(
+        'a',
+        (
+            String::new(),
+            vivivi_core::CursorPosition { line: 15, col: 0 },
+        ),
+    );
+
+    // 3. LSP 診断（エラー・警告）を登録
+    let mut lsp_mgr = vivivi_modes::LspManager::default();
+    let uri = vivivi_app::tui::app::path_to_file_uri(&file_path);
+    lsp_mgr.set_diagnostics(
+        uri,
+        vec![
+            vivivi_modes::LspDiagnostic {
+                range: vivivi_modes::LspRange {
+                    start: vivivi_modes::LspPosition {
+                        line: 10,
+                        character: 0,
+                    },
+                    end: vivivi_modes::LspPosition {
+                        line: 10,
+                        character: 5,
+                    },
+                },
+                severity: Some(vivivi_modes::DiagnosticSeverity::Error),
+                source: Some("rustc".to_string()),
+                message: "simulated error".to_string(),
+            },
+            vivivi_modes::LspDiagnostic {
+                range: vivivi_modes::LspRange {
+                    start: vivivi_modes::LspPosition {
+                        line: 30,
+                        character: 0,
+                    },
+                    end: vivivi_modes::LspPosition {
+                        line: 30,
+                        character: 5,
+                    },
+                },
+                severity: Some(vivivi_modes::DiagnosticSeverity::Warning),
+                source: Some("clippy".to_string()),
+                message: "simulated warning".to_string(),
+            },
+        ],
+    );
+    core.lsp_manager = Some(lsp_mgr);
+
+    let mut gui = ViviviGuiApp::from_core(core);
+    gui.minimap_open = true;
+    gui.core.config.appearance.gui.show_minimap = true;
+
+    let ctx = egui::Context::default();
+    let run_frame = |gui: &mut ViviviGuiApp| {
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::vec2(1000.0, 500.0),
+                )),
+                ..Default::default()
+            },
+            |ui| {
+                gui.render_central_panel(ui);
+            },
+        );
+        out.textures_delta.clear();
+    };
+
+    run_frame(&mut gui);
+    let sb_rect = gui
+        .last_scrollbar_rect
+        .expect("3レーン縦スクロールバー矩形が記録されるべき");
+    assert!(sb_rect.width() >= 14.0);
+
+    // :noh でハイライトを消すと再描画時に安全にクリアされること
+    gui.core.execute_ex("noh");
+    assert!(gui.core.active_search_regex().is_none());
+    run_frame(&mut gui);
+}
+
+/// シナリオ 26: 全 9 種類のファイルアイコンテーマ切り替え（サイドバー・タブバー・設定ライブプレビュー・TOML永続化）検証。
+#[test]
+fn test_gui_all_nine_icon_themes_render_and_serialize() {
+    use vivivi_app::config::{AppConfig, IconTheme};
+
+    assert_eq!(IconTheme::ALL.len(), 9);
+
+    let core = App::new(
+        "fn main() {}\n",
+        Some(std::path::PathBuf::from("src/main.rs")),
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    let mut gui = ViviviGuiApp::from_core(core);
+    gui.sidebar_open = true;
+    gui.cached_files = vec![
+        std::path::PathBuf::from("src"),
+        std::path::PathBuf::from("Cargo.toml"),
+        std::path::PathBuf::from("README.md"),
+        std::path::PathBuf::from("config.json"),
+        std::path::PathBuf::from(".gitignore"),
+        std::path::PathBuf::from("app.ts"),
+    ];
+    gui.settings_dialog.open(&gui.core.config);
+    gui.settings_dialog.active_category = vivivi_gui::SettingsCategory::Appearance;
+
+    let tmp_cfg = std::env::temp_dir().join(format!(
+        "vivivi_icon_theme_roundtrip_{}.toml",
+        std::process::id()
+    ));
+    let ctx = egui::Context::default();
+    for theme in IconTheme::ALL {
+        // TOML 保存・読込ラウンドトリップ検証
+        let mut cfg = AppConfig::default();
+        cfg.appearance.gui.icon_theme = theme;
+        cfg.save_to(&tmp_cfg)
+            .expect("IconTheme 含む AppConfig の保存に成功すべき");
+        let parsed = AppConfig::load_or_default(Some(&tmp_cfg));
+        assert_eq!(parsed.appearance.gui.icon_theme, theme);
+
+        // GUI 全体（トップタブバー・サイドバー・設定ダイアログ内プレビュー）の描画検証
+        gui.core.config.appearance.gui.icon_theme = theme;
+        gui.settings_dialog.draft_config.appearance.gui.icon_theme = theme;
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::vec2(1280.0, 800.0),
+                )),
+                ..Default::default()
+            },
+            |ui| {
+                gui.render_top_panel(ui);
+                gui.render_sidebar(ui);
+                gui.render_settings_dialog(ui.ctx());
+            },
+        );
+        out.textures_delta.clear();
+    }
+}

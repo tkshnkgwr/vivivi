@@ -19,7 +19,8 @@ fn main() -> eframe::Result {
     vivivi_app::panic_log::install_panic_hook("GUI");
 
     // 前回アップデート時に残存した旧バイナリ (*.old) を自動消去
-    moult_update::cleanup_old_binaries();
+    let update_log_path = vivivi_app::panic_log::default_log_dir().join("update.log");
+    moult_update::cleanup_old_binaries_with_log(Some(&update_log_path));
 
     // コマンドライン引数から開くファイルパスを取得
     let args: Vec<String> = std::env::args().collect();

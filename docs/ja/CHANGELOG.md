@@ -4,6 +4,28 @@
 
 ---
 
+## [1.5.0] - 2026-12-15
+
+### Added
+- **3 レーン Overview Ruler 付き縦スクロールバー ＆ Minimap オーバーレイ表示**:
+  - エディタ右端に幅 `14px` の縦スクロールバー（Overview Ruler 兼務）を常設し、左レーン（Git 差分 / 未保存変更）、中央レーン（検索ヒット黄 / ブックマーク・シアン）、右レーン（LSP エラー赤 / 警告黄 / 情報青）の 3 レーンで変化点・問題点をファイル全体で俯瞰表示。
+  - Minimap 側にも左端 Git 差分バー＋薄い行背景ティント、右端への検索ヒット・ブックマーク・LSP 診断ティックを追加（検索ヒットはバッファリビジョン連動キャッシュで高速化）。
+- **「名前を付けて保存 (Save As...)」モーダル（文字コード・改行コード変更対応）**:
+  - `File -> Save As...` および `Ctrl+Shift+S` から保存先パス（OS ネイティブ参照ダイアログ対応）と同時に文字コード（UTF-8 / UTF-8 BOM / Shift_JIS / EUC-JP / UTF-16LE / UTF-16BE）と改行コード（LF / CRLF / CR）を変更して保存可能に（失敗時ロールバック付き `App::save_file_as`）。
+- **9 種類のファイルアイコンテーマ切り替え（外部依存ゼロ）**:
+  - `appearance.gui.icon_theme`（`config.toml`）および設定画面「2. 表示・外観」タブ（リアルタイムプレビュー付き）から、Emoji / Catppuccin / Tabler / Phosphor / Lucide / Material / Seti / Symbols / VSCode の 9 テーマをサイドバー＆タブバーで即時切り替え可能に。
+- **自動更新処理のログ出力（`update.log`・256 KiB 1 世代ローテーション）**:
+  - `moult-update` へ標準ライブラリのみの軽量ロガーを追加し、チェック・キャッシュヒット・`304`・ダウンロード・SHA-256 検証・スワップ・再起動・起動時 `.old` 掃除の結果を `%USERPROFILE%\.vivivi\logs\update.log`（Unix は `~/.vivivi/logs/update.log`）へ記録。
+
+### Fixed
+- **企業プロキシ／SSL インスペクション環境での自動更新 TLS エラー修正**:
+  - `moult-update` の `ureq` へ `platform-verifier`（OS ネイティブ証明書ストア検証）および `win-system-proxy`（Windows システムプロキシ自動検出）を有効化し、`invalid peer certificate: UnknownIssuer` エラーを解消。
+- **`:mdp` / `:help` / `:preview` モーダルの末尾スクロール修正 ＆ ウィンドウ縦サイズ拡大**:
+  - プレビュー展開後の実測コンテンツ高さに基づくスクロール上限（`help_max_scroll`）と `ScrollArea` 利用可能高さ・末尾余白を適用し、縦の小さいウィンドウでも最下部まで確実に表示可能に修正。
+  - モーダルの初期縦サイズ上限を大幅拡大（`:help` / `:mdp` 最大 `960px`、`:preview` 最大 `880px`）し、初期位置を画面中央へ配置。
+
+---
+
 ## [1.4.0] - 2026-12-14
 
 ### Added

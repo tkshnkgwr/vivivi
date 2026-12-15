@@ -17,10 +17,15 @@ impl ViviviGuiApp {
             };
             let screen_rect = ctx.content_rect();
             let help_width = (screen_rect.width() - 32.0).clamp(620.0, 1240.0);
-            let help_height = (screen_rect.height() - 48.0).clamp(360.0, 560.0);
+            let help_height = (screen_rect.height() - 64.0).clamp(360.0, 960.0);
+            let help_pos = egui::Pos2::new(
+                (screen_rect.left() + (screen_rect.width() - help_width) * 0.5).max(8.0),
+                (screen_rect.top() + (screen_rect.height() - help_height) * 0.5).max(24.0),
+            );
             egui::Window::new(title)
-                .id(egui::Id::unique("vivivi_help_modal_v2"))
+                .id(egui::Id::unique("vivivi_help_modal_v3"))
                 .open(&mut open)
+                .default_pos(help_pos)
                 .default_size([help_width, help_height])
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
@@ -29,12 +34,16 @@ impl ViviviGuiApp {
                             .clicked()
                         {
                             self.core.help_markdown_preview = true;
+                            self.core.help_scroll = 0;
+                            self.core.help_max_scroll = None;
                         }
                         if ui
                             .selectable_label(!self.core.help_markdown_preview, "📝 生Markdown")
                             .clicked()
                         {
                             self.core.help_markdown_preview = false;
+                            self.core.help_scroll = 0;
+                            self.core.help_max_scroll = None;
                         }
                         ui.add_space(8.0);
                         ui.label(
@@ -47,8 +56,12 @@ impl ViviviGuiApp {
 
                     let row_height = ui.text_style_height(&egui::TextStyle::Monospace).max(1.0);
                     let scroll_changed = self.last_help_scroll != Some(self.core.help_scroll);
+                    let avail_w = ui.available_width().max(40.0);
+                    let avail_h = ui.available_height().max(40.0);
                     let mut scroll_area = egui::ScrollArea::both()
                         .id_salt("vivivi_help_scroll")
+                        .max_width(avail_w)
+                        .max_height(avail_h)
                         .auto_shrink([false, false]);
                     if scroll_changed {
                         scroll_area = scroll_area
@@ -69,15 +82,20 @@ impl ViviviGuiApp {
                                 .selectable(true),
                             );
                         }
+                        // 水平スクロールバーやウィンドウ下端との干渉を避ける末尾余白
+                        ui.add_space(16.0);
                     });
+                    let max_offset_y =
+                        (scroll_out.content_size.y - scroll_out.inner_rect.height()).max(0.0);
+                    let max_scroll_lines = (max_offset_y / row_height).ceil().max(0.0) as usize;
+                    self.core.help_max_scroll = Some(max_scroll_lines);
                     if scroll_changed {
                         self.last_help_scroll = Some(self.core.help_scroll);
                     } else {
-                        let max_scroll = self.core.help_lines.len().saturating_sub(1);
                         let synced_line = ((scroll_out.state.clamped_offset().y / row_height)
                             .round()
                             .max(0.0) as usize)
-                            .min(max_scroll);
+                            .min(max_scroll_lines);
                         self.core.help_scroll = synced_line;
                         self.last_help_scroll = Some(synced_line);
                     }
@@ -85,9 +103,11 @@ impl ViviviGuiApp {
             self.core.show_help = open;
             if !open {
                 self.last_help_scroll = None;
+                self.core.help_max_scroll = None;
             }
         } else {
             self.last_help_scroll = None;
+            self.core.help_max_scroll = None;
         }
     }
 
@@ -95,9 +115,18 @@ impl ViviviGuiApp {
     pub(super) fn render_preview_modal(&mut self, ctx: &egui::Context, pal: &GuiPalette) {
         if self.core.show_preview {
             let mut open = self.core.show_preview;
+            let screen_rect = ctx.content_rect();
+            let preview_width = (screen_rect.width() - 48.0).clamp(760.0, 1120.0);
+            let preview_height = (screen_rect.height() - 64.0).clamp(480.0, 880.0);
+            let preview_pos = egui::Pos2::new(
+                (screen_rect.left() + (screen_rect.width() - preview_width) * 0.5).max(8.0),
+                (screen_rect.top() + (screen_rect.height() - preview_height) * 0.5).max(24.0),
+            );
             egui::Window::new("Preview / Output")
+                .id(egui::Id::unique("vivivi_preview_modal_v2"))
                 .open(&mut open)
-                .default_size([760.0, 520.0])
+                .default_pos(preview_pos)
+                .default_size([preview_width, preview_height])
                 .show(ctx, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         if ui.button("🖨 印刷 (OSダイアログ)").clicked()
@@ -235,8 +264,12 @@ impl ViviviGuiApp {
                         .text_style_height(&egui::TextStyle::Monospace)
                         .max(1.0);
                     let scroll_changed = self.last_preview_scroll != Some(self.core.preview_scroll);
+                    let avail_w = ui.available_width().max(40.0);
+                    let avail_h = ui.available_height().max(40.0);
                     let mut scroll_area = egui::ScrollArea::both()
                         .id_salt("vivivi_preview_scroll")
+                        .max_width(avail_w)
+                        .max_height(avail_h)
                         .auto_shrink([false, false]);
                     if scroll_changed {
                         scroll_area = scroll_area
@@ -253,15 +286,18 @@ impl ViviviGuiApp {
                             .wrap_mode(egui::TextWrapMode::Extend)
                             .selectable(true),
                         );
+                        ui.add_space(12.0);
                     });
+                    let max_offset_y =
+                        (scroll_out.content_size.y - scroll_out.inner_rect.height()).max(0.0);
+                    let max_scroll_lines = (max_offset_y / row_height).ceil().max(0.0) as usize;
                     if scroll_changed {
                         self.last_preview_scroll = Some(self.core.preview_scroll);
                     } else {
-                        let max_scroll = self.core.preview_lines.len().saturating_sub(1);
                         let synced_line = ((scroll_out.state.clamped_offset().y / row_height)
                             .round()
                             .max(0.0) as usize)
-                            .min(max_scroll);
+                            .min(max_scroll_lines);
                         self.core.preview_scroll = synced_line;
                         self.last_preview_scroll = Some(synced_line);
                     }

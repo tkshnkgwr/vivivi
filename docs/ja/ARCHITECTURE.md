@@ -87,9 +87,10 @@ ViVi特有のキラー編集支援機能およびモダンツール機能エン�
 
 ### 4.4 `moult-update`
 アプリケーション非依存の汎用自己更新ライブラリです。
-- `check.rs`: GitHub Releases API 照会、TTL・ETag（`If-None-Match` / `304`）キャッシュ、リトライ、プレリリース／スキップ判定、`semver` 比較。
+- `check.rs`: GitHub Releases API 照会（OS ネイティブ証明書検証 `platform-verifier` ＆ Windows システムプロキシ自動検出対応）、TTL・ETag（`If-None-Match` / `304`）キャッシュ、リトライ、プレリリース／スキップ判定、`semver` 比較。
 - `download.rs`: ストリーミングダウンロード（キャンセル対応）、SHA-256 必須チェックサム照合、Zip Slip 防御付き展開。
 - `swap.rs` / `cleanup.rs`: 書き込み権限プローブ、Windows 実行中ロックを回避する `.old` リネーム＆スワップ、引数・タブ引き継ぎ再起動、起動時リトライ付き `.old`＆ステージング自動クリーンアップ。
+- `log.rs`: 外部依存ゼロの軽量ローテーションロガー（256 KiB 超過で 1 世代 `.old` へローテート、`%USERPROFILE%\.vivivi\logs\update.log` へ出力）。
 
 ### 4.5 `vivivi-app`
 ヘッドレス共通セッション層および Ratatui/Crossterm 端末フロントエンドを担当します。
@@ -100,7 +101,7 @@ ViVi特有のキラー編集支援機能およびモダンツール機能エン�
 
 ### 4.6 `vivivi-gui`
 `egui` / `eframe` によるネイティブ・デスクトップ GUI フロントエンドを担当します。
-- `app/`: メインループ (`mod.rs`)、キャンバス描画 (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`)、入力・IME 保護・パーティクル発火 (`input.rs`)、UI ペイン (`panels/`: `mod.rs`, `top_bar.rs`, `sidebar.rs`, `bottom_bar.rs`)、モーダル (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `tips.rs`)、2ペイン設定ダイアログ (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`)、非同期クラウド耐障害ツリー (`async_tree.rs`)。
+- `app/`: メインループ (`mod.rs`)、キャンバス描画 (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs` [3レーン Overview Ruler 縦スクロールバー兼務])、入力・IME 保護・パーティクル発火 (`input.rs`)、UI ペイン (`panels/`: `mod.rs`, `icon_renderer.rs` [9種ベクターアイコン], `top_bar.rs`, `sidebar.rs`, `bottom_bar.rs`)、モーダル (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`)、2ペイン設定ダイアログ (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`)、非同期クラウド耐障害ツリー (`async_tree.rs`)。
 - `visualize.rs`: 2D 力学モデル（Force-Directed Graph）によるプロジェクト可視化グラフ。
 - `particles.rs`: 削除文字の物理重力落下アニメーションと 0% CPU アイドル制御。
 

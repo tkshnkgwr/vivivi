@@ -293,8 +293,8 @@ impl ViviviGuiApp {
         current_modifiers: Modifiers,
         handle_wheel: bool,
     ) {
-        // 設定ダイアログ表示中は、エディタへのキー入力を完全に遮断（操作不能化＆モーダル保護）
-        if self.settings_dialog.is_open {
+        // 設定ダイアログ・名前を付けて保存ダイアログ表示中は、エディタへのキー入力を完全に遮断
+        if self.settings_dialog.is_open || self.save_as_dialog.open {
             for event in events {
                 match event {
                     #[allow(deprecated)]
@@ -589,6 +589,17 @@ impl ViviviGuiApp {
                             self.core.sync_runtime_to_config();
                             self.settings_dialog.open(&self.core.config);
                         }
+                        continue;
+                    }
+
+                    // Ctrl+Shift+S (名前を付けて保存ダイアログを開く; モーダル中は遮断)
+                    if modifiers.ctrl
+                        && modifiers.shift
+                        && !modifiers.alt
+                        && *key == Key::S
+                        && !is_modal_active
+                    {
+                        self.open_save_as_dialog();
                         continue;
                     }
 

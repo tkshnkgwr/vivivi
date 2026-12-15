@@ -89,6 +89,8 @@ reactive_idle_sleep = true     # 0% CPU reactive idle sleep control
 cursor_shape = "auto"          # "auto", "block", "beam", "underline"
 cursor_corner_radius = 0.0     # px (0.0 = right-angled corners)
 ime_auto_restore = true        # Windows: restore previous IME state when re-entering Insert/Replace mode
+show_tips_on_startup = false   # Show OnePointTips dialog on GUI startup
+icon_theme = "emoji"           # File icon theme ("emoji", "catppuccin", "tabler", "phosphor", "lucide", "material", "seti", "symbols", "vscode")
 
 # ==========================================
 # 3. Invisibles

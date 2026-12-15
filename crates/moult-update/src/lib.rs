@@ -9,13 +9,14 @@ pub mod cleanup;
 pub mod config;
 pub mod download;
 pub mod error;
+pub mod log;
 pub mod mock;
 pub mod swap;
 
 pub use check::{AssetInfo, ReleaseInfo, UpdateCheckResult, check_for_update};
 pub use cleanup::{
-    cleanup_old_binaries, cleanup_old_files_in_dir, cleanup_old_files_in_dir_with_retry,
-    cleanup_staging_dir, cleanup_staging_dir_at,
+    cleanup_old_binaries, cleanup_old_binaries_with_log, cleanup_old_files_in_dir,
+    cleanup_old_files_in_dir_with_retry, cleanup_staging_dir, cleanup_staging_dir_at,
 };
 pub use config::{UpdateConfig, default_platform_asset_filter};
 pub use download::{
@@ -23,6 +24,7 @@ pub use download::{
     parse_checksum,
 };
 pub use error::{MoultError, Result};
+pub use log::{DEFAULT_MAX_LOG_BYTES, LogLevel, append_log, append_log_with_limit};
 pub use swap::{
     check_install_dir_writable, find_binary_in_extracted, is_dir_writable, restart_process,
     restart_process_with_args, spawn_new_process, spawn_new_process_with_args, swap_in_place,
@@ -33,6 +35,21 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+
+/// OS ネイティブ証明書ストア (`PlatformVerifier`) を有効にした HTTP クライアントを構築します。
+///
+/// 企業プロキシ / SSL インスペクション環境などで Windows / macOS / Linux の
+/// システム証明書ストアに追加されたルート CA 証明書を信頼できるようになります。
+pub(crate) fn build_http_agent(timeout_secs: u64) -> ureq::Agent {
+    let tls_config = ureq::tls::TlsConfig::builder()
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build();
+    ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(timeout_secs)))
+        .tls_config(tls_config)
+        .build()
+        .into()
+}
 
 /// アップデートマネージャーの動作ステータス
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,6 +154,11 @@ impl UpdateManager {
     /// 進行中のダウンロードにキャンセル要求を出します。
     pub fn cancel_download(&self) {
         self.cancel_flag.store(true, Ordering::Relaxed);
+        log::log_if_configured(
+            self.config.log_path.as_deref(),
+            LogLevel::Info,
+            "download: cancellation requested",
+        );
     }
 
     /// 現在のステータスを取得
@@ -198,6 +220,15 @@ impl UpdateManager {
         staging_parent: Option<&Path>,
     ) -> Result<PathBuf> {
         self.cancel_flag.store(false, Ordering::Relaxed);
+        let log_path = self.config.log_path.as_deref();
+        log::log_if_configured(
+            log_path,
+            LogLevel::Info,
+            format!(
+                "download: start version={} asset={} size={} require_checksum={}",
+                release.version, target_asset.name, target_asset.size, self.config.require_checksum
+            ),
+        );
         let initial_total = (target_asset.size > 0).then_some(target_asset.size);
         *self.status.lock().unwrap_or_else(|e| e.into_inner()) = UpdateStatus::Downloading {
             downloaded: 0,
@@ -215,17 +246,44 @@ impl UpdateManager {
             let expected_sha256 = if let Some(sha_asset) = sha256_asset {
                 match download::fetch_checksum_content(sha_asset) {
                     Ok(content) => match download::parse_checksum(&content, &target_asset.name) {
-                        Some(hash) => Some(hash),
+                        Some(hash) => {
+                            log::log_if_configured(
+                                log_path,
+                                LogLevel::Info,
+                                format!(
+                                    "download: checksum fetched from {} (sha256={})",
+                                    sha_asset.name, hash
+                                ),
+                            );
+                            Some(hash)
+                        }
                         None if self.config.require_checksum => {
                             return Err(MoultError::ChecksumMissing(format!(
                                 "No matching SHA-256 entry for '{}' in '{}'",
                                 target_asset.name, sha_asset.name
                             )));
                         }
-                        None => None,
+                        None => {
+                            log::log_if_configured(
+                                log_path,
+                                LogLevel::Warn,
+                                format!(
+                                    "download: no matching SHA-256 entry for '{}' in '{}' (checksum optional)",
+                                    target_asset.name, sha_asset.name
+                                ),
+                            );
+                            None
+                        }
                     },
                     Err(e) if self.config.require_checksum => return Err(e),
-                    Err(_) => None,
+                    Err(e) => {
+                        log::log_if_configured(
+                            log_path,
+                            LogLevel::Warn,
+                            format!("download: failed to fetch optional checksum: {e}"),
+                        );
+                        None
+                    }
                 }
             } else if self.config.require_checksum {
                 return Err(MoultError::ChecksumMissing(format!(
@@ -253,6 +311,15 @@ impl UpdateManager {
 
         match result {
             Ok(extract_path) => {
+                log::log_if_configured(
+                    log_path,
+                    LogLevel::Info,
+                    format!(
+                        "download: verified & extracted version={} staging_dir={}",
+                        release.version,
+                        extract_path.display()
+                    ),
+                );
                 *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
                     UpdateStatus::ReadyToApply {
                         release: release.clone(),
@@ -261,11 +328,21 @@ impl UpdateManager {
                 Ok(extract_path)
             }
             Err(MoultError::Cancelled) => {
+                log::log_if_configured(
+                    log_path,
+                    LogLevel::Info,
+                    format!("download: cancelled version={}", release.version),
+                );
                 *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
                     UpdateStatus::UpdateAvailable(release.clone());
                 Err(MoultError::Cancelled)
             }
             Err(e) => {
+                log::log_if_configured(
+                    log_path,
+                    LogLevel::Error,
+                    format!("download: failed version={}: {e}", release.version),
+                );
                 *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
                     UpdateStatus::Failed(e.to_string());
                 Err(e)
@@ -275,20 +352,47 @@ impl UpdateManager {
 
     /// スワップを適用（新バイナリへ置換）
     pub fn apply(&self, staging_dir: &Path) -> Result<()> {
-        swap_in_place(staging_dir, &self.config)?;
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = UpdateStatus::Applied;
-        Ok(())
+        let log_path = self.config.log_path.as_deref();
+        log::log_if_configured(
+            log_path,
+            LogLevel::Info,
+            format!("apply: start staging_dir={}", staging_dir.display()),
+        );
+        match swap_in_place(staging_dir, &self.config) {
+            Ok(()) => {
+                log::log_if_configured(log_path, LogLevel::Info, "apply: swap completed");
+                *self.status.lock().unwrap_or_else(|e| e.into_inner()) = UpdateStatus::Applied;
+                Ok(())
+            }
+            Err(e) => {
+                log::log_if_configured(log_path, LogLevel::Error, format!("apply: failed: {e}"));
+                Err(e)
+            }
+        }
     }
 
     /// スワップを適用して新プロセスへ即時再起動
     pub fn apply_and_restart(&self, staging_dir: &Path) -> Result<()> {
         self.apply(staging_dir)?;
+        log::log_if_configured(
+            self.config.log_path.as_deref(),
+            LogLevel::Info,
+            "restart: spawning updated process (inheriting CLI args)",
+        );
         restart_process();
     }
 
     /// スワップを適用し、指定された起動引数（タブ・ファイル一覧等）を引き継いで即時再起動します。
     pub fn apply_and_restart_with_args(&self, staging_dir: &Path, args: &[OsString]) -> Result<()> {
         self.apply(staging_dir)?;
+        log::log_if_configured(
+            self.config.log_path.as_deref(),
+            LogLevel::Info,
+            format!(
+                "restart: spawning updated process with {} arg(s)",
+                args.len()
+            ),
+        );
         restart_process_with_args(args);
     }
 }

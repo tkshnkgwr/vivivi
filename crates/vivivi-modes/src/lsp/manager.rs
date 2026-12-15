@@ -236,6 +236,11 @@ impl LspManager {
         self.diagnostics.get(uri).map(|v| v.as_slice())
     }
 
+    /// 指定した URI の診断情報リストを設定します（テストおよび手動注入用）。
+    pub fn set_diagnostics(&mut self, uri: impl Into<String>, diagnostics: Vec<LspDiagnostic>) {
+        self.diagnostics.insert(uri.into(), diagnostics);
+    }
+
     /// 直近のホバー情報を取得します。
     pub fn latest_hover(&self) -> Option<&LspHover> {
         self.latest_hover.as_ref()

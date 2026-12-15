@@ -2,6 +2,7 @@
 
 use crate::config::UpdateConfig;
 use crate::error::{MoultError, Result};
+use crate::log::{LogLevel, log_if_configured};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -148,12 +149,29 @@ pub fn swap_in_place(extracted_dir: &Path, config: &UpdateConfig) -> Result<()> 
         let pair_installed = bin_dir.join(pair_name);
         if let Some(new_pair) = find_binary_in_extracted(extracted_dir, pair_name) {
             // ペアファイルが既にインストール先に存在する場合、あるいは新規配置する場合
-            if let Err(e) = swap_single_binary(&pair_installed, &new_pair) {
-                // ペアバイナリの更新失敗は警告扱いとして本体の更新は維持
-                eprintln!(
-                    "[moult-update] Warning: Failed to swap pair binary {:?}: {}",
-                    pair_installed, e
-                );
+            match swap_single_binary(&pair_installed, &new_pair) {
+                Ok(()) => {
+                    log_if_configured(
+                        config.log_path.as_deref(),
+                        LogLevel::Info,
+                        format!("swap: pair binary updated ({})", pair_installed.display()),
+                    );
+                }
+                Err(e) => {
+                    // ペアバイナリの更新失敗は警告扱いとして本体の更新は維持
+                    log_if_configured(
+                        config.log_path.as_deref(),
+                        LogLevel::Warn,
+                        format!(
+                            "swap: failed to swap pair binary ({}): {e}",
+                            pair_installed.display()
+                        ),
+                    );
+                    eprintln!(
+                        "[moult-update] Warning: Failed to swap pair binary {:?}: {}",
+                        pair_installed, e
+                    );
+                }
             }
         }
     }

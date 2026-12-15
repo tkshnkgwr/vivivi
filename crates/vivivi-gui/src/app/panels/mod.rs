@@ -1,6 +1,7 @@
 //! メニューバー・マルチタブバー・左サイドバー・下部ステータスバー＆コマンドライン描画モジュール。
 
 mod bottom_bar;
+pub(crate) mod icon_renderer;
 mod sidebar;
 mod top_bar;
 

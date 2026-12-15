@@ -12,6 +12,10 @@ struct SidebarTreeRowSpec<'a> {
     expanded: Option<bool>,
     reserve_chevron_space: bool,
     icon: &'a str,
+    file_icon: Option<(
+        super::icon_renderer::FileIconKind,
+        vivivi_app::config::IconTheme,
+    )>,
     label: &'a str,
     text_color: Color32,
     icon_color: Color32,
@@ -107,8 +111,20 @@ fn render_sidebar_tree_row(
         x += CHEVRON_SLOT;
     }
 
-    // アイコン描画
-    if !spec.icon.is_empty() {
+    // アイコン描画（ベクターテーマまたは絵文字／記号テキスト）
+    if let Some((kind, theme)) = spec.file_icon {
+        let icon_rect =
+            egui::Rect::from_center_size(egui::Pos2::new(x + 8.0, cy), Vec2::new(15.0, 15.0));
+        super::icon_renderer::paint_file_icon(
+            &painter,
+            icon_rect,
+            kind,
+            theme,
+            pal,
+            (!spec.icon.is_empty()).then_some(spec.icon),
+        );
+        x += 20.0;
+    } else if !spec.icon.is_empty() {
         let icon_galley = painter.layout_no_wrap(
             spec.icon.to_string(),
             egui::FontId::proportional(13.0),
@@ -282,6 +298,7 @@ impl ViviviGuiApp {
                         expanded: None,
                         reserve_chevron_space: false,
                         icon: "⬆",
+                        file_icon: None,
                         label: "..",
                         text_color: pal.accent_blue,
                         icon_color: pal.accent_blue,
@@ -337,6 +354,7 @@ impl ViviviGuiApp {
                 _ => {}
             }
 
+            let icon_theme = self.core.config.appearance.gui.icon_theme;
             let visible_rows = self.async_tree.visible_rows();
             if !visible_rows.is_empty() {
                 for row in visible_rows {
@@ -348,6 +366,18 @@ impl ViviviGuiApp {
                         "🔗"
                     } else {
                         super::file_icon_for_path(&row.path)
+                    };
+                    let file_icon = if row.is_cloud_placeholder || row.is_symlink {
+                        None
+                    } else {
+                        Some((
+                            super::icon_renderer::classify_file_icon(
+                                &row.path,
+                                row.is_dir,
+                                row.is_expanded,
+                            ),
+                            icon_theme,
+                        ))
                     };
                     let label = if row.is_loading {
                         format!("{} (読込中...)", row.name)
@@ -367,6 +397,7 @@ impl ViviviGuiApp {
                                     expanded: row.is_dir.then_some(row.is_expanded),
                                     reserve_chevron_space: true,
                                     icon,
+                                    file_icon,
                                     label: &label,
                                     text_color: row_text_color,
                                     icon_color: if row.is_dir {
@@ -409,6 +440,10 @@ impl ViviviGuiApp {
                     } else {
                         super::file_icon_for_path(path)
                     };
+                    let file_icon = Some((
+                        super::icon_renderer::classify_file_icon(path, is_dir, false),
+                        icon_theme,
+                    ));
                     let is_active = !is_dir && self.core.file_path.as_ref() == Some(path);
                     let git_st = self.core.git_status_for_path(path);
                     let (row_text_color, row_badge) = git_row_style(pal, git_st);
@@ -422,6 +457,7 @@ impl ViviviGuiApp {
                                     expanded: is_dir.then_some(false),
                                     reserve_chevron_space: true,
                                     icon,
+                                    file_icon,
                                     label: name,
                                     text_color: row_text_color,
                                     icon_color: if is_dir {
@@ -527,6 +563,7 @@ impl ViviviGuiApp {
                             expanded: None,
                             reserve_chevron_space: false,
                             icon,
+                            file_icon: None,
                             label: &symbol_label,
                             text_color: pal.fg_text,
                             icon_color,

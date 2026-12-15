@@ -93,6 +93,48 @@ impl App {
         self.save_file_with_force(true)
     }
 
+    /// 指定したファイルパス・文字コード・改行コードで名前を付けて保存します（Save As）。
+    ///
+    /// 保存に成功すると現在の `file_path`・`encoding`・`newline` を新しい値へ更新し、
+    /// シンタックス言語・アウトライン・タブ状態・Git 差分も同期します。
+    /// 保存に失敗した場合は元の `file_path`・`encoding`・`newline`・`is_read_only` を復元します。
+    ///
+    /// # Errors
+    /// パスが空・書き込み権限不足・I/O エラー等が発生した場合に [`std::io::Error`] を返します。
+    pub fn save_file_as(
+        &mut self,
+        path: PathBuf,
+        encoding: CharEncoding,
+        newline: NewlineType,
+    ) -> Result<(), std::io::Error> {
+        if path.as_os_str().is_empty() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "保存先ファイルパスが空です",
+            ));
+        }
+
+        let prev_path = self.file_path.clone();
+        let prev_encoding = self.encoding;
+        let prev_newline = self.newline;
+        let prev_read_only = self.is_read_only;
+
+        self.file_path = Some(path);
+        self.encoding = encoding;
+        self.newline = newline;
+        self.is_read_only = false;
+
+        if let Err(e) = self.save_file_with_force(true) {
+            self.file_path = prev_path;
+            self.encoding = prev_encoding;
+            self.newline = prev_newline;
+            self.is_read_only = prev_read_only;
+            return Err(e);
+        }
+
+        Ok(())
+    }
+
     fn save_file_with_force(&mut self, force: bool) -> Result<(), std::io::Error> {
         if self.is_read_only && !force {
             let msg = "🔒 読み込み専用です（強制保存は :w!、解除は :set noro）";

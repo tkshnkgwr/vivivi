@@ -25,7 +25,8 @@ fn main() -> anyhow::Result<()> {
     vivivi_app::panic_log::install_panic_hook("TUI");
 
     // 前回アップデート時に残存した旧バイナリ (*.old) を自動消去
-    moult_update::cleanup_old_binaries();
+    let update_log_path = vivivi_app::panic_log::default_log_dir().join("update.log");
+    moult_update::cleanup_old_binaries_with_log(Some(&update_log_path));
 
     let args: Vec<String> = env::args().collect();
 

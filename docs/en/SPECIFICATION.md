@@ -502,7 +502,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - **Location**: `%USERPROFILE%\.vivivi\config.toml` (or `~/.vivivi/config.toml`).
 - **Configuration Schema (6 Core Categories)**:
   - `[general]`: `default_encoding`, `default_fileformat`, `clipboard`, `crash_recovery`, `check_update`
-  - `[appearance]`: `theme`, `line_number`, `relative_number`, `wrap`, `gutter_markers`, `[appearance.gui]` (`show_minimap`, `enable_gravity_drop`, `reactive_idle_sleep`, `cursor_shape`, `cursor_corner_radius`, `ime_auto_restore`, etc.)
+  - `[appearance]`: `theme`, `line_number`, `relative_number`, `wrap`, `gutter_markers`, `[appearance.gui]` (`show_minimap`, `minimap_width`, `icon_theme` [9 themes], `enable_gravity_drop`, `reactive_idle_sleep`, `cursor_shape`, `cursor_corner_radius`, `ime_auto_restore`, `show_tips_on_startup`, etc.)
   - `[invisibles]`: `enabled`, `zenkaku_space`, `space`, `tab`, `eol`
   - `[editing]`: `tab_width`, `expand_tab`, `keisen_protect`, `match_paren`, `dabbrev_ignorecase`, `ignorecase`, `smartcase`, `trim_on_save`
   - `[tools]`: `grep_ignore_dirs`, `difflog_enabled`, `persistent_undo`, `template_dir`

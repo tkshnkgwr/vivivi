@@ -44,10 +44,7 @@ pub fn parse_checksum(content: &str, target_filename: &str) -> Option<String> {
 
 /// チェックサムアセットの内容をダウンロードして取得
 pub fn fetch_checksum_content(sha256_asset: &AssetInfo) -> Result<String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(std::time::Duration::from_secs(30)))
-        .build()
-        .into();
+    let agent = crate::build_http_agent(30);
     let mut response = agent
         .get(&sha256_asset.download_url)
         .header(
@@ -90,10 +87,7 @@ pub fn download_and_extract_cancellable(
     let archive_path = dest_dir.join(&asset.name);
     let mut file = File::create(&archive_path)?;
 
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(std::time::Duration::from_secs(120)))
-        .build()
-        .into();
+    let agent = crate::build_http_agent(120);
     let response = agent
         .get(&asset.download_url)
         .header(

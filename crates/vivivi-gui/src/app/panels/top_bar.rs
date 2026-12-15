@@ -306,13 +306,23 @@ impl ViviviGuiApp {
                             .and_then(|n| n.to_str())
                             .unwrap_or("[No Name]");
 
+                        let icon_theme = self.core.config.appearance.gui.icon_theme;
                         let file_icon = tab
                             .file_path
                             .as_deref()
                             .map(super::file_icon_for_path)
                             .unwrap_or("📄");
+                        let file_icon_kind = tab
+                            .file_path
+                            .as_deref()
+                            .map(|p| super::icon_renderer::classify_file_icon(p, false, false))
+                            .unwrap_or(super::icon_renderer::FileIconKind::Default);
                         let dirty_badge = if tab.buffer.is_modified() { " •" } else { "" };
-                        let tab_label = format!("{} {}{}", file_icon, file_name, dirty_badge);
+                        let tab_label = if icon_theme == vivivi_app::config::IconTheme::Emoji {
+                            format!("{} {}{}", file_icon, file_name, dirty_badge)
+                        } else {
+                            format!("{}{}", file_name, dirty_badge)
+                        };
 
                         let bg_color = if is_active {
                             pal.bg_editor
@@ -356,6 +366,24 @@ impl ViviviGuiApp {
                             .inner_margin(Margin::symmetric(8, 4))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
+                                    if icon_theme != vivivi_app::config::IconTheme::Emoji {
+                                        let (icon_rect, icon_resp) = ui
+                                            .allocate_exact_size(Vec2::splat(14.0), Sense::click());
+                                        super::icon_renderer::paint_file_icon(
+                                            ui.painter(),
+                                            icon_rect,
+                                            file_icon_kind,
+                                            icon_theme,
+                                            &pal,
+                                            Some(file_icon),
+                                        );
+                                        if icon_resp
+                                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                            .clicked()
+                                        {
+                                            tab_to_switch = Some(idx);
+                                        }
+                                    }
                                     let btn = ui
                                         .add(
                                             egui::Label::new(
@@ -537,6 +565,10 @@ impl ViviviGuiApp {
                             }
                             if menu_ctx.item(ui, "Save", ":w") {
                                 self.core.execute_ex("w");
+                                should_close = true;
+                            }
+                            if menu_ctx.item(ui, "Save As...", "ctrl-shift-s") {
+                                self.open_save_as_dialog();
                                 should_close = true;
                             }
                             if menu_ctx.item(ui, "Recent Files", ":recent") {

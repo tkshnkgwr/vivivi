@@ -424,6 +424,7 @@ cargo run -p vivivi-gui -- -R file1.rs file2.rs
 - `:updateweb` / `:updatenotes`: Opens the GitHub release page (release notes & manual download) in the default browser.
 - `:restart` / `:restart!`: Performs an in-place binary swap (synchronizing both GUI and TUI binaries) and restarts immediately while **preserving all open tab file paths**. Unsaved buffers are protected with `E37` (use `:restart!` to force).
 - **Settings Dialog (General Tab)**: Configure check interval (every launch / 24h / weekly), prerelease channel (`alpha`/`beta`/`rc`), and skipped version reset.
+- **Enterprise Proxy TLS & Update Logs**: Uses the OS native certificate trust store (`platform-verifier`) and Windows system proxy auto-detection, and records update events to `%USERPROFILE%\.vivivi\logs\update.log` (`~/.vivivi/logs/update.log` on Unix, with 256 KiB 1-generation rotation).
 
 ### (5) LargeFile Lightweight Mode (`:largemode`, `:large`)
 - **Automatic Activation**: Automatically engages when opening files exceeding **5 MB** or **50,000 lines**, displaying a **`[LargeFile]`** badge in both TUI and GUI status bars.
@@ -460,5 +461,16 @@ cargo run -p vivivi-gui -- -R file1.rs file2.rs
   - Run `:gitadd` (`:gitstage`), `:gitunstage`, or `:gitstatus` to stage/unstage the active file or inspect repository status.
 - **GUI Files Tree Context Menu**:
   - Right-click any file row in the left `Files` panel to open `📑 Open in New Tab`, `📄 Open`, or `➕ Git Stage (git add)` (when inside a Git repository).
+
+### (11) 3-Lane Overview Ruler Scrollbar & Minimap Overlays
+- A persistent `14px` vertical scrollbar on the right edge of the GUI editor doubles as a **3-lane Overview Ruler** (supporting click/drag scrolling):
+  - **Left Lane**: Git diff hunks (green: added, blue: modified, red: deleted) or unsaved local changes.
+  - **Center Lane**: Active search hits (yellow) and Vi bookmarks/marks (cyan).
+  - **Right Lane**: LSP diagnostics (red errors rendered on top, yellow warnings, blue info/hints).
+- When the Minimap is visible, it also overlays Git diff bars + subtle row tints on its left edge and search/bookmark/LSP ticks on its right edge.
+
+### (12) "Save As..." Dialog & 9 File Icon Themes
+- **Save As Dialog**: Open via `File -> Save As...` or **`Ctrl+Shift+S`** to choose a destination path (with native OS browse button) together with **Character Encoding** (`UTF-8`, `UTF-8 (BOM)`, `Shift_JIS`, `EUC-JP`, `UTF-16LE`, `UTF-16BE`) and **Line Ending** (`LF`, `CRLF`, `CR`).
+- **9 Switchable File Icon Themes**: Open Settings (`Ctrl+,` -> "2. Appearance") or edit `appearance.gui.icon_theme` in `config.toml` to switch live (with an inline preview) between `Emoji`, `Catppuccin`, `Tabler`, `Phosphor`, `Lucide`, `Material`, `Seti`, `Symbols`, and `VSCode` across both the sidebar Files tree and the tab bar.
 
 

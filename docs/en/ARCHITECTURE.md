@@ -87,9 +87,10 @@ Houses editing assistance modes and tooling engines.
 
 ### 4.4 `moult-update`
 Standalone application-agnostic self-update crate.
-- `check.rs`: GitHub Releases API query, TTL + ETag (`If-None-Match` / `304`) caching, retries, prerelease/skip evaluation, and `semver` comparison.
+- `check.rs`: GitHub Releases API query (with OS native trust-store TLS via `platform-verifier` and Windows system proxy auto-detection), TTL + ETag (`If-None-Match` / `304`) caching, retries, prerelease/skip evaluation, and `semver` comparison.
 - `download.rs`: Cancellable streaming download, mandatory SHA-256 verification, Zip Slip protected extraction.
 - `swap.rs` / `cleanup.rs`: Install-dir write permission probe, Windows lock-free `.old` rename & swap, argument/tab-preserving restart, and retryable `.old` & staging cleanup on startup.
+- `log.rs`: Zero-dependency rotating file logger (256 KiB 1-generation `.old` rotation, wired to `%USERPROFILE%\.vivivi\logs\update.log`).
 
 ### 4.5 `vivivi-app`
 Provides the headless session layer and terminal TUI frontend.
@@ -100,7 +101,7 @@ Provides the headless session layer and terminal TUI frontend.
 
 ### 4.6 `vivivi-gui`
 Provides the native desktop GUI frontend powered by `egui` / `eframe`.
-- `app/`: Main update loop (`mod.rs`), canvas renderer (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`), input & IME protection & particles (`input.rs`), UI panels (`panels/`: `mod.rs`, `top_bar.rs`, `sidebar.rs`, `bottom_bar.rs`), modals (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `tips.rs`), 2-pane preferences dialog (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`), and asynchronous file tree (`async_tree.rs`).
+- `app/`: Main update loop (`mod.rs`), canvas renderer (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs` [including 3-lane Overview Ruler scrollbar]), input & IME protection & particles (`input.rs`), UI panels (`panels/`: `mod.rs`, `icon_renderer.rs` [9 vector icon themes], `top_bar.rs`, `sidebar.rs`, `bottom_bar.rs`), modals (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`), 2-pane preferences dialog (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`), and asynchronous file tree (`async_tree.rs`).
 - `visualize.rs`: 2D Force-Directed Graph for project dependency and freshness visualization.
 - `particles.rs`: Gravity-drop character deletion physics and 0% CPU reactive idle control.
 

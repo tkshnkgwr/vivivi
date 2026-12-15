@@ -131,6 +131,13 @@ impl App {
             return Err("スキップできる更新バージョンがありません".to_string());
         };
         let ver = rel.version.clone();
+        if let Some(log_path) = self.update_manager.config().log_path.as_deref() {
+            moult_update::append_log(
+                log_path,
+                moult_update::LogLevel::Info,
+                &format!("skip: user skipped update version={ver}"),
+            );
+        }
         self.config.general.skipped_update_version = Some(ver.clone());
         self.sync_update_config();
         #[cfg(not(test))]
@@ -199,6 +206,13 @@ impl App {
     /// TUI の `crossterm` 端末復元（RAII）など、終了前の後処理を実行してからプロセスを終了させたい場合に使用します。
     pub fn apply_update_for_graceful_restart_forced(&self, force: bool) -> Result<(), String> {
         if !force && self.has_any_unsaved_changes() {
+            if let Some(log_path) = self.update_manager.config().log_path.as_deref() {
+                moult_update::append_log(
+                    log_path,
+                    moult_update::LogLevel::Warn,
+                    "restart: blocked by E37 unsaved changes (graceful TUI restart)",
+                );
+            }
             return Err(
                 "E37: 未保存の変更があります。保存してから再起動してください（強制実行は :restart!）"
                     .to_string(),
@@ -219,9 +233,31 @@ impl App {
                     ),
                     other => format!("アップデート適用エラー: {other}"),
                 })?;
-            moult_update::spawn_new_process_with_args(&restart_args)
-                .map(|_| ())
-                .map_err(|e| format!("新プロセス起動エラー: {e}"))
+            match moult_update::spawn_new_process_with_args(&restart_args) {
+                Ok(_) => {
+                    if let Some(log_path) = self.update_manager.config().log_path.as_deref() {
+                        moult_update::append_log(
+                            log_path,
+                            moult_update::LogLevel::Info,
+                            &format!(
+                                "restart: spawned updated process (graceful, {} arg(s))",
+                                restart_args.len()
+                            ),
+                        );
+                    }
+                    Ok(())
+                }
+                Err(e) => {
+                    if let Some(log_path) = self.update_manager.config().log_path.as_deref() {
+                        moult_update::append_log(
+                            log_path,
+                            moult_update::LogLevel::Error,
+                            &format!("restart: failed to spawn updated process: {e}"),
+                        );
+                    }
+                    Err(format!("新プロセス起動エラー: {e}"))
+                }
+            }
         } else {
             Err("更新バイナリがまだ準備できていません".to_string())
         }
@@ -232,6 +268,13 @@ impl App {
     /// `force` が `false` の場合、いずれかのタブに未保存変更があると `E37` エラーでブロックします。
     pub fn apply_update_and_restart_forced(&self, force: bool) -> Result<(), String> {
         if !force && self.has_any_unsaved_changes() {
+            if let Some(log_path) = self.update_manager.config().log_path.as_deref() {
+                moult_update::append_log(
+                    log_path,
+                    moult_update::LogLevel::Warn,
+                    "restart: blocked by E37 unsaved changes",
+                );
+            }
             return Err(
                 "E37: 未保存の変更があります。保存してから再起動してください（強制実行は :restart!）"
                     .to_string(),

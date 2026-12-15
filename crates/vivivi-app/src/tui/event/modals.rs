@@ -44,11 +44,12 @@ pub(super) fn handle_primary_modals(app: &mut App, key: KeyEvent, is_esc: bool) 
             app.status_message = Some("ヘルプを閉じました".to_string());
             return true;
         }
-        let max_scroll = app.help_lines.len().saturating_sub(1);
+        let max_scroll = app.effective_help_max_scroll();
         match key.code {
             KeyCode::Char('m') | KeyCode::Char('M') => {
                 app.help_markdown_preview = !app.help_markdown_preview;
                 app.help_scroll = 0;
+                app.help_max_scroll = None;
                 app.status_message = Some(if app.help_markdown_preview {
                     "ヘルプ表示: Markdown プレビュー".to_string()
                 } else {

@@ -163,12 +163,14 @@ impl ViviviGuiApp {
                     self.render_hex_editor(ui, available_rect);
                     return;
                 }
+                let scrollbar_width = super::canvas::minimap::VERTICAL_SCROLLBAR_WIDTH;
                 let minimap_width = if self.minimap_open && !self.core.is_large_file_mode {
                     self.minimap_width
                 } else {
                     0.0
                 };
-                let editor_width = (available_rect.width() - minimap_width).max(100.0);
+                let editor_width =
+                    (available_rect.width() - minimap_width - scrollbar_width).max(100.0);
 
                 // エディタ描画前に最新のバッファ状態に基づきガター変更マーカー（Diffキャッシュ）を更新
                 self.core.update_change_markers();
@@ -185,8 +187,16 @@ impl ViviviGuiApp {
                 } else {
                     None
                 };
+                let scrollbar_x = minimap_rect_opt
+                    .map(|r| r.max.x)
+                    .unwrap_or(editor_rect.max.x);
+                let scrollbar_rect = Rect::from_min_size(
+                    Pos2::new(scrollbar_x, available_rect.min.y),
+                    Vec2::new(scrollbar_width, available_rect.height()),
+                );
                 self.last_editor_rect = Some(editor_rect);
                 self.last_minimap_rect = minimap_rect_opt;
+                self.last_scrollbar_rect = Some(scrollbar_rect);
 
                 // 等幅フォントメトリクスの算出（glyph_width と実レイアウト幅の大きい方を採用）
                 let font_id = FontId::monospace(self.font_size);
@@ -325,7 +335,8 @@ impl ViviviGuiApp {
                     && self.core.lsp_hover_text.is_none()
                     && !self.core.lsp_show_diagnostics_panel
                     && (ui.rect_contains_pointer(editor_rect)
-                        || minimap_rect_opt.is_some_and(|mr| ui.rect_contains_pointer(mr)))
+                        || minimap_rect_opt.is_some_and(|mr| ui.rect_contains_pointer(mr))
+                        || ui.rect_contains_pointer(scrollbar_rect))
                 {
                     let pointer_pos =
                         ui.input(|i| i.pointer.hover_pos().or(i.pointer.latest_pos()));
@@ -546,6 +557,26 @@ impl ViviviGuiApp {
                             padding,
                             line_height,
                             minimap_width,
+                            pal: &pal,
+                        },
+                    );
+                    if self.core.scroll != prev_scroll || self.core.cursor.pos != prev_cursor_pos {
+                        ctx.request_repaint();
+                    }
+                }
+
+                // --- 右端縦スクロールバー（Git 差分 Overview Ruler 兼務） ---
+                {
+                    let prev_scroll = self.core.scroll;
+                    let prev_cursor_pos = self.core.cursor.pos;
+                    self.render_vertical_scrollbar(
+                        ui,
+                        &super::canvas::minimap::ScrollbarRenderArgs {
+                            scrollbar_rect,
+                            editor_height: editor_rect.height(),
+                            window_rects: &window_rects,
+                            padding,
+                            line_height,
                             pal: &pal,
                         },
                     );

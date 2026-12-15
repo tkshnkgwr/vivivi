@@ -36,6 +36,8 @@ pub struct UpdateConfig {
     pub skipped_version: Option<String>,
     /// 一時的なネットワーク失敗時の最大リトライ回数 (デフォルト: 2)
     pub max_retries: u32,
+    /// アップデート処理ログの出力先ファイルパス (未指定時はログ出力なし)
+    pub log_path: Option<PathBuf>,
 }
 
 impl UpdateConfig {
@@ -60,6 +62,7 @@ impl UpdateConfig {
             include_prerelease: false,
             skipped_version: None,
             max_retries: 2,
+            log_path: None,
         }
     }
 
@@ -114,6 +117,12 @@ impl UpdateConfig {
     /// 一時的ネットワーク失敗時の最大リトライ回数を設定します
     pub fn with_max_retries(mut self, retries: u32) -> Self {
         self.max_retries = retries;
+        self
+    }
+
+    /// アップデート処理ログの出力先ファイルパスを設定します
+    pub fn with_log_path(mut self, path: impl Into<PathBuf>) -> Self {
+        self.log_path = Some(path.into());
         self
     }
 }

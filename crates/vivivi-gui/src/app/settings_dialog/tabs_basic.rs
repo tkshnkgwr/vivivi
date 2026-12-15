@@ -462,7 +462,78 @@ impl ViviviGuiApp {
                         .text("px"),
                     );
                     ui.end_row();
+
+                    Self::nowrap_label(ui, "ファイルアイコンテーマ:");
+                    {
+                        let current_icon_theme =
+                            &mut self.settings_dialog.draft_config.appearance.gui.icon_theme;
+                        egui::ComboBox::from_id_salt("settings_icon_theme_combo")
+                            .selected_text(current_icon_theme.label())
+                            .width(240.0)
+                            .show_ui(ui, |ui| {
+                                for theme in vivivi_app::config::IconTheme::ALL {
+                                    ui.selectable_value(current_icon_theme, theme, theme.label());
+                                }
+                            });
+                    }
+                    ui.end_row();
                 });
+
+            // 選択中アイコンテーマの実機ライブプレビュー
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new("プレビュー:")
+                        .small()
+                        .color(pal.fg_dimmed),
+                );
+                let preview_theme = self.settings_dialog.draft_config.appearance.gui.icon_theme;
+                for (kind, label, emoji) in [
+                    (
+                        crate::app::panels::icon_renderer::FileIconKind::FolderOpen,
+                        "src/",
+                        "📂",
+                    ),
+                    (
+                        crate::app::panels::icon_renderer::FileIconKind::Rust,
+                        "main.rs",
+                        "🦀",
+                    ),
+                    (
+                        crate::app::panels::icon_renderer::FileIconKind::Toml,
+                        "Cargo.toml",
+                        "📦",
+                    ),
+                    (
+                        crate::app::panels::icon_renderer::FileIconKind::Markdown,
+                        "README.md",
+                        "📝",
+                    ),
+                    (
+                        crate::app::panels::icon_renderer::FileIconKind::Json,
+                        "config.json",
+                        "📋",
+                    ),
+                    (
+                        crate::app::panels::icon_renderer::FileIconKind::Git,
+                        ".gitignore",
+                        "🔀",
+                    ),
+                ] {
+                    let (icon_rect, _) =
+                        ui.allocate_exact_size(egui::Vec2::splat(15.0), egui::Sense::hover());
+                    crate::app::panels::icon_renderer::paint_file_icon(
+                        ui.painter(),
+                        icon_rect,
+                        kind,
+                        preview_theme,
+                        &pal,
+                        Some(emoji),
+                    );
+                    ui.label(egui::RichText::new(label).small().color(pal.fg_text));
+                    ui.add_space(4.0);
+                }
+            });
 
             ui.add_space(5.0);
             ui.checkbox(

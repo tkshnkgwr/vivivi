@@ -164,6 +164,8 @@ pub struct App {
     pub help_title: String,
     pub help_lines: Vec<String>,
     pub help_scroll: usize,
+    /// 描画エンジン（GUI ScrollArea 等）が実測したヘルプ／Markdownプレビューの最大スクロール行数
+    pub help_max_scroll: Option<usize>,
     /// ヘルプを Markdown プレビュー形式で描画するか（`false` で生 Markdown 表示）
     pub help_markdown_preview: bool,
 
@@ -476,7 +478,8 @@ impl App {
             ("vivivi.exe".to_string(), "vivivi-gui.exe".to_string())
         };
 
-        let update_config = moult_update::UpdateConfig::new(
+        #[allow(unused_mut)]
+        let mut update_config = moult_update::UpdateConfig::new(
             "tkshnkgwr",
             "vivivi",
             env!("CARGO_PKG_VERSION"),
@@ -492,6 +495,12 @@ impl App {
         )
         .with_include_prerelease(config.general.update_prerelease)
         .with_skipped_version(config.general.skipped_update_version.clone());
+
+        #[cfg(not(test))]
+        {
+            update_config =
+                update_config.with_log_path(crate::panic_log::default_log_dir().join("update.log"));
+        }
 
         let update_manager = std::sync::Arc::new(moult_update::UpdateManager::new(update_config));
         let update_target = std::sync::Arc::new(std::sync::Mutex::new(None));
@@ -607,6 +616,7 @@ impl App {
             help_title: String::new(),
             help_lines: Vec::new(),
             help_scroll: 0,
+            help_max_scroll: None,
             help_markdown_preview: true,
 
             show_preview: false,

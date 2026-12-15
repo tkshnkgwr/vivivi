@@ -4,7 +4,10 @@ mod git_hunk;
 mod help_preview;
 mod history_filer;
 mod lsp_cmd;
+mod save_as;
 mod tips;
+
+pub use save_as::SaveAsDialogState;
 
 use eframe::egui;
 
@@ -25,6 +28,7 @@ impl ViviviGuiApp {
             || self.core.lsp_hover_text.is_some()
             || self.core.lsp_show_diagnostics_panel
             || self.core.show_git_hunk_popup
+            || self.save_as_dialog.open
             || self.settings_dialog.is_open
     }
 
@@ -51,6 +55,8 @@ impl ViviviGuiApp {
         if self.core.show_tips_dialog {
             self.core.close_tips_dialog();
         }
+        self.save_as_dialog.open = false;
+        self.save_as_dialog.error_message = None;
         self.settings_dialog.close();
     }
 
@@ -70,6 +76,7 @@ impl ViviviGuiApp {
         self.render_lsp_hover_modal(ctx, &pal);
         self.render_lsp_diagnostics_modal(ctx, &pal);
         self.render_git_hunk_modal(ctx, &pal);
+        self.render_save_as_modal(ctx, &pal);
         self.render_cmd_exec_modal(ctx, &pal);
     }
 }

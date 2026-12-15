@@ -175,6 +175,61 @@ impl Default for GeneralConfig {
     }
 }
 
+/// GUI サイドバー・タブバーのファイルアイコンテーマ種別（全 9 パターン）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IconTheme {
+    /// 現行の標準絵文字アイコン（互換デフォルト）
+    #[default]
+    Emoji,
+    /// Catppuccin Icons 風（パステル調・丸み・ダーク映え）
+    Catppuccin,
+    /// Tabler Icons 風（柔らか丸角線画・統一ライン）
+    Tabler,
+    /// Phosphor Duotone 風（2トーン半透明塗り・モダン）
+    Phosphor,
+    /// Lucide 風（モノクロ統一線画・Zed 標準風）
+    Lucide,
+    /// Material Icon Theme 風（鮮やか塗り潰し・高視認性）
+    Material,
+    /// Seti UI 風（VS Code 初期風シンプル＆シャープ）
+    Seti,
+    /// Symbols 風（幾何学フラット塗り・モダン）
+    Symbols,
+    /// VSCode Icons 風（王道 IDE・はっきり発色）
+    Vscode,
+}
+
+impl IconTheme {
+    /// 設定 UI のドロップダウン表示順（全 9 テーマ）。
+    pub const ALL: [Self; 9] = [
+        Self::Emoji,
+        Self::Catppuccin,
+        Self::Tabler,
+        Self::Phosphor,
+        Self::Lucide,
+        Self::Material,
+        Self::Seti,
+        Self::Symbols,
+        Self::Vscode,
+    ];
+
+    /// 設定ダイアログ用の表示名を返します。
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Emoji => "Emoji（現行・標準絵文字）",
+            Self::Catppuccin => "Catppuccin（パステル調）",
+            Self::Tabler => "Tabler（丸角線画）",
+            Self::Phosphor => "Phosphor（2トーン Duotone）",
+            Self::Lucide => "Lucide（モノクロ線画・Zed風）",
+            Self::Material => "Material（鮮やか塗り）",
+            Self::Seti => "Seti UI（シンプルシャープ）",
+            Self::Symbols => "Symbols（幾何学フラット）",
+            Self::Vscode => "VSCode（王道 IDE 風）",
+        }
+    }
+}
+
 /// GUI 固有の外観設定
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AppearanceGuiConfig {
@@ -211,6 +266,9 @@ pub struct AppearanceGuiConfig {
     /// GUI 起動時に OnePointTips（操作ヒント）ダイアログを表示するか
     #[serde(default)]
     pub show_tips_on_startup: bool,
+    /// サイドバー・タブバーのファイルアイコンテーマ（全 9 パターン）
+    #[serde(default)]
+    pub icon_theme: IconTheme,
 }
 
 impl Default for AppearanceGuiConfig {
@@ -227,6 +285,7 @@ impl Default for AppearanceGuiConfig {
             cursor_corner_radius: default_cursor_corner_radius(),
             ime_auto_restore: true,
             show_tips_on_startup: false,
+            icon_theme: IconTheme::Emoji,
         }
     }
 }

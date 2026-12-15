@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.5.0] - 2026-12-15
+
+### Added
+- **3-Lane Overview Ruler Vertical Scrollbar & Minimap Diff/Diagnostic Overlays**:
+  - Added a persistent `14px` vertical scrollbar (Overview Ruler) along the right edge of the editor with 3 non-overlapping lanes: left (Git diff / unsaved changes), center (search hits in yellow & Vi bookmarks in cyan), and right (LSP errors in red / warnings in yellow / info in blue).
+  - Overlaid Git diff bars + subtle row tints on the left edge of the Minimap and search/bookmark/LSP ticks on the right edge, backed by a revision-keyed search-hit cache.
+- **"Save As..." Modal Dialog with Encoding & Newline Selection**:
+  - Added `File -> Save As...` and `Ctrl+Shift+S` modal with native OS file browser, full `CharEncoding` dropdown (`UTF-8`, `UTF-8 (BOM)`, `Shift_JIS`, `EUC-JP`, `UTF-16LE`, `UTF-16BE`), and `NewlineType` selector (`LF`, `CRLF`, `CR`), backed by rollback-safe `App::save_file_as`.
+- **9 Switchable File Icon Themes (Zero External Dependencies)**:
+  - Added `appearance.gui.icon_theme` (`config.toml`) and a live-preview selector in Settings ("2. Appearance") supporting 9 vector/emoji themes (`Emoji`, `Catppuccin`, `Tabler`, `Phosphor`, `Lucide`, `Material`, `Seti`, `Symbols`, `VSCode`) across the sidebar Files tree and tab bar.
+- **Auto-Update Rotating File Logger (`update.log`, 256 KiB 1-Generation Rotation)**:
+  - Added a dependency-free rotating logger in `moult-update` wired to `%USERPROFILE%\.vivivi\logs\update.log` (`~/.vivivi/logs/update.log` on Unix) recording update checks, cache/304 hits, downloads, SHA-256 verification, swaps, restarts, and `.old` cleanups.
+
+### Fixed
+- **Auto-Update TLS Verification Behind Corporate Proxies / SSL Inspection**:
+  - Enabled `ureq` features `platform-verifier` (OS native trust store) and `win-system-proxy` in `moult-update`, resolving `invalid peer certificate: UnknownIssuer` errors.
+- **`:mdp` / `:help` / `:preview` Bottom-Scroll Truncation & Larger Default Window Height**:
+  - Synchronized scroll limits against measured `ScrollArea` content height (`help_max_scroll`), constrained `ScrollArea` to available height with bottom padding, centered modal default positions, and expanded default vertical height caps (`960px` for `:help`/`:mdp`, `880px` for `:preview`).
+
+---
+
 ## [1.4.0] - 2026-12-14
 
 ### Added

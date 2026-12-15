@@ -76,6 +76,8 @@ reactive_idle_sleep = true     # アイドル時CPU 0%省電力制御
 cursor_shape = "auto"          # "auto", "block", "beam", "underline"
 cursor_corner_radius = 0.0     # px (0.0 で直角)
 ime_auto_restore = true        # Normal復帰時IME自動OFF後、Insert/Replace復帰時に前回IME状態を自動復元 (Windows)
+show_tips_on_startup = false   # GUI 起動時に OnePointTips ダイアログを表示するか
+icon_theme = "emoji"           # ファイルアイコンテーマ ("emoji", "catppuccin", "tabler", "phosphor", "lucide", "material", "seti", "symbols", "vscode")
 
 # ==========================================
 # 3. 不可視文字・空白 (Invisibles)

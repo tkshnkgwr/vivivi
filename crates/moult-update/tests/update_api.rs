@@ -346,11 +346,13 @@ fn test_e2e_local_mock_server_full_update_lifecycle_with_etag() {
         }
     });
 
+    let log_path = work_dir.path().join("logs").join("update.log");
     let cfg = UpdateConfig::new("owner", "repo", "1.0.0", "vivivi-gui.exe")
         .with_pair_bin("vivivi.exe")
         .with_asset_filter("windows-x86_64")
         .with_cache_dir(&cache_dir)
-        .with_api_base_url(&base_url);
+        .with_api_base_url(&base_url)
+        .with_log_path(&log_path);
     let mgr = UpdateManager::new(cfg);
 
     // 1. 初回照会 (200 OK + ETag 保存)
@@ -423,6 +425,15 @@ fn test_e2e_local_mock_server_full_update_lifecycle_with_etag() {
 
     shutdown.store(true, Ordering::Relaxed);
     let _ = server_handle.join();
+
+    // 7. update.log に主要イベントが時系列で記録されていること
+    let log_text = std::fs::read_to_string(&log_path).expect("update.log が生成されているべき");
+    assert!(log_text.contains("check: start"));
+    assert!(log_text.contains("HTTP 304 Not Modified"));
+    assert!(log_text.contains("check: skipped version=2.0.0"));
+    assert!(log_text.contains("download: start version=2.0.0"));
+    assert!(log_text.contains("download: checksum fetched"));
+    assert!(log_text.contains("download: verified & extracted"));
 }
 
 #[test]
@@ -462,4 +473,52 @@ fn test_download_cancel_restores_update_available_status() {
     mgr.cancel_download();
     assert_eq!(mgr.status(), UpdateStatus::Idle);
     let _ = release;
+}
+
+#[test]
+#[ignore = "実ネットワーク通信を行うため手動確認時のみ実行"]
+fn test_live_github_releases_tls_connectivity() {
+    let cache_dir = tempdir().unwrap();
+    let cfg = UpdateConfig::new("tkshnkgwr", "vivivi", "0.0.1", "vivivi-gui.exe")
+        .with_cache_dir(cache_dir.path().to_path_buf());
+    let result = moult_update::check_for_update(&cfg, true)
+        .expect("OS ネイティブ証明書ストア経由で GitHub Releases API へ接続できるべき");
+    println!("Live GitHub check result: {result:?}");
+}
+
+#[test]
+fn test_log_append_and_single_generation_rotation() {
+    let dir = tempdir().unwrap();
+    let log_path = dir.path().join("nested").join("update.log");
+    let old_path = moult_update::log::rotated_log_path(&log_path);
+
+    // 改行を含むメッセージも 1 行へサニタイズされて追記されること
+    moult_update::append_log_with_limit(
+        &log_path,
+        moult_update::LogLevel::Info,
+        "first line\nsecond line",
+        1024,
+    );
+    let content1 = std::fs::read_to_string(&log_path).unwrap();
+    assert_eq!(content1.lines().count(), 1);
+    assert!(content1.contains("[INFO]"));
+    assert!(content1.contains("first line second line"));
+    assert!(!old_path.exists());
+
+    // 上限サイズ超過で 1 世代ローテーション (*.old) が発生すること
+    let payload = "x".repeat(120);
+    moult_update::append_log_with_limit(&log_path, moult_update::LogLevel::Warn, &payload, 64);
+    assert!(old_path.exists(), "ローテート後の .old が生成されるべき");
+
+    let old_content = std::fs::read_to_string(&old_path).unwrap();
+    let cur_content = std::fs::read_to_string(&log_path).unwrap();
+    assert!(old_content.contains("first line second line"));
+    assert!(cur_content.contains("[WARN]"));
+    assert!(cur_content.contains(&payload));
+
+    // タイムスタンプ変換の妥当性（1970-01-01 00:00:00Z）
+    assert_eq!(
+        moult_update::log::format_utc_timestamp(0),
+        "1970-01-01 00:00:00Z"
+    );
 }

@@ -105,6 +105,12 @@ pub struct ViviviGuiApp {
     pub last_editor_rect: Option<Rect>,
     /// 直近フレームのミニマップ描画領域（ホイールスクロール境界判定用）
     pub last_minimap_rect: Option<Rect>,
+    /// 直近フレームの右端縦スクロールバー（Overview Ruler）描画領域
+    pub last_scrollbar_rect: Option<Rect>,
+    /// Overview Ruler / Minimap 用の検索ヒット行キャッシュ
+    pub(crate) overview_search_lines: Vec<usize>,
+    /// 検索ヒット行キャッシュの整合キー `(buffer_revision, regex_pattern, highlight_visible)`
+    pub(crate) overview_search_key: (u64, String, bool),
     /// 構文ハイライト用行トークンキャッシュ（行テキストハッシュ + 言語 -> トークン列）
     pub syntax_cache: HashMap<u64, Vec<vivivi_modes::SyntaxToken>>,
     /// ウィンドウ表示状態（座標、サイズ、最大化フラグ）
@@ -113,6 +119,8 @@ pub struct ViviviGuiApp {
     pub active_theme: vivivi_app::theme::Theme,
     /// 左右2ペイン設定ダイアログ状態
     pub settings_dialog: SettingsDialogState,
+    /// 「名前を付けて保存 (Save As)」モーダルダイアログ状態
+    pub save_as_dialog: modals::SaveAsDialogState,
     /// 非同期クラウド耐障害ファイルツリー
     pub async_tree: AsyncFileTree,
     /// プロジェクト可視化グラフ (Visualize / ViVi 4)
@@ -237,10 +245,14 @@ impl ViviviGuiApp {
             minimap_cache_revision: u64::MAX,
             last_editor_rect: None,
             last_minimap_rect: None,
+            last_scrollbar_rect: None,
+            overview_search_lines: Vec::new(),
+            overview_search_key: (u64::MAX, String::new(), false),
             syntax_cache: HashMap::new(),
             window_state: crate::window_state::WindowState::default(),
             active_theme,
             settings_dialog: SettingsDialogState::new(&initial_config),
+            save_as_dialog: modals::SaveAsDialogState::default(),
             async_tree,
             visualize_graph: None,
             mouse_drag_window: None,

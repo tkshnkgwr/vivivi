@@ -636,6 +636,7 @@ impl App {
         self.help_title = loaded_path.unwrap_or_else(|| format!("ヘルプ: {topic_name}"));
         self.help_lines = text.lines().map(|s| s.to_string()).collect();
         self.help_scroll = 0;
+        self.help_max_scroll = None;
         self.show_help = true;
         self.status_message = Some(format!(
             "ヘルプを開きました (j/k:スクロール, q/Esc:閉じる): {topic_name}"
@@ -656,12 +657,30 @@ impl App {
         self.help_title = format!("Markdown Preview: {name}");
         self.help_lines = self.buffer.all_lines();
         self.help_scroll = 0;
+        self.help_max_scroll = None;
         self.help_markdown_preview = true;
         self.show_help = true;
         self.status_message = Some(
             "Markdown プレビューを開きました (m:表示切替, j/k:スクロール, q/Esc:閉じる)"
                 .to_string(),
         );
+    }
+
+    /// ヘルプ／Markdown プレビューの有効な最大スクロール行数を返します。
+    ///
+    /// GUI 描画側から実測値（[`Self::help_max_scroll`]）が報告されている場合はそれを優先し、
+    /// 未設定時（TUI 等）は Markdown プレビュー展開後の行数または生テキスト行数を返します。
+    pub fn effective_help_max_scroll(&self) -> usize {
+        if let Some(measured) = self.help_max_scroll {
+            return measured;
+        }
+        if self.help_markdown_preview {
+            crate::tui::ui::help::render_markdown_preview_lines(&self.help_lines, 80)
+                .len()
+                .saturating_sub(1)
+        } else {
+            self.help_lines.len().saturating_sub(1)
+        }
     }
 
     // --- 編集支援: 対象行範囲取得 ---
