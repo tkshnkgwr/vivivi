@@ -301,6 +301,12 @@ pub struct App {
     pub show_git_hunk_popup: bool,
     /// Hunk Diff ポップアップで選択中の Hunk インデックス
     pub active_git_hunk_idx: Option<usize>,
+
+    // --- 圧縮ファイル（ZIP アーカイブ）閲覧 ---
+    /// 現在バッファが ZIP アーカイブ一覧である場合のコンテキスト情報
+    pub archive_context: Option<vivivi_modes::ArchiveListingContext>,
+    /// 仮想バッファ（アーカイブ内エントリ閲覧等）のカスタムタイトル
+    pub virtual_title: Option<String>,
 }
 
 impl App {
@@ -558,6 +564,8 @@ impl App {
             scroll: (0, 0),
             change_tracker: change_tracker.clone(),
             is_read_only,
+            archive_context: None,
+            virtual_title: None,
         };
 
         let treesitter_revision = buffer.revision();
@@ -698,6 +706,9 @@ impl App {
             git_rx: None,
             show_git_hunk_popup: false,
             active_git_hunk_idx: None,
+
+            archive_context: None,
+            virtual_title: None,
         };
         app.refresh_outline();
         #[cfg(not(test))]

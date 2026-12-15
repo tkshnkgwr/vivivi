@@ -4,6 +4,24 @@
 
 ---
 
+## [1.7.0] - 2026-12-15
+
+### Added
+- **Markdown 印刷・PDF 出力への Mermaid SVG インライン埋め込み（`vivivi-app`）**:
+  - `print_engine.rs` に `mermaid-rs-renderer` を統合し、Markdown 文書の印刷（`:print`）および PDF 出力（`:pdf`）時に ```` ```mermaid ```` / `~~~mermaid` ブロックを白紙印刷向けライトテーマのインライン `<svg>` 図として埋め込む機能を追加（`page-break-inside: avoid`・最大幅自動フィット・空/エラー時生コードフォールバック対応）。
+- **圧縮ファイル（`.zip`）内一覧表示 ＆ 読み取り専用閲覧（Phase 1：`vivivi-modes` / `vivivi-app` / `vivivi-gui`）**:
+  - ワークスペース既存の `zip` クレートおよび `encoding_rs` を活用したアーカイブ解析モジュール（`crates/vivivi-modes/src/archive.rs`）を新設。
+  - `.zip` ファイルを拡張子＋マジックバイトで自動検知し、Vim `zip.vim` 風の読み取り専用一覧バッファ（種別・サイズ・更新日時・パス）として表示。`Enter`（TUI/GUI）またはダブルクリック（GUI）で対象エントリをメモリ展開し、文字コード自動判別＋内部拡張子に基づくシンタックスハイライト付きの新規読み取り専用タブ（`archive.zip::path/to/file`）で閲覧可能。
+  - Windows 製 ZIP の Shift-JIS (CP932) 日本語ファイル名デコード、ZIP ボム対策（展開サイズ 50 MiB / 10,000 エントリ上限）、パストラバーサル無害化、暗号化・破損 ZIP の安全エラー表示に対応。
+
+### Fixed
+- **Windows 環境での Git 差分・Hunk ジャンプ不具合および GUI 反映漏れの修正**:
+  - `vivivi_modes::git::repo_relative_slash_path()` が Windows でパスを小文字化していたために大文字を含むファイル・ディレクトリ名で `git show HEAD:<path>` 等が失敗するバグを修正（ルート比較時のみ大文字・小文字を無視し、返却パスは実ファイルの大文字・小文字を保持）。
+  - `jump_to_git_hunk_index()` および `revert_git_hunk()` でアクティブウィンドウの `cursor` / `scroll` を同期するよう修正。
+  - GUI 側でバックグラウンド Git 差分取得（`is_git_refresh_pending()`）が進行中の場合に定期再描画（`ctx.request_repaint_after`）を要求し、別フォルダ移動・ファイルクリック直後に差分が即時反映されるよう修正。
+
+---
+
 ## [1.6.0] - 2026-12-15
 
 ### Added

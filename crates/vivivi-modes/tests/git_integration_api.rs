@@ -109,11 +109,16 @@ fn test_real_git_repo_snapshot_head_stage_unstage() {
 
     let tracked = temp_dir.join("hello.txt");
     std::fs::write(&tracked, "line1\nline2\n").unwrap();
-    run_git(&["add", "hello.txt"]);
+    let mixed_dir = temp_dir.join("Docs");
+    std::fs::create_dir_all(&mixed_dir).unwrap();
+    let mixed_tracked = mixed_dir.join("README.md");
+    std::fs::write(&mixed_tracked, "# Hello\nBody\n").unwrap();
+    run_git(&["add", "hello.txt", "Docs/README.md"]);
     run_git(&["commit", "-m", "initial"]);
 
     // ファイルを変更 & 未追跡ファイル追加
     std::fs::write(&tracked, "line1\nline2_edited\nline3\n").unwrap();
+    std::fs::write(&mixed_tracked, "# Hello\nBody edited\n").unwrap();
     let untracked = temp_dir.join("new.txt");
     std::fs::write(&untracked, "brand new\n").unwrap();
 
@@ -124,6 +129,10 @@ fn test_real_git_repo_snapshot_head_stage_unstage() {
         Some(GitFileStatus::Modified)
     );
     assert_eq!(
+        snap.status_for_path(&mixed_tracked),
+        Some(GitFileStatus::Modified)
+    );
+    assert_eq!(
         snap.status_for_path(&untracked),
         Some(GitFileStatus::Untracked)
     );
@@ -131,6 +140,10 @@ fn test_real_git_repo_snapshot_head_stage_unstage() {
     let head_lines =
         fetch_head_file_lines(&snap.repo_root, &tracked).expect("HEAD の行が取得できるべき");
     assert_eq!(head_lines, vec!["line1", "line2"]);
+
+    let mixed_head_lines = fetch_head_file_lines(&snap.repo_root, &mixed_tracked)
+        .expect("大文字を含むファイルでも HEAD の行が取得できるべき");
+    assert_eq!(mixed_head_lines, vec!["# Hello", "Body"]);
 
     // ステージング & アンステージング
     stage_file(&snap.repo_root, &untracked).expect("git add に成功するべき");

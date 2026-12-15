@@ -162,10 +162,96 @@ fn print_token_color(kind: TokenType) -> Option<&'static str> {
     }
 }
 
+/// 印刷・PDF 出力用の Mermaid コード最大サイズ（異常巨大入力ガード）。
+const MAX_PRINT_MERMAID_BYTES: usize = 128 * 1024;
+
+/// 印刷・PDF 出力（白紙背景）向けの Mermaid ライトテーマでインライン SVG を生成します。
+fn render_mermaid_print_svg(code: &str) -> Option<String> {
+    let trimmed = code.trim();
+    if trimmed.is_empty() || trimmed.len() > MAX_PRINT_MERMAID_BYTES {
+        return None;
+    }
+
+    let parsed = match mermaid_rs_renderer::parse_mermaid(trimmed) {
+        Ok(p) => p,
+        Err(_) => {
+            let cleaned = trimmed
+                .replace("<br/>", "\\n")
+                .replace("<br />", "\\n")
+                .replace("<br>", "\\n");
+            mermaid_rs_renderer::parse_mermaid(&cleaned).ok()?
+        }
+    };
+
+    let mut theme = mermaid_rs_renderer::Theme::modern();
+    theme.font_family =
+        "\"PlemolJP Console\", \"BIZ UDゴシック\", \"Yu Gothic\", \"Meiryo\", sans-serif"
+            .to_string();
+    theme.font_size = 13.0;
+    theme.background = "#FFFFFF".to_string();
+    theme.primary_color = "#F6F8FA".to_string();
+    theme.secondary_color = "#EAEEF2".to_string();
+    theme.tertiary_color = "#FFFFFF".to_string();
+    theme.primary_text_color = "#1F2328".to_string();
+    theme.text_color = "#1F2328".to_string();
+    theme.primary_border_color = "#0969DA".to_string();
+    theme.line_color = "#57606A".to_string();
+    theme.edge_label_background = "#FFFFFF".to_string();
+    theme.cluster_background = "#F6F8FA".to_string();
+    theme.cluster_border = "#D0D7DE".to_string();
+
+    let config = mermaid_rs_renderer::LayoutConfig::default();
+    let layout = mermaid_rs_renderer::compute_layout(&parsed.graph, &theme, &config);
+    let svg = mermaid_rs_renderer::render_svg(&layout, &theme, &config);
+    if svg.contains("<svg") {
+        Some(svg)
+    } else {
+        None
+    }
+}
+
+/// 1 行分のコード行を印刷用 HTML `<tr>` 文字列へ整形します。
+fn format_print_code_row(
+    idx: usize,
+    line: &str,
+    language: SyntaxLang,
+    options: &PrintOptions,
+) -> String {
+    let line_no = idx + 1;
+    let line_html = if options.color_syntax && language != SyntaxLang::PlainText {
+        let tokens = tokenize_line(line, language);
+        let mut rendered = String::new();
+        for tok in tokens {
+            let seg = escape_html(&tok.text);
+            if let Some(color) = print_token_color(tok.token_type) {
+                rendered.push_str(&format!("<span style=\"color:{color}\">{seg}</span>"));
+            } else {
+                rendered.push_str(&seg);
+            }
+        }
+        if rendered.is_empty() {
+            "&nbsp;".to_string()
+        } else {
+            rendered
+        }
+    } else if line.is_empty() {
+        "&nbsp;".to_string()
+    } else {
+        escape_html(line)
+    };
+
+    if options.show_line_numbers {
+        format!("<tr><td class=\"ln\">{line_no}</td><td class=\"code\">{line_html}</td></tr>\n")
+    } else {
+        format!("<tr><td class=\"code\">{line_html}</td></tr>\n")
+    }
+}
+
 /// 印刷・PDF 出力用の自己完結型 HTML ドキュメントを生成します。
 ///
 /// `auto_print` を `true` にすると、ブラウザで開いた直後に OS ネイティブの
 /// 印刷ダイアログ（`window.print()`）を自動で呼び出します。
+/// Markdown 文書内の ```` ```mermaid ```` ブロックはインライン SVG 図として埋め込まれます。
 pub fn generate_print_html(
     content: &str,
     doc_name: &str,
@@ -187,37 +273,49 @@ pub fn generate_print_html(
         content.lines().collect()
     };
 
-    for (idx, line) in lines.iter().enumerate() {
-        let line_no = idx + 1;
-        let line_html = if options.color_syntax && language != SyntaxLang::PlainText {
-            let tokens = tokenize_line(line, language);
-            let mut rendered = String::new();
-            for tok in tokens {
-                let seg = escape_html(&tok.text);
-                if let Some(color) = print_token_color(tok.token_type) {
-                    rendered.push_str(&format!("<span style=\"color:{color}\">{seg}</span>"));
-                } else {
-                    rendered.push_str(&seg);
+    let colspan = if options.show_line_numbers { 2 } else { 1 };
+    let mut idx = 0;
+    while idx < lines.len() {
+        // Markdown 文書内の ```mermaid / ~~~mermaid フェンスブロックをインライン SVG として埋め込む
+        if language == SyntaxLang::Markdown {
+            let trimmed = lines[idx].trim_start();
+            let fence_char = if trimmed.starts_with("```") {
+                Some('`')
+            } else if trimmed.starts_with("~~~") {
+                Some('~')
+            } else {
+                None
+            };
+            if let Some(fc) = fence_char {
+                let fence_len = trimmed.chars().take_while(|&c| c == fc).count();
+                let lang_token = trimmed[fence_len..].split_whitespace().next();
+                if lang_token.is_some_and(|l| l.eq_ignore_ascii_case("mermaid")) {
+                    let mut end_idx = idx + 1;
+                    let mut closed = false;
+                    while end_idx < lines.len() {
+                        let end_trimmed = lines[end_idx].trim();
+                        if end_trimmed.len() >= fence_len && end_trimmed.chars().all(|c| c == fc) {
+                            closed = true;
+                            break;
+                        }
+                        end_idx += 1;
+                    }
+                    if closed {
+                        let block_code = lines[idx + 1..end_idx].join("\n");
+                        if let Some(svg) = render_mermaid_print_svg(&block_code) {
+                            body_rows.push_str(&format!(
+                                "<tr class=\"mermaid-row\"><td colspan=\"{colspan}\" class=\"mermaid-cell\"><div class=\"mermaid-diagram\">{svg}</div></td></tr>\n"
+                            ));
+                            idx = end_idx + 1;
+                            continue;
+                        }
+                    }
                 }
             }
-            if rendered.is_empty() {
-                "&nbsp;".to_string()
-            } else {
-                rendered
-            }
-        } else if line.is_empty() {
-            "&nbsp;".to_string()
-        } else {
-            escape_html(line)
-        };
-
-        if options.show_line_numbers {
-            body_rows.push_str(&format!(
-                "<tr><td class=\"ln\">{line_no}</td><td class=\"code\">{line_html}</td></tr>\n"
-            ));
-        } else {
-            body_rows.push_str(&format!("<tr><td class=\"code\">{line_html}</td></tr>\n"));
         }
+
+        body_rows.push_str(&format_print_code_row(idx, lines[idx], language, options));
+        idx += 1;
     }
 
     let header_block = if options.show_header {
@@ -303,6 +401,24 @@ td.code {{
     white-space: pre-wrap;
     word-break: break-all;
     vertical-align: top;
+}}
+td.mermaid-cell {{
+    padding: 10px 4px;
+}}
+.mermaid-diagram {{
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    background: #ffffff;
+    padding: 10px;
+    text-align: center;
+    break-inside: avoid;
+    page-break-inside: avoid;
+}}
+.mermaid-diagram svg {{
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
 }}
 </style>
 {auto_print_script}
@@ -468,5 +584,30 @@ mod tests {
         assert!(html.contains("こんにちは"));
         assert!(html.contains("window.print()"));
         assert!(html.contains("<span style=\"color:"));
+    }
+
+    #[test]
+    fn test_generate_print_html_embeds_mermaid_svg_and_fallbacks_on_empty() {
+        let md = "# 図解\n\n```mermaid\nflowchart LR\n  A[開始] --> B[終了]\n```\n\n```mermaid\n   \n```\n";
+        let opts = PrintOptions {
+            color_syntax: false,
+            ..PrintOptions::default()
+        };
+        let html = generate_print_html(
+            md,
+            "doc.md",
+            "2026-12-15",
+            SyntaxLang::Markdown,
+            &opts,
+            false,
+        );
+        assert!(
+            html.contains("<div class=\"mermaid-diagram\">") && html.contains("<svg"),
+            "正常な Mermaid ブロックはインライン SVG として埋め込まれるべき"
+        );
+        assert!(
+            html.contains("```mermaid"),
+            "空の Mermaid ブロックは生コードフェンスへフォールバックすべき"
+        );
     }
 }

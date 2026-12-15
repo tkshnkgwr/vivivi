@@ -20,6 +20,8 @@ impl App {
             tab.scroll = self.scroll;
             tab.change_tracker = self.change_tracker.clone();
             tab.is_read_only = self.is_read_only;
+            tab.archive_context = self.archive_context.clone();
+            tab.virtual_title = self.virtual_title.clone();
         }
     }
 
@@ -39,6 +41,8 @@ impl App {
             self.scroll = tab.scroll;
             self.change_tracker = tab.change_tracker.clone();
             self.is_read_only = tab.is_read_only;
+            self.archive_context = tab.archive_context.clone();
+            self.virtual_title = tab.virtual_title.clone();
             self.active_tab = index;
             if let Some(ref path) = self.file_path {
                 self.vi.current_file_path = path.to_string_lossy().to_string();
@@ -60,6 +64,28 @@ impl App {
     /// 新規タブを開きます (`:tabnew [file]`)。
     pub fn new_tab(&mut self, file_path: Option<PathBuf>) {
         self.sync_active_tab_state();
+
+        // ZIP アーカイブの場合は新規タブを作成してアーカイブ一覧として開く
+        if let Some(ref path) = file_path
+            && vivivi_modes::is_zip_path_and_magic(path)
+        {
+            let tab = crate::tui::tab::TabPage::new(
+                self.next_tab_id,
+                "",
+                None,
+                CharEncoding::Utf8,
+                NewlineType::default(),
+            );
+            self.next_tab_id += 1;
+            self.tabs.push(tab);
+            let new_idx = self.tabs.len() - 1;
+            self.load_tab_state(new_idx);
+            if let Err(e) = self.open_zip_archive(path.clone()) {
+                self.status_message = Some(format!("ZIP 読込エラー: {e}"));
+            }
+            self.sync_active_tab_state();
+            return;
+        }
 
         let (initial_text, enc, nl) = if let Some(ref path) = file_path {
             if path.exists() {

@@ -26,6 +26,10 @@ arboard.workspace = true
 serde.workspace = true
 toml.workspace = true
 moult-update.workspace = true
+mermaid-rs-renderer = { version = "0.3", default-features = false }
+
+[dev-dependencies]
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
 
 [[example]]
 name = "gap_buffer_demo"

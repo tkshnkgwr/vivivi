@@ -38,6 +38,10 @@ pub struct TabPage {
     pub change_tracker: ChangeTracker,
     /// 読み込み専用モード（Read-Only）かどうか
     pub is_read_only: bool,
+    /// ZIP アーカイブ一覧バッファ時のコンテキスト情報
+    pub archive_context: Option<vivivi_modes::ArchiveListingContext>,
+    /// 仮想バッファ（アーカイブ内ファイル閲覧等）のカスタム表示タイトル
+    pub virtual_title: Option<String>,
 }
 
 impl TabPage {
@@ -78,13 +82,17 @@ impl TabPage {
             scroll: (0, 0),
             change_tracker,
             is_read_only,
+            archive_context: None,
+            virtual_title: None,
         }
     }
 
     /// タブバー表示用のタイトル文字列を取得します。
     /// 読み込み専用時は先頭に `🔒 `、未保存の変更がある場合は末尾に `[+]` を付加します。
     pub fn display_title(&self) -> String {
-        let base_name = if let Some(ref path) = self.file_path {
+        let base_name = if let Some(ref title) = self.virtual_title {
+            title.clone()
+        } else if let Some(ref path) = self.file_path {
             path.file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_else(|| "[無名]".to_string())

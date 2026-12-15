@@ -547,6 +547,10 @@ pub(crate) fn handle_normal_mode(app: &mut App, key: KeyEvent) {
     }
 
     match key.code {
+        KeyCode::Enter if app.archive_context.is_some() => {
+            app.g_pending = false;
+            app.open_archive_entry_at_cursor();
+        }
         KeyCode::Insert => {
             // Vim互換: ノーマルモードで Insert キーを押すと挿入モードへ遷移
             app.g_pending = false;

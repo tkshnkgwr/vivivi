@@ -141,17 +141,26 @@ impl GitRepoSnapshot {
 
 /// パスをクロスプラットフォーム比較用に正規化します（Windows の `\\?\` 除去・小文字化）。
 pub fn normalize_git_path(path: &Path) -> PathBuf {
-    let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let s = canonical.to_string_lossy();
-    let stripped = s.strip_prefix(r"\\?\").unwrap_or(&s);
+    let clean = strip_windows_verbatim_prefix(&canonical_or_original(path));
     #[cfg(windows)]
     {
-        PathBuf::from(stripped.replace('/', "\\").to_ascii_lowercase())
+        PathBuf::from(clean.replace('/', "\\").to_ascii_lowercase())
     }
     #[cfg(not(windows))]
     {
-        PathBuf::from(stripped)
+        PathBuf::from(clean)
     }
+}
+
+/// パスを可能な限り正規化（`canonicalize`）し、失敗時は元のパスを返します。
+fn canonical_or_original(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Windows の拡張長パスプレフィックス `\\?\` を除去した文字列を返します（大文字・小文字は保持）。
+fn strip_windows_verbatim_prefix(path: &Path) -> String {
+    let s = path.to_string_lossy();
+    s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
 }
 
 /// `git` サブプロセスをコンソールウィンドウ非表示（Windows `CREATE_NO_WINDOW`）で生成します。
@@ -318,19 +327,33 @@ pub fn fetch_head_file_lines(repo_root: &Path, file_path: &Path) -> Option<Vec<S
 }
 
 /// リポジトリルートからの `/` 区切り相対パスを算出します。
+///
+/// Git の `HEAD:<path>` 指定は Windows 上でも大文字・小文字を厳密に区別するため、
+/// ルート接頭辞の照合のみ大文字・小文字を無視して行い、返却する相対パスには
+/// 実ファイルの大文字・小文字をそのまま保持します。
 pub fn repo_relative_slash_path(repo_root: &Path, file_path: &Path) -> Option<String> {
     let norm_root = normalize_git_path(repo_root);
     let norm_file = normalize_git_path(file_path);
-    let rel = norm_file.strip_prefix(&norm_root).ok()?;
-    let parts: Vec<String> = rel
+    // リポジトリ配下であることの検証（Windows ではドライブ文字・大文字小文字差を吸収）
+    let rel_norm = norm_file.strip_prefix(&norm_root).ok()?;
+    let rel_len = rel_norm.components().count();
+    if rel_len == 0 {
+        return None;
+    }
+
+    // 大文字・小文字を保持した実パスから末尾 rel_len 個のコンポーネントを抽出
+    let clean_file = PathBuf::from(strip_windows_verbatim_prefix(&canonical_or_original(
+        file_path,
+    )));
+    let all_parts: Vec<String> = clean_file
         .components()
         .map(|c| c.as_os_str().to_string_lossy().into_owned())
         .collect();
-    if parts.is_empty() {
-        None
-    } else {
-        Some(parts.join("/"))
+    if all_parts.len() < rel_len {
+        return None;
     }
+    let rel_parts = &all_parts[all_parts.len() - rel_len..];
+    Some(rel_parts.join("/"))
 }
 
 /// `HEAD` の行リストと現在のバッファ行リストから、ガター Diff・Hunk 一覧・差分サマリーを計算します。

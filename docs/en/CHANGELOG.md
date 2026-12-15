@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.7.0] - 2026-12-15
+
+### Added
+- **Inline Mermaid SVG Embedding in Markdown Print / PDF Output (`vivivi-app`)**:
+  - Integrated `mermaid-rs-renderer` into `print_engine.rs` so fenced ```` ```mermaid ```` / `~~~mermaid` blocks in Markdown documents are embedded as print-friendly light-theme inline `<svg>` diagrams in `:print` and `:pdf` HTML output (with `page-break-inside: avoid`, responsive max-width scaling, and safe raw-code fallback on empty/invalid blocks).
+- **ZIP Archive Entry Listing & Read-Only Viewer (Phase 1: `vivivi-modes` / `vivivi-app` / `vivivi-gui`)**:
+  - Added `crates/vivivi-modes/src/archive.rs` reusing the existing workspace `zip` and `encoding_rs` crates.
+  - Automatically detects `.zip` files by extension + magic bytes and opens a Vim `zip.vim`-style read-only listing buffer (type, size, timestamp, path). Pressing `Enter` (TUI/GUI) or double-clicking (GUI) extracts the selected entry in memory into a new read-only tab (`archive.zip::path/to/file`) with automatic encoding detection and syntax highlighting based on the inner file extension.
+  - Supports Shift-JIS (CP932) Japanese filenames in legacy Windows ZIPs, ZIP-bomb guards (50 MiB / 10,000 entry limits), path-traversal sanitization, and graceful error reporting for encrypted/corrupted archives.
+
+### Fixed
+- **Windows Git Diff / Hunk Navigation & GUI Refresh Fixes**:
+  - Fixed `vivivi_modes::git::repo_relative_slash_path()` lowercasing paths on Windows, which caused `git show HEAD:<path>` to fail on mixed-case file/directory names (now matches repo root case-insensitively while preserving actual on-disk casing).
+  - Synced active window `cursor` and `scroll` in `jump_to_git_hunk_index()` and `revert_git_hunk()`.
+  - Requested periodic GUI repaint (`ctx.request_repaint_after`) while background Git refreshes are pending (`is_git_refresh_pending()`), ensuring diffs appear immediately after navigating folders and opening files from the sidebar.
+
+---
+
 ## [1.6.0] - 2026-12-15
 
 ### Added

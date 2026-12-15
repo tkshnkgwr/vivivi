@@ -85,6 +85,11 @@ impl App {
         });
     }
 
+    /// バックグラウンドの Git 走査が進行中かどうかを返します。
+    pub fn is_git_refresh_pending(&self) -> bool {
+        self.git_rx.is_some()
+    }
+
     /// バックグラウンド Git 走査の完了結果をポーリングして反映します。
     ///
     /// 状態が更新された場合は `true` を返します。
@@ -219,6 +224,10 @@ impl App {
         self.cursor.pos.col = 0;
         self.clamp_cursor();
         self.scroll.0 = target_line.saturating_sub(10);
+        if let Some(win) = self.windows.get_mut(self.active_window) {
+            win.cursor = self.cursor.clone();
+            win.scroll = self.scroll;
+        }
         self.active_git_hunk_idx = Some(hunk_idx);
         self.status_message = Some(format!(
             "Git Hunk {}/{} (L{}: +{} -{})",
@@ -292,6 +301,10 @@ impl App {
         self.cursor.pos.line = hunk.start_line.min(max_line);
         self.cursor.pos.col = 0;
         self.clamp_cursor();
+        if let Some(win) = self.windows.get_mut(self.active_window) {
+            win.cursor = self.cursor.clone();
+            win.scroll = self.scroll;
+        }
         self.recompute_git_diff();
         if self.git_hunks.is_empty() {
             self.show_git_hunk_popup = false;

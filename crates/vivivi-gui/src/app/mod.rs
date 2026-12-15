@@ -499,6 +499,8 @@ impl eframe::App for ViviviGuiApp {
         // バックグラウンドの Git 状態変化およびバッファ編集に伴う Git Diff を同期
         if self.core.poll_git() {
             ctx.request_repaint();
+        } else if self.core.is_git_refresh_pending() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         self.core.sync_git_diff_if_dirty();
         if matches!(

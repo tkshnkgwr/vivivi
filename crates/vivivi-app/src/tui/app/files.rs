@@ -269,6 +269,11 @@ impl App {
         path: PathBuf,
         forced_encoding: Option<CharEncoding>,
     ) -> Result<(), std::io::Error> {
+        // ZIP アーカイブはテキストデコード前に検知し、エントリ一覧バッファとして読み取り専用で開く
+        if forced_encoding.is_none() && vivivi_modes::is_zip_path_and_magic(&path) {
+            return self.open_zip_archive(path);
+        }
+
         // 100 MB 超の既存ファイルは全量メモリ展開を避け、memmap2 高速閲覧モードで即座に開く
         if forced_encoding.is_none()
             && path.exists()
@@ -348,6 +353,8 @@ impl App {
         self.syntax_lang = SyntaxLang::from_path(&path);
         self.vi.current_file_path = path.to_string_lossy().to_string();
         self.file_path = Some(path.clone());
+        self.archive_context = None;
+        self.virtual_title = None;
         self.encoding = enc;
         self.newline = nl;
         self.cursor = TextCursor::new(0, 0);
@@ -400,6 +407,117 @@ impl App {
             )
         });
         Ok(())
+    }
+
+    /// ZIP アーカイブを読み取り専用の一覧バッファとして開きます。
+    pub fn open_zip_archive(&mut self, path: PathBuf) -> Result<(), std::io::Error> {
+        let entries = vivivi_modes::list_zip_entries(&path)
+            .map_err(|msg| std::io::Error::new(std::io::ErrorKind::InvalidData, msg))?;
+        let entry_count = entries.len();
+        let (listing, ctx) = vivivi_modes::build_archive_listing(&path, entries);
+        let first_entry_line = ctx
+            .line_to_entry
+            .iter()
+            .position(|slot| slot.is_some())
+            .unwrap_or(0);
+
+        self.buffer = TextBuffer::from_text(&listing);
+        self.is_large_file_mode = false;
+        self.set_read_only(true);
+        self.is_csv_active = false;
+        self.syntax_lang = SyntaxLang::PlainText;
+        self.vi.current_file_path = path.to_string_lossy().to_string();
+        self.file_path = Some(path.clone());
+        self.encoding = CharEncoding::Utf8;
+        self.newline = NewlineType::Lf;
+        self.cursor = TextCursor::new(first_entry_line, 0);
+        self.scroll = (0, 0);
+        if let Some(win) = self.windows.get_mut(self.active_window) {
+            win.cursor = self.cursor.clone();
+            win.scroll = self.scroll;
+        }
+        self.change_tracker = ChangeTracker::new(&[]);
+        self.change_tracker.enabled = false;
+        self.git_head_lines = None;
+        self.git_line_changes.clear();
+        self.git_hunks.clear();
+        self.git_diff_summary = vivivi_modes::GitDiffSummary::default();
+        self.git_last_revision = None;
+        self.archive_context = Some(ctx);
+        self.virtual_title = None;
+
+        self.recent_manager.add_recent(path.clone());
+        let recent_file_path = get_recent_file_path();
+        let _ = self.recent_manager.save_to_file(&recent_file_path);
+
+        self.sync_active_tab_state();
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("archive.zip");
+        self.status_message = Some(format!(
+            "📦 ZIP アーカイブを開きました: {name} ({entry_count} 件 / Enter で閲覧)"
+        ));
+        Ok(())
+    }
+
+    /// アーカイブ一覧バッファ上の現在カーソル行のエントリを読み取り専用の新規タブで開きます。
+    pub fn open_archive_entry_at_cursor(&mut self) -> bool {
+        let Some(ref ctx) = self.archive_context else {
+            return false;
+        };
+        let line = self.cursor.pos.line;
+        let Some(entry_idx) = ctx.line_to_entry.get(line).copied().flatten() else {
+            return false;
+        };
+        let Some(entry) = ctx.entries.get(entry_idx).cloned() else {
+            return false;
+        };
+        let archive_path = ctx.archive_path.clone();
+
+        if entry.is_dir {
+            self.status_message = Some(format!("📁 フォルダエントリです: {}", entry.name));
+            return true;
+        }
+
+        let bytes = match vivivi_modes::read_zip_entry_bytes(&archive_path, entry.index) {
+            Ok(b) => b,
+            Err(e) => {
+                self.status_message = Some(format!("📦 {e}"));
+                return true;
+            }
+        };
+
+        let (content, enc, nl) = vivivi_core::decode_bytes(&bytes);
+        let archive_name = archive_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("archive.zip");
+        let virtual_title = format!("{archive_name}::{}", entry.name);
+        let inner_syntax = SyntaxLang::from_path(std::path::Path::new(&entry.name));
+
+        self.sync_active_tab_state();
+        let mut tab = crate::tui::tab::TabPage::new(self.next_tab_id, &content, None, enc, nl);
+        tab.syntax_lang = inner_syntax;
+        tab.is_read_only = true;
+        tab.virtual_title = Some(virtual_title.clone());
+        self.next_tab_id += 1;
+        self.tabs.push(tab);
+        let new_idx = self.tabs.len() - 1;
+        self.load_tab_state(new_idx);
+        self.set_read_only(true);
+        self.syntax_lang = inner_syntax;
+        self.virtual_title = Some(virtual_title.clone());
+        self.reinit_treesitter();
+        self.refresh_outline();
+        self.sync_active_tab_state();
+
+        self.status_message = Some(format!(
+            "📦 [RO] {virtual_title} [{}/{}]（gt / gT で一覧へ戻る）",
+            enc.name(),
+            nl.name()
+        ));
+        true
     }
 
     /// 現在開いているファイルを、指定された文字エンコーディングで再読み込みします。

@@ -358,6 +358,15 @@ impl ViviviGuiApp {
                 return;
             }
             let target = self.resolve_pointer_position(pos, geom);
+            if self.core.archive_context.is_some() {
+                self.core.cursor.anchor = None;
+                self.core.cursor.pos = target;
+                self.core.clamp_cursor();
+                if self.core.open_archive_entry_at_cursor() {
+                    self.mouse_drag_window = None;
+                    return;
+                }
+            }
             let line_str = self.core.buffer.get_line(target.line).unwrap_or_default();
             let (w_start, w_end) = resolve_word_range(&line_str, target.col);
             self.core.cursor.anchor = Some(CursorPosition::new(target.line, w_start));

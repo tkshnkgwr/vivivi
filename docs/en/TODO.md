@@ -593,7 +593,7 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
     - Browser-less, offline millisecond rendering supporting up to 23 diagram types, automatic light/dark `GuiPalette` theming, Japanese font support reusing existing font discovery (`PlemolJP` / `BIZ UD Gothic`), and safe raw-code fallback on parse errors (`crates/vivivi-gui/src/mermaid.rs`)
     - Auto-fit display to preview width, per-block Diagram/Code toggle, and a **click-to-zoom / actual-size (100%) viewer modal** with fit/actual/custom zoom, scrolling, and isolated `Esc` close
   - **Next Phase (Future Enhancement)**:
-    - [ ] Embed generated SVG diagrams directly into Markdown Print / PDF HTML output
+    - [x] Embed generated SVG diagrams directly into Markdown Print / PDF HTML output (implemented in `print_engine.rs` with print-friendly light theme inline SVG embedding and safe raw-code fallback on syntax errors)
 
 - [ ] **Background `cargo check` / Diagnostics Integration (On Hold / Deferred)**
   - **Policy**: Deferred for now to preserve fast startup, low CPU/memory footprint, and avoid `target/` lock contention; use manual `:! cargo check` when needed
@@ -602,6 +602,21 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
 - [ ] **Integrated Terminal Pane (Under Consideration)**
   - **Evaluation**: Weigh startup speed, binary size, and maintenance cost of Windows ConPTY (`portable-pty`) + VT100 emulation against external terminals and `:!` command execution
   - **Proposed Design**: Collapsible bottom panel (e.g., toggle with `` Ctrl+` ``) with **lazy shell initialization on first open** so normal editor startup speed remains unaffected
+
+- [ ] **[On Hold] High-Resolution & Syntax-Colored MiniMap (Offscreen Texture Cache)**
+  - **Policy**: Deferred for now since the current ultra-lightweight single-color line rendering (1 line = 1 horizontal bar) is sufficient for practical use
+  - **Future Design**: Rasterize 1–2px token-colored dots into an offscreen `ColorImage` texture only when the buffer revision changes, keeping per-frame rendering cost to a single textured quad
+
+- [x] **Archive File Listing & Read-Only Viewer (`.zip` / `.tar.gz`)** (Phase 1 implemented: `vivivi_modes::archive` `.zip` magic-byte detection, Shift-JIS filename decoding, ZIP-bomb/path-traversal guards, Vim `zip.vim`-style read-only listing buffer, and `Enter`/double-click read-only tab viewing)
+  - **Phase 1 (`.zip` Entry Listing & Read-Only Viewing)**: Done
+    - Reuses the existing workspace `zip` crate to detect archives by extension + magic bytes (`PK\x03\x04`) and displays entry listings (path, size, timestamp) in a read-only buffer
+    - Extracts selected entries in memory and opens them in a read-only tab (`archive.zip::path/to/file [RO]`) with `vivivi-core` automatic encoding detection and syntax highlighting based on the inner file extension
+    - Handles Windows Shift-JIS (CP932) filenames in legacy ZIPs, enforces ZIP-bomb guards (50 MB decompressed size & 10,000 entry limits), sanitizes path traversal entries, and gracefully reports encrypted/corrupted archives
+  - **Phase 2 (Additional Formats & Extraction / Future Enhancement)**:
+    - [ ] Local extraction for selected entries or full archives, `.tar` / `.tar.gz` / `.tgz` / `.gz` support, and nested archive browsing
+
+- [ ] **Sidebar "Files" Tree Folder Context Menu ("Open Folder as Root")**
+  - **Overview**: Add a right-click context menu to folder rows in the left sidebar "Files" tab with an "Open Folder" action that sets the selected folder as the tree root directory (via `navigate_sidebar_dir` + Git repository status refresh)
 
 
 

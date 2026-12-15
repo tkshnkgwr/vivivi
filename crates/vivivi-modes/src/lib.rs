@@ -15,6 +15,7 @@
 
 pub mod abbrev;
 pub mod align;
+pub mod archive;
 pub mod calc;
 pub mod conv;
 pub mod csv;
@@ -52,6 +53,11 @@ pub mod treesitter;
 
 pub use abbrev::AbbrevManager;
 pub use align::align_lines;
+pub use archive::{
+    ArchiveEntry, ArchiveListingContext, MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_ENTRY_BYTES,
+    build_archive_listing, decode_zip_entry_name, is_zip_path_and_magic, list_zip_entries,
+    read_zip_entry_bytes, sanitize_archive_entry_name,
+};
 pub use calc::{BoxCalculationResult, calculate_box_lines, calculate_box_selection};
 pub use conv::{ConversionType, convert_text};
 pub use csv::{
