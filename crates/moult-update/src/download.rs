@@ -84,7 +84,24 @@ pub fn download_and_extract_cancellable(
 
     fs::create_dir_all(dest_dir)?;
 
+    /// ダウンロード途中の失敗や早期リターン時に未検証アーカイブを残さないための RAII ガード。
+    struct TempFileGuard {
+        path: PathBuf,
+        armed: bool,
+    }
+    impl Drop for TempFileGuard {
+        fn drop(&mut self) {
+            if self.armed {
+                let _ = fs::remove_file(&self.path);
+            }
+        }
+    }
+
     let archive_path = dest_dir.join(&asset.name);
+    let mut archive_guard = TempFileGuard {
+        path: archive_path.clone(),
+        armed: true,
+    };
     let mut file = File::create(&archive_path)?;
 
     let agent = crate::build_http_agent(120);
@@ -162,13 +179,20 @@ pub fn download_and_extract_cancellable(
     let extract_dir = dest_dir.join("extracted");
     extract_zip(&archive_path, &extract_dir)?;
 
-    // 元アーカイブの削除（ディスク容量節約）
-    let _ = fs::remove_file(&archive_path);
+    // 元アーカイブは RAII ガード（Drop）により確実に削除される
+    archive_guard.armed = true;
+    drop(archive_guard);
 
     Ok(extract_dir)
 }
 
-/// ZIP アーカイブを安全に解凍（Zip Slip 脆弱性保護）
+/// ZIP 展開時の合計最大バイト数上限（Zip Bomb 防御: 512 MiB）。
+const MAX_ZIP_EXTRACTED_BYTES: u64 = 512 * 1024 * 1024;
+
+/// ZIP 展開時の最大エントリ数上限（Zip Bomb 防御）。
+const MAX_ZIP_ENTRY_COUNT: usize = 4096;
+
+/// ZIP アーカイブを安全に解凍（Zip Slip ＆ Zip Bomb 脆弱性保護）
 pub fn extract_zip(archive_path: &Path, extract_to: &Path) -> Result<()> {
     fs::create_dir_all(extract_to)?;
 
@@ -177,8 +201,18 @@ pub fn extract_zip(archive_path: &Path, extract_to: &Path) -> Result<()> {
     let mut archive = zip::ZipArchive::new(reader)
         .map_err(|e| MoultError::Zip(format!("Failed to read zip archive: {}", e)))?;
 
+    if archive.len() > MAX_ZIP_ENTRY_COUNT {
+        return Err(MoultError::Zip(format!(
+            "Zip archive contains too many entries: {} > {}",
+            archive.len(),
+            MAX_ZIP_ENTRY_COUNT
+        )));
+    }
+
+    let mut total_extracted: u64 = 0;
+
     for i in 0..archive.len() {
-        let mut entry = archive
+        let entry = archive
             .by_index(i)
             .map_err(|e| MoultError::Zip(format!("Failed to inspect zip entry {}: {}", i, e)))?;
 
@@ -197,9 +231,20 @@ pub fn extract_zip(archive_path: &Path, extract_to: &Path) -> Result<()> {
             if let Some(parent) = out_path.parent() {
                 fs::create_dir_all(parent)?;
             }
+            let remaining = MAX_ZIP_EXTRACTED_BYTES.saturating_sub(total_extracted);
+            let mut limited = entry.take(remaining.saturating_add(1));
             let mut out_file = File::create(&out_path)?;
-            std::io::copy(&mut entry, &mut out_file)
+            let written = std::io::copy(&mut limited, &mut out_file)
                 .map_err(|e| MoultError::Zip(format!("Failed to extract {:?}: {}", out_path, e)))?;
+            total_extracted = total_extracted.saturating_add(written);
+            if total_extracted > MAX_ZIP_EXTRACTED_BYTES {
+                drop(out_file);
+                let _ = fs::remove_file(&out_path);
+                return Err(MoultError::Zip(format!(
+                    "Zip archive exceeded maximum extracted size limit ({} bytes)",
+                    MAX_ZIP_EXTRACTED_BYTES
+                )));
+            }
         }
     }
 

@@ -16,6 +16,7 @@
 pub mod app;
 pub mod fonts;
 pub mod ime_ctrl;
+pub mod mermaid;
 pub mod particles;
 pub mod shell_integration;
 pub mod theme;

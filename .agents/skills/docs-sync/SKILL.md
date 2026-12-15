@@ -57,6 +57,7 @@ rg -n "旧ファイル名や旧シンボル名" docs/ README.md README_JA.md
 - [ ] **ローカル絶対パスの環境変数化**: `C:\Users\<名前>\...` のような生パスを含めず、`%USERPROFILE%`、`$HOME`、またはリポジトリ内相対パスを使用しているか。
 - [ ] **ファイルリンク・存在確認**: 記載したファイルパスやモジュールパスが現在の `crates/` 構造に実在し、リンク切れがないか。
 - [ ] **事実ベース記述**: 実装されていない挙動や未確認の数値を推測で書かず、コード・実測に基づく正確な内容になっているか。
+- [ ] **改行コード統一（LF）**: 更新・新規作成した Markdown ファイルに CRLF が混入していないか（`.gitattributes` / `.editorconfig` 準拠）。
 
 ---
 
@@ -70,4 +71,7 @@ rg -n -i "C:\\Users\\|C:/Users/" docs/ README.md README_JA.md
 
 # 2. 削除・移動済みの旧ファイル参照が残っていないか検査
 rg -n "確認したい旧パス" docs/ README.md README_JA.md
+
+# 3. Markdown 等テキストファイルのワークツリー改行コードに CRLF が混入していないか検査
+git ls-files --eol docs/ doc/ README.md README_JA.md | rg "w/crlf"
 ```

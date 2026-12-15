@@ -4,6 +4,7 @@ mod git_hunk;
 mod help_preview;
 mod history_filer;
 mod lsp_cmd;
+mod markdown_preview;
 mod save_as;
 mod tips;
 
@@ -30,6 +31,7 @@ impl ViviviGuiApp {
             || self.core.show_git_hunk_popup
             || self.save_as_dialog.open
             || self.settings_dialog.is_open
+            || self.mermaid_cache.viewer.open
     }
 
     /// 開いているすべてのモーダルウィンドウを閉じます。
@@ -58,6 +60,7 @@ impl ViviviGuiApp {
         self.save_as_dialog.open = false;
         self.save_as_dialog.error_message = None;
         self.settings_dialog.close();
+        self.mermaid_cache.close_viewer();
     }
 
     /// 共通 `App` コアのモーダル状態（ヘルプ・印刷プレビュー・履歴・クリップボード・ファイラー等）を
@@ -78,5 +81,6 @@ impl ViviviGuiApp {
         self.render_git_hunk_modal(ctx, &pal);
         self.render_save_as_modal(ctx, &pal);
         self.render_cmd_exec_modal(ctx, &pal);
+        self.render_mermaid_viewer_modal(ctx, &pal);
     }
 }

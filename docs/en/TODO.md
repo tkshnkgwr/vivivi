@@ -586,13 +586,14 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
   - **MyMsg Integration (Always-on-Top Popup Notifications & Reminders)**: Integrate with the companion lightweight popup notification tool `MyMsg` (`egui/eframe`, always-on-top popups, `--delay`/`--interval`/`--at` timers, and OS toast notifications) to trigger build/command completion alerts or work reminders (e.g., `:notify` / `:remind`) directly from `vivivi`
   - **MyTree Integration (Enhanced Tree View)**: Reuse `MyTree`'s fast, feature-rich directory tree engine (`.gitignore` filtering, line/size summaries, structured output, etc.) for `vivivi`'s sidebar and tree views
 
-- [ ] **Mermaid Diagram Rendering in Markdown Preview (Lazy Execution, Native Painter + Optional CLI)**
+- [x] **Mermaid Diagram Rendering in Markdown Preview (Zed Approach: Pure-Rust SVG + Rasterization + Click-to-Zoom)**
   - **Zero Startup Impact**:
-    - Run lazily only when Markdown preview encounters a ```` ```mermaid ```` block, and cache rendered outputs by content hash to keep startup and editing instant
-  - **Primary Mode (Native Rust + `egui::Painter`)**:
-    - Lightweight, zero-dependency, offline renderer starting with the most common diagram types (`flowchart` / `graph` / `sequenceDiagram`)
-  - **Optional Full-Spec Mode (`mmdc` CLI Integration)**:
-    - When `mmdc` (mermaid-cli) is available on the user's system, optionally render full Mermaid syntax to PNG/SVG on a background thread with caching
+    - Lazily initialize the font database only when Markdown preview (`:mdpreview` / `:mdp`, `:help`) encounters a ```` ```mermaid ```` block, and cache textures keyed by `(code hash, theme palette, DPI scale)` with LRU eviction and a 4096px max-side safety guard
+  - **Zed Approach (`mermaid-rs-renderer` + `resvg`, Scoped to `vivivi-gui`)**:
+    - Browser-less, offline millisecond rendering supporting up to 23 diagram types, automatic light/dark `GuiPalette` theming, Japanese font support reusing existing font discovery (`PlemolJP` / `BIZ UD Gothic`), and safe raw-code fallback on parse errors (`crates/vivivi-gui/src/mermaid.rs`)
+    - Auto-fit display to preview width, per-block Diagram/Code toggle, and a **click-to-zoom / actual-size (100%) viewer modal** with fit/actual/custom zoom, scrolling, and isolated `Esc` close
+  - **Next Phase (Future Enhancement)**:
+    - [ ] Embed generated SVG diagrams directly into Markdown Print / PDF HTML output
 
 - [ ] **Background `cargo check` / Diagnostics Integration (On Hold / Deferred)**
   - **Policy**: Deferred for now to preserve fast startup, low CPU/memory footprint, and avoid `target/` lock contention; use manual `:! cargo check` when needed

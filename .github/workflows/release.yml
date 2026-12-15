@@ -49,6 +49,24 @@ jobs:
           "prerelease=$isPre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Host "Release Tag: $tag (Version: $ver, Prerelease: $isPre)"
 
+      - name: Verify tag matches workspace version
+        shell: pwsh
+        run: |
+          $tagVer = "${{ steps.meta.outputs.version }}"
+          $cargoToml = Get-Content -Raw "Cargo.toml"
+          if ($cargoToml -match '(?ms)\[workspace\.package\][^\[]*?version\s*=\s*"([^"]+)"') {
+            $workspaceVer = $Matches[1]
+          } else {
+            Write-Error "Failed to parse [workspace.package].version from Cargo.toml"
+            exit 1
+          }
+          Write-Host "Tag version      : $tagVer"
+          Write-Host "Workspace version: $workspaceVer"
+          if ($tagVer -ne $workspaceVer) {
+            Write-Error "Release tag version ($tagVer) does not match Cargo.toml [workspace.package].version ($workspaceVer)."
+            exit 1
+          }
+
       - name: Format check
         run: cargo fmt --check
 
@@ -60,6 +78,11 @@ jobs:
 
       - name: Run workspace doctests
         run: cargo test --workspace --doc
+
+      - name: Check Rustdoc (zero warnings)
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --workspace --no-deps --document-private-items
 
       - name: Build release binaries (TUI & GUI)
         run: cargo build --release --workspace

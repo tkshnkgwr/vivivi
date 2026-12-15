@@ -146,6 +146,8 @@ pub struct ViviviGuiApp {
     pub(crate) last_cmdline_cursor_rect: Option<Rect>,
     /// メニューバーのキーボード操作・ドロップダウン開閉状態
     pub(crate) menu_bar: panels::MenuBarState,
+    /// Markdown プレビュー用 Mermaid テクスチャキャッシュおよび拡大ビューア状態
+    pub(crate) mermaid_cache: crate::mermaid::MermaidCache,
 }
 
 impl ViviviGuiApp {
@@ -267,6 +269,7 @@ impl ViviviGuiApp {
             needs_theme_reapply: false,
             last_cmdline_cursor_rect: None,
             menu_bar: panels::MenuBarState::default(),
+            mermaid_cache: crate::mermaid::MermaidCache::new(),
         }
     }
 

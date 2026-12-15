@@ -7,6 +7,7 @@ mod editor_pane_pointer;
 mod helpers;
 mod hex;
 mod minimap;
+mod scrollbar;
 
 use eframe::egui;
 use egui::{Align2, Color32, CornerRadius, FontId, Frame, Pos2, Rect, Stroke, Vec2};
@@ -163,7 +164,7 @@ impl ViviviGuiApp {
                     self.render_hex_editor(ui, available_rect);
                     return;
                 }
-                let scrollbar_width = super::canvas::minimap::VERTICAL_SCROLLBAR_WIDTH;
+                let scrollbar_width = super::canvas::scrollbar::VERTICAL_SCROLLBAR_WIDTH;
                 let minimap_width = if self.minimap_open && !self.core.is_large_file_mode {
                     self.minimap_width
                 } else {
@@ -571,7 +572,7 @@ impl ViviviGuiApp {
                     let prev_cursor_pos = self.core.cursor.pos;
                     self.render_vertical_scrollbar(
                         ui,
-                        &super::canvas::minimap::ScrollbarRenderArgs {
+                        &super::canvas::scrollbar::ScrollbarRenderArgs {
                             scrollbar_rect,
                             editor_height: editor_rect.height(),
                             window_rects: &window_rects,

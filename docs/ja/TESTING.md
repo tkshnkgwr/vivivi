@@ -31,7 +31,9 @@ cargo test -j 4 --workspace --doc
 cargo test -p vivivi-core
 cargo test -p vivivi-modes
 cargo test -p vivivi-vi
+cargo test -p vivivi-app
 cargo test -p vivivi-gui
+cargo test -p moult-update
 
 # 3. テスト出力の詳細表示
 cargo test --workspace -- --nocapture

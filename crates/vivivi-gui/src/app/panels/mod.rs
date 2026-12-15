@@ -2,6 +2,7 @@
 
 mod bottom_bar;
 pub(crate) mod icon_renderer;
+mod menu_dropdown;
 mod sidebar;
 mod top_bar;
 

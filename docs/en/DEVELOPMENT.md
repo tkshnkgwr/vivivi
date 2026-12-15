@@ -7,7 +7,7 @@ This document provides guidelines for local development, workspace build command
 ## 1. Environment Setup
 
 ### Prerequisites
-- **Rust Toolchain**: Rust 1.80+ (Latest stable recommended, Edition 2024 support)
+- **Rust Toolchain**: Rust 1.85+ (Latest stable recommended, required for Edition 2024)
 - **Git**: Version control
 
 ```powershell
@@ -39,10 +39,10 @@ Summary of build and execution commands for development and production. No manua
 
 ### 2.2 TUI Edition (vivivi)
 
-| Target / Purpose              | Command                              | Characteristics & Performance                             |
-| :---------------------------- | :----------------------------------- | :-------------------------------------------------------- |
-| **Daily Dev & Debug**         | `cargo run` or `cargo run -p vivivi` | Runs terminal UI editor via Crossterm and Ratatui.        |
-| **Release Standalone Binary** | `cargo build --release`              | Outputs single executable at `target/release/vivivi.exe`. |
+| Target / Purpose              | Command                                  | Characteristics & Performance                             |
+| :---------------------------- | :--------------------------------------- | :-------------------------------------------------------- |
+| **Daily Dev & Debug**         | `cargo run` or `cargo run -p vivivi-app` | Runs terminal UI editor via Crossterm and Ratatui.        |
+| **Release Standalone Binary** | `cargo build --release`                  | Outputs single executable at `target/release/vivivi.exe`. |
 
 ---
 

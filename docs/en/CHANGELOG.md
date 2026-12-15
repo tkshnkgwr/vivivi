@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.6.0] - 2026-12-15
+
+### Added
+- **Mermaid Diagram Rendering in Markdown Preview (Zed Approach: `mermaid-rs-renderer` + `resvg` in `vivivi-gui`)**:
+  - Renders fenced ```` ```mermaid ```` blocks offline in milliseconds (up to 23 diagram types) inside `:mdpreview` (`:mdp`) and `:help` without Node.js or external browsers.
+  - Lazily initializes the font database on first diagram render (reusing existing `PlemolJP` / `BIZ UD Gothic` font discovery for Japanese labels), automatically adapts to active light/dark `GuiPalette` themes, caches textures via LRU keyed by `(code hash, palette, DPI)` with a 4096px max-side safety guard, and safely falls back to raw code on syntax errors (`crates/vivivi-gui/src/mermaid.rs`).
+  - Supports auto-fit display, per-block Diagram/Code toggle, and a **click-to-zoom / actual-size (100%) viewer modal** with fit/actual/custom zoom, scrolling, and isolated `Esc` close.
+- **CI Workflow & Release Verification Hardening**:
+  - Added `.github/workflows/ci.yml` for PR / `main` push checks (`fmt`, `clippy`, `test`, `doctest`, `rustdoc -D warnings`) and added tag-vs-`Cargo.toml` version verification plus Rustdoc verification to `.github/workflows/release.yml`.
+
+### Fixed & Hardened
+- **TUI Terminal Safety & Startup File Loading**:
+  - Fixed `usize` underflow panic on zero-width terminal resize in `tui/ui/mod.rs`.
+  - Added RAII `TerminalGuard` in `tui/mod.rs` to guarantee terminal restoration on early error exits.
+  - Unified startup first-file loading through `open_file_with_encoding` (ensuring LargeFile/mmap guards and error notifications) and deferred `.old` binary cleanup past `--help` / `--version`.
+- **Parser & Updater Hardening**:
+  - Hardened `expr_subst.rs` (`advance()` bounds safety, `NaN`/`inf` filtering, max parenthesis recursion depth of 128).
+  - Added RAII temp archive cleanup on failed downloads and Zip Bomb limits (512 MiB / 4096 entries) in `moult-update`.
+
+### Refactored & Docs
+- **GUI Module & Large Test Splitting**:
+  - Split `top_bar.rs` (`menu_dropdown.rs`), `help_preview.rs` (`markdown_preview.rs`), `minimap.rs` (`scrollbar.rs`), and `gui_settings_and_sidebar.rs` (`gui_overview_and_git.rs`).
+- **Bilingual Docs, Bundled Help & LF Normalization**:
+  - Synced `DEVELOPMENT.md`, `ARCHITECTURE.md`, `USER_GUIDE.md`, `MANUAL_TEST_GUIDE.md`, `TESTING.md`, and `doc/help/index.md`, and normalized 50 CRLF worktree files to LF.
+
+---
+
 ## [1.5.0] - 2026-12-15
 
 ### Added

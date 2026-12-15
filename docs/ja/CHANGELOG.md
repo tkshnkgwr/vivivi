@@ -4,6 +4,33 @@
 
 ---
 
+## [1.6.0] - 2026-12-15
+
+### Added
+- **Markdown プレビューでの Mermaid 図描画対応（Zed 方式：`mermaid-rs-renderer` + `resvg` / `vivivi-gui`）**:
+  - `:mdpreview`（`:mdp`）および `:help` の Markdown プレビューにおいて、```` ```mermaid ```` コードブロックを外部ブラウザや Node.js 不要・完全オフラインで数ミリ秒描画（最大 23 図種対応）。
+  - フォント DB を初回 Mermaid 描画時にのみ遅延初期化（既存 PlemolJP / BIZ UDゴシック探索を流用して日本語ラベル対応）、`GuiPalette` のダーク／ライト配色自動追従、`(コードハッシュ, テーマ配色, DPI)` キーの LRU テクスチャキャッシュ（長辺上限 4096px ガード付き）、構文エラー時の生コード安全フォールバックを実装（`crates/vivivi-gui/src/mermaid.rs`）。
+  - プレビュー幅への自動フィット表示に加え、ブロック単位の「図 / コード」切替および **図クリックでの拡大・原寸（100%）表示モーダル**（フィット / 原寸 / 任意倍率ズーム / スクロール / `Esc` 単独クローズ）を追加。
+- **PR / `main` push 向け CI ワークフロー新設 ＆ リリース検証強化**:
+  - `.github/workflows/ci.yml` を追加し、`fmt` / `clippy` / `test` / `doctest` / `rustdoc (-D warnings)` を自動検証。`.github/workflows/release.yml` にタグと `Cargo.toml` バージョン一致検証・RustDoc 警告ゼロ検証を追加。
+
+### Fixed & Hardened
+- **TUI 端末安全性 ＆ 起動時ファイル読込の堅牢化**:
+  - 端末幅 0 リサイズ時の `status_area.width - 1` アンダーフローパニックを修正（`tui/ui/mod.rs`）。
+  - TUI メインループへ RAII `TerminalGuard` を導入し、エラー早期リターン時も端末（Raw モード・代替画面・カーソル）を確実に復元（`tui/mod.rs`）。
+  - 起動時第 1 引数ファイルを `open_file_with_encoding` 経路へ統一し、巨大ファイルガード適用と読み込みエラー通知を保証。`--help` / `--version` 実行時の不要な旧バイナリ掃除 I/O を回避。
+- **パーサ・アップデータの防御強化**:
+  - `expr_subst.rs` の `advance()` 境界安全化、`NaN`/`inf` 除外、括弧ネスト再帰深度上限（128）を追加。
+  - `moult-update` のダウンロード途中失敗時の一時アーカイブ自動削除（RAII）および `extract_zip` の Zip Bomb 上限（512 MiB / 4096 エントリ）を追加。
+
+### Refactored & Docs
+- **GUI 肥大モジュール・大型テストの責務分割**:
+  - `top_bar.rs` → `top_bar.rs` + `menu_dropdown.rs`、`help_preview.rs` → `help_preview.rs` + `markdown_preview.rs`、`minimap.rs` → `minimap.rs` + `scrollbar.rs`、`gui_settings_and_sidebar.rs` → `gui_settings_and_sidebar.rs` + `gui_overview_and_git.rs` へ分割。
+- **日英ドキュメント・同梱ヘルプ同期 ＆ 改行コード LF 統一**:
+  - `DEVELOPMENT.md` / `ARCHITECTURE.md` / `USER_GUIDE.md` / `MANUAL_TEST_GUIDE.md` / `TESTING.md` / `doc/help/index.md` を同期し、ワークツリーの CRLF 混入 50 ファイルを LF へ統一（`docs-sync` スキルにも CRLF 検査を追加）。
+
+---
+
 ## [1.5.0] - 2026-12-15
 
 ### Added

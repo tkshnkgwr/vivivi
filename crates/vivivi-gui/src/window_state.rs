@@ -257,6 +257,8 @@ fn get_windows_virtual_screen_bounds() -> RectBounds {
         fn GetSystemMetrics(nIndex: i32) -> i32;
     }
 
+    // SAFETY: Win32 `GetSystemMetrics` はスレッドセーフな読み取り専用 API であり、
+    // 整数定数（SM_*）のみを受け取るため不正なメモリ参照は発生しない。
     unsafe {
         let left = GetSystemMetrics(76) as f32; // SM_XVIRTUALSCREEN
         let top = GetSystemMetrics(77) as f32; // SM_YVIRTUALSCREEN

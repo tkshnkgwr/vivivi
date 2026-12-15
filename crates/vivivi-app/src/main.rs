@@ -24,10 +24,6 @@ fn main() -> anyhow::Result<()> {
     // GUI・TUI 共通のパニックログ自動保存フックを最優先で設定
     vivivi_app::panic_log::install_panic_hook("TUI");
 
-    // 前回アップデート時に残存した旧バイナリ (*.old) を自動消去
-    let update_log_path = vivivi_app::panic_log::default_log_dir().join("update.log");
-    moult_update::cleanup_old_binaries_with_log(Some(&update_log_path));
-
     let args: Vec<String> = env::args().collect();
 
     // --version / -V / -v フラグが渡された場合はバージョンを表示して終了
@@ -61,6 +57,10 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    // 前回アップデート時に残存した旧バイナリ (*.old) を自動消去（--help/--version/--demo 時は不要）
+    let update_log_path = vivivi_app::panic_log::default_log_dir().join("update.log");
+    moult_update::cleanup_old_binaries_with_log(Some(&update_log_path));
+
     // 引数から開くファイルパス一覧を取得（複数指定時は各ファイルをタブで開く）
     let file_args: Vec<PathBuf> = args
         .iter()
@@ -68,19 +68,21 @@ fn main() -> anyhow::Result<()> {
         .filter(|a| !a.starts_with('-'))
         .map(PathBuf::from)
         .collect();
-    let (initial_text, file_path, encoding, newline) = if let Some(path) = file_args.first() {
-        if path.exists() {
-            let bytes = std::fs::read(path)?;
-            let (content, enc, nl) = vivivi_core::decode_bytes(&bytes);
-            (content, Some(path.clone()), enc, nl)
-        } else {
-            (
-                String::new(),
-                Some(path.clone()),
-                CharEncoding::Utf8,
-                NewlineType::default(),
-            )
+
+    let force_readonly = args.iter().skip(1).any(|a| a == "-R" || a == "--readonly");
+    let mut app = if let Some(path) = file_args.first() {
+        let mut a = App::new(
+            "",
+            Some(path.clone()),
+            CharEncoding::Utf8,
+            NewlineType::default(),
+        );
+        if path.exists()
+            && let Err(err) = a.open_file_with_encoding(path.clone(), None)
+        {
+            a.status_message = Some(format!("ファイル読込エラー: {err}"));
         }
+        a
     } else {
         let welcome = "=== vivivi: OpenViVi reconstructed in Rust ===\n\n\
             * Vi基本操作: h,j,k,l (移動), i (挿入), Esc (ノーマル), :w (保存), :q (終了)\n\
@@ -89,16 +91,8 @@ fn main() -> anyhow::Result<()> {
             * CSVモード: csv/tsvファイルを開くと自動整列ビューが有効化されます\n\
             * 文字コード/改行: UTF-8, Shift_JIS, EUC-JP / CRLF, LF 自動判別\n\n\
             編集を開始するには 'i' を押してください。";
-        (
-            welcome.to_string(),
-            None,
-            CharEncoding::Utf8,
-            NewlineType::Lf,
-        )
+        App::new(welcome, None, CharEncoding::Utf8, NewlineType::Lf)
     };
-
-    let force_readonly = args.iter().skip(1).any(|a| a == "-R" || a == "--readonly");
-    let mut app = App::new(&initial_text, file_path, encoding, newline);
     if force_readonly {
         app.set_read_only(true);
     }

@@ -18,10 +18,6 @@ fn main() -> eframe::Result {
     // GUI・TUI 共通のパニックログ自動保存フックを最優先で設定（windows_subsystem での無言終了対策）
     vivivi_app::panic_log::install_panic_hook("GUI");
 
-    // 前回アップデート時に残存した旧バイナリ (*.old) を自動消去
-    let update_log_path = vivivi_app::panic_log::default_log_dir().join("update.log");
-    moult_update::cleanup_old_binaries_with_log(Some(&update_log_path));
-
     // コマンドライン引数から開くファイルパスを取得
     let args: Vec<String> = std::env::args().collect();
     if args
@@ -44,6 +40,10 @@ fn main() -> eframe::Result {
         );
         return Ok(());
     }
+    // 前回アップデート時に残存した旧バイナリ (*.old) を自動消去（--help/--version 時は不要）
+    let update_log_path = vivivi_app::panic_log::default_log_dir().join("update.log");
+    moult_update::cleanup_old_binaries_with_log(Some(&update_log_path));
+
     let raw_path_args: Vec<PathBuf> = args
         .iter()
         .skip(1)
@@ -53,34 +53,18 @@ fn main() -> eframe::Result {
     let initial_folder_opt: Option<PathBuf> = raw_path_args.iter().find(|p| p.is_dir()).cloned();
     let file_args: Vec<PathBuf> = raw_path_args.into_iter().filter(|p| !p.is_dir()).collect();
 
-    let (initial_text, file_path_opt, encoding, newline) = if let Some(path) = file_args.first() {
-        if path.is_file() {
-            match std::fs::read(path) {
-                Ok(bytes) => {
-                    let (decoded_text, enc, nl) = vivivi_core::encoding::decode_bytes(&bytes);
-                    (decoded_text, Some(path.clone()), enc, nl)
-                }
-                Err(_) => (
-                    String::new(),
-                    Some(path.clone()),
-                    CharEncoding::Utf8,
-                    NewlineType::Lf,
-                ),
-            }
-        } else {
-            (
-                String::new(),
-                Some(path.clone()),
-                CharEncoding::Utf8,
-                NewlineType::Lf,
-            )
-        }
-    } else {
-        (String::new(), None, CharEncoding::Utf8, NewlineType::Lf)
-    };
-
     let force_readonly = args.iter().skip(1).any(|a| a == "-R" || a == "--readonly");
-    let mut core_app = App::new(&initial_text, file_path_opt, encoding, newline);
+    let mut core_app = if let Some(path) = file_args.first() {
+        let mut a = App::new("", Some(path.clone()), CharEncoding::Utf8, NewlineType::Lf);
+        if path.is_file()
+            && let Err(err) = a.open_file_with_encoding(path.clone(), None)
+        {
+            a.status_message = Some(format!("ファイル読込エラー: {err}"));
+        }
+        a
+    } else {
+        App::new("", None, CharEncoding::Utf8, NewlineType::Lf)
+    };
     if force_readonly {
         core_app.set_read_only(true);
     }

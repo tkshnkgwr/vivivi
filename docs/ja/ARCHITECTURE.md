@@ -66,6 +66,9 @@ graph TD
 - `cursor.rs`: バッファ内座標（行・列・オフセット）追跡。
 - `paren.rs`: `()`, `{}`, `[]`, `<>` の文字列・コメントスキップ対応括弧探索。
 - `swap.rs`: クラッシュリカバリ用スワップファイル（`.swp`）生成・復元。
+- `line_mgr.rs`: 行管理メタデータ（ブックマーク・折りたたみ・行長管理）。
+- `mmap_buffer.rs`: `memmap2` による超大容量ファイル（100MB〜1GB超）向け読み取り専用メモリマップドバッファ。
+- `search.rs`: テキスト検索オプション（大小文字無視・正規表現・単語単位）およびマッチ結果モデル。
 
 ### 4.2 `vivivi-vi`
 Vi/VimおよびViVi互換のモード状態遷移とコマンドパース、exコマンドディスパッチを担当します。
@@ -78,7 +81,7 @@ Vi/VimおよびViVi互換のモード状態遷移とコマンドパース、ex�
 ViVi特有のキラー編集支援機能およびモダンツール機能エンジン群を提供します。
 - `hex.rs`: 16進ダンプ＋ASCII並行表示によるバイナリ直接編集エンジン（`HexDocument`, `HexCursor`, ニブル編集, Undo/Redo, バイト検索）。
 - `lsp/`: LSP v3.17 クライアント基盤（`protocol.rs` JSON-RPC 2.0 / Content-Length, `client.rs` バックグラウンド stdio 通信, `manager.rs` 診断・ホバー・定義・補完管理）。
-- `treesitter.rs`: `tree-sitter` 抽象構文木（AST）解析（18言語対応: Rust / C・C++ / Python / JS・TS / JSON / Markdown / SQL / PL・SQL / Java / HTML / Bash / Go / Ruby / TOML / PowerShell / YAML / XML / Batch）、行トークン抽出、スマート選択拡大/縮小（`AstSelectionRange`）、自動差分インクリメンタルパース（`parse_incremental`）。
+- `treesitter/`: `tree-sitter` 抽象構文木（AST）解析（18言語対応: Rust / C・C++ / Python / JS・TS / JSON / Markdown / SQL / PL・SQL / Java / HTML / Bash / Go / Ruby / TOML / PowerShell / YAML / XML / Batch）、行トークン抽出、スマート選択拡大/縮小（`AstSelectionRange`）、自動差分インクリメンタルパース（`parse_incremental`）。
 - `trim.rs`: 半角・タブ・全角スペース対応のゼロコピー行末空白トリミング。
 - `diff.rs` / `difflog.rs`: LCSアルゴリズムに基づくUnified Diff生成と `.difflog` 世代バックアップ。
 - `git.rs`: `git` CLI ベースの非同期リポジトリスナップショット・`HEAD` 基準行差分・Hunk ナビゲーション・Revert/Stage エンジン。
@@ -101,9 +104,15 @@ ViVi特有のキラー編集支援機能およびモダンツール機能エン�
 
 ### 4.6 `vivivi-gui`
 `egui` / `eframe` によるネイティブ・デスクトップ GUI フロントエンドを担当します。
-- `app/`: メインループ (`mod.rs`)、キャンバス描画 (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs` [3レーン Overview Ruler 縦スクロールバー兼務])、入力・IME 保護・パーティクル発火 (`input.rs`)、UI ペイン (`panels/`: `mod.rs`, `icon_renderer.rs` [9種ベクターアイコン], `top_bar.rs`, `sidebar.rs`, `bottom_bar.rs`)、モーダル (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`)、2ペイン設定ダイアログ (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`)、非同期クラウド耐障害ツリー (`async_tree.rs`)。
+- `app/`: メインループ (`mod.rs`)、キャンバス描画 (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`, `scrollbar.rs` [3レーン Overview Ruler 縦スクロールバー])、入力・IME 保護・パーティクル発火 (`input.rs`)、UI ペイン (`panels/`: `mod.rs`, `icon_renderer.rs` [9種ベクターアイコン], `top_bar.rs`, `menu_dropdown.rs`, `sidebar.rs`, `bottom_bar.rs`)、モーダル (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `markdown_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`)、2ペイン設定ダイアログ (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`)、非同期クラウド耐障害ツリー (`async_tree.rs`)。
+- `mermaid.rs`: `mermaid-rs-renderer` + `resvg` による純粋 Rust Mermaid 図 SVG 生成・ラスタライズ・フォント遅延初期化・LRU テクスチャキャッシュおよび拡大ビューア状態管理。
 - `visualize.rs`: 2D 力学モデル（Force-Directed Graph）によるプロジェクト可視化グラフ。
 - `particles.rs`: 削除文字の物理重力落下アニメーションと 0% CPU アイドル制御。
+- `fonts.rs`: `PlemolJP` 最優先のフォント自動探索・等幅／プロポーショナル登録。
+- `ime_ctrl.rs`: Windows IME ON/OFF 状態の取得・Normal 遷移時の自動 OFF／Insert 復帰時の復元制御。
+- `shell_integration.rs`: ユーザー領域（UAC 不要）での Windows エクスプローラー右クリック「Vivivi で開く」＆「送る (SendTo)」連携。
+- `theme.rs`: `vivivi-app` 共通テーマから `egui::Visuals` への動的変換・統一角丸スタイル構築。
+- `window_state.rs`: ウィンドウ座標・サイズ・最大化状態の永続化とマルチモニタ画面外ガード付き復元。
 
 ---
 

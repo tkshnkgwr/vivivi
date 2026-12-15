@@ -97,10 +97,28 @@ pub fn run(mut app: App) -> anyhow::Result<()> {
         );
     });
 
-    // 2. ターミナルの初期化
+    // 2. ターミナルの初期化（RAII ガードによりエラー早期リターン時も確実に端末を復元する）
+    struct TerminalGuard;
+    impl Drop for TerminalGuard {
+        fn drop(&mut self) {
+            let _ = disable_raw_mode();
+            let _ = execute!(
+                stdout(),
+                DisableBracketedPaste,
+                EndSynchronizedUpdate,
+                LeaveAlternateScreen,
+                crossterm::cursor::SetCursorStyle::DefaultUserShape,
+                crossterm::cursor::Show
+            );
+            crate::panic_log::clear_crash_dump_snapshot();
+            crate::panic_log::clear_panic_cleanup();
+        }
+    }
+
     enable_raw_mode()?;
     let mut stdout = stdout();
     execute!(stdout, EnterAlternateScreen, EnableBracketedPaste)?;
+    let _terminal_guard = TerminalGuard;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
@@ -198,18 +216,9 @@ pub fn run(mut app: App) -> anyhow::Result<()> {
         }
     }
 
-    // 4. ターミナルの復元（カーソル形状も標準に戻す）
-    disable_raw_mode()?;
-    execute!(
-        terminal.backend_mut(),
-        DisableBracketedPaste,
-        EndSynchronizedUpdate,
-        LeaveAlternateScreen,
-        crossterm::cursor::SetCursorStyle::DefaultUserShape
-    )?;
-    terminal.show_cursor()?;
-    crate::panic_log::clear_crash_dump_snapshot();
-    crate::panic_log::clear_panic_cleanup();
+    // 4. ターミナルの復元は `_terminal_guard` の Drop に加えて明示的にも実行する
+    let _ = terminal.show_cursor();
+    drop(_terminal_guard);
 
     Ok(())
 }

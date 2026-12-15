@@ -432,9 +432,10 @@ cargo run -p vivivi-gui -- -R file1.rs file2.rs
 - **Incremental CSV Column Widths**: Samples only the first 1,000 lines initially and expands column widths incrementally for edited and visible lines.
 - **Manual Toggle**: Run `:largemode` (or `:large`) at any time to toggle manually.
 
-### (6) Help Viewer Markdown Preview & Raw Toggle
-- Both **TUI and GUI** help viewers (`:help [topic]` / `F1`) render Markdown in rich preview mode (headings, bordered/striped tables, code blocks, bold text, and inline code).
-- Press **`m`** (or use the `📖 プレビュー` / `📝 生Markdown` buttons in the GUI help bar) to toggle between rendered preview and raw Markdown text.
+### (6) Markdown Preview (`:mdpreview` / `:help`) & Mermaid Diagrams
+- Both **TUI and GUI** previews (`:help [topic]` / `F1` and `:mdpreview` / `:mdp` / GUI `View -> Markdown Preview`) render Markdown in rich preview mode (headings, bordered/striped tables, code blocks, bold text, and inline code).
+- Press **`m`** (or use the `📖 プレビュー` / `📝 生Markdown` buttons in the GUI bar) to toggle between rendered preview and raw Markdown text.
+- **Mermaid Diagram Rendering (GUI)**: Fenced ```` ```mermaid ```` blocks render offline with pure Rust (`mermaid-rs-renderer` + `resvg`) matching the active theme palette. Each diagram provides a per-block Diagram/Code toggle, and **clicking a diagram (or its zoom button) opens a dedicated viewer modal supporting actual size (100%), fit-to-window, custom zoom (`+`/`-`/`0`/`f`), and scrolling** (`Esc`/`q` closes only the zoom modal).
 
 ### (7) Aggregate Crash Dump (`vivicrsh.out` / `:crashdump`)
 - On unexpected crashes, all open unsaved tabs are aggregated into `%USERPROFILE%\.vivivi\logs\vivicrsh.out` using the ViVi 4-compatible `■ <path or [無名]>` header plus tab-indented body format.

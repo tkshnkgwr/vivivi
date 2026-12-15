@@ -293,7 +293,16 @@ impl<'a> Lexer<'a> {
 pub struct ExprParser<'a> {
     tokens: Vec<Token>,
     pos: usize,
+    depth: usize,
     context: &'a mut ExprContext,
+}
+
+/// 括弧ネスト等の最大再帰評価深度（スタックオーバーフロー防止）。
+const MAX_EXPR_RECURSION_DEPTH: usize = 128;
+
+/// 文字列を有限の浮動小数点数へ安全にパースします（`NaN`/`inf` を除外）。
+fn parse_finite_f64(s: &str) -> Option<f64> {
+    s.parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
 impl<'a> ExprParser<'a> {
@@ -325,6 +334,7 @@ impl<'a> ExprParser<'a> {
         Ok(Self {
             tokens,
             pos: 0,
+            depth: 0,
             context,
         })
     }
@@ -334,10 +344,11 @@ impl<'a> ExprParser<'a> {
     }
 
     fn advance(&mut self) -> &Token {
-        if self.pos < self.tokens.len() - 1 {
+        let idx = self.pos;
+        if self.pos + 1 < self.tokens.len() {
             self.pos += 1;
         }
-        &self.tokens[self.pos - 1]
+        &self.tokens[idx]
     }
 
     /// 式を評価して結果値（[`ExprValue`]）を返します。
@@ -388,21 +399,23 @@ impl<'a> ExprParser<'a> {
                             left = ExprValue::Number(a + b);
                         }
                         (ExprValue::String(s), ExprValue::Number(_)) => {
-                            if let (Ok(a), Some(b)) = (s.parse::<f64>(), right.as_number()) {
+                            if let (Some(a), Some(b)) = (parse_finite_f64(s), right.as_number()) {
                                 left = ExprValue::Number(a + b);
                                 continue;
                             }
                             left = ExprValue::String(format!("{}{}", s, right.to_display_string()));
                         }
                         (ExprValue::Number(_), ExprValue::String(s)) => {
-                            if let (Some(a), Ok(b)) = (left.as_number(), s.parse::<f64>()) {
+                            if let (Some(a), Some(b)) = (left.as_number(), parse_finite_f64(s)) {
                                 left = ExprValue::Number(a + b);
                                 continue;
                             }
                             left = ExprValue::String(format!("{}{}", left.to_display_string(), s));
                         }
                         (ExprValue::String(a), ExprValue::String(b)) => {
-                            if let (Ok(num_a), Ok(num_b)) = (a.parse::<f64>(), b.parse::<f64>()) {
+                            if let (Some(num_a), Some(num_b)) =
+                                (parse_finite_f64(a), parse_finite_f64(b))
+                            {
                                 left = ExprValue::Number(num_a + num_b);
                             } else {
                                 left = ExprValue::String(format!("{a}{b}"));
@@ -500,8 +513,16 @@ impl<'a> ExprParser<'a> {
                     .ok_or_else(|| format!("未定義の変数です: ${name}"))
             }
             Token::LParen => {
+                if self.depth >= MAX_EXPR_RECURSION_DEPTH {
+                    return Err(format!(
+                        "括弧のネストが深すぎます（上限 {MAX_EXPR_RECURSION_DEPTH}）"
+                    ));
+                }
+                self.depth += 1;
                 self.advance(); // consume '('
-                let val = self.parse_expression()?;
+                let val_res = self.parse_expression();
+                self.depth -= 1;
+                let val = val_res?;
                 if self.current() != &Token::RParen {
                     return Err("閉じ括弧 ')' がありません".to_string());
                 }

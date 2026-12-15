@@ -48,7 +48,7 @@ fn scan_plemol_in_dir(dir: &Path, prefix_tag: &str, out: &mut Vec<(String, PathB
 }
 
 /// フォント探索候補のファイルパスを優先度順で収集します。
-fn collect_candidate_paths() -> Vec<(String, PathBuf)> {
+pub(crate) fn collect_candidate_paths() -> Vec<(String, PathBuf)> {
     let mut candidates = Vec::new();
 
     // 1. 実行ファイル同階層の fonts/ およびカレントディレクトリの fonts/

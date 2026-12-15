@@ -16,7 +16,7 @@ This document defines resource consumption targets and measured benchmarks for `
 
 ---
 
-## 2. Measured Benchmark Status (v1.4.0)
+## 2. Measured Benchmark Status (v1.6.0)
 
 | Measurement Item                | Measured Value | Status | Notes                                                                      |
 | :------------------------------ | :------------: | :----: | :------------------------------------------------------------------------- |

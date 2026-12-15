@@ -325,7 +325,11 @@ fn set_terminal_cursor(
         // Migemo 検索入力プロンプト (g/<query>) 全角文字幅を考慮して計算
         let query_w = unicode_width::UnicodeWidthStr::width(app.migemo_query.as_str());
         let prompt_len = 2 + query_w; // "g/" + query幅
-        let cursor_x = (status_area.x as usize + prompt_len).min(status_area.width as usize - 1);
+        if status_area.width == 0 {
+            return;
+        }
+        let max_x = (status_area.x as usize + status_area.width as usize).saturating_sub(1);
+        let cursor_x = (status_area.x as usize + prompt_len).min(max_x);
         frame.set_cursor_position(Position::new(cursor_x as u16, status_area.y));
         return;
     }
@@ -342,7 +346,11 @@ fn set_terminal_cursor(
         for ch in cmd_buf.chars() {
             cmd_width += unicode_width::UnicodeWidthChar::width(ch).unwrap_or(1);
         }
-        let cursor_x = (status_area.x as usize + cmd_width).min(status_area.width as usize - 1);
+        if status_area.width == 0 {
+            return;
+        }
+        let max_x = (status_area.x as usize + status_area.width as usize).saturating_sub(1);
+        let cursor_x = (status_area.x as usize + cmd_width).min(max_x);
         frame.set_cursor_position(Position::new(cursor_x as u16, status_area.y));
         return;
     }

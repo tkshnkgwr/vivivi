@@ -337,6 +337,63 @@ impl ViviviGuiApp {
             return;
         }
 
+        // Mermaid 拡大・原寸表示モーダルが開いている間は、背後のプレビューやエディタへキーを突き抜けさせない
+        if self.mermaid_cache.viewer.open {
+            for event in events {
+                match event {
+                    Event::WindowFocused(false) => {
+                        self.ime_preedit.clear();
+                        self.mouse_drag_window = None;
+                    }
+                    Event::Key {
+                        key: Key::Escape,
+                        pressed: true,
+                        ..
+                    } if self.ime_preedit.is_empty() => {
+                        self.mermaid_cache.close_viewer();
+                    }
+                    Event::Text(text) => {
+                        for ch in text.chars() {
+                            match ch {
+                                'q' | 'Q' => self.mermaid_cache.close_viewer(),
+                                '0' => {
+                                    self.mermaid_cache.viewer.zoom_mode =
+                                        crate::mermaid::MermaidZoomMode::Actual;
+                                }
+                                'f' | 'F' => {
+                                    self.mermaid_cache.viewer.zoom_mode =
+                                        crate::mermaid::MermaidZoomMode::Fit;
+                                }
+                                '+' | '=' => {
+                                    let cur = match self.mermaid_cache.viewer.zoom_mode {
+                                        crate::mermaid::MermaidZoomMode::Custom(z) => z,
+                                        _ => 1.0,
+                                    };
+                                    self.mermaid_cache.viewer.zoom_mode =
+                                        crate::mermaid::MermaidZoomMode::Custom(
+                                            (cur + 0.25).clamp(0.25, 4.0),
+                                        );
+                                }
+                                '-' => {
+                                    let cur = match self.mermaid_cache.viewer.zoom_mode {
+                                        crate::mermaid::MermaidZoomMode::Custom(z) => z,
+                                        _ => 1.0,
+                                    };
+                                    self.mermaid_cache.viewer.zoom_mode =
+                                        crate::mermaid::MermaidZoomMode::Custom(
+                                            (cur - 0.25).clamp(0.25, 4.0),
+                                        );
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            return;
+        }
+
         let is_modal_active = self.is_any_modal_open();
         let ime_was_active_at_frame_start = !self.ime_preedit.is_empty();
         let is_text_widget_modal = self.core.show_cmd_exec_dialog

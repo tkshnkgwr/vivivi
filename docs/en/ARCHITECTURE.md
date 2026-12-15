@@ -66,6 +66,9 @@ Provides fundamental data structures, transactional undo, and encoding I/O.
 - `cursor.rs`: Buffer coordinate tracking (line, column, byte offset).
 - `paren.rs`: Matching bracket search for `()`, `{}`, `[]`, `<>` skipping strings and comments.
 - `swap.rs`: Crash recovery swap file (`.swp`) checkpointing and restoration.
+- `line_mgr.rs`: Line metadata manager (bookmarks, folding, and line offset state).
+- `mmap_buffer.rs`: Read-only memory-mapped buffer (`memmap2`) for ultra-large files (100MB–1GB+).
+- `search.rs`: Text search options (case-insensitive, regex, whole-word) and match result models.
 
 ### 4.2 `vivivi-vi`
 Handles Vi/Vim/ViVi modal state transitions, key sequence parsing, and ex commands.
@@ -78,7 +81,7 @@ Handles Vi/Vim/ViVi modal state transitions, key sequence parsing, and ex comman
 Houses editing assistance modes and tooling engines.
 - `hex.rs`: Binary hex editor engine (`HexDocument`, `HexCursor`, nibble editing, Undo/Redo, byte search).
 - `lsp/`: LSP v3.17 client (`protocol.rs` JSON-RPC 2.0 / Content-Length, `client.rs` background stdio transport, `manager.rs` diagnostics, hover, definition & completion orchestration).
-- `treesitter.rs`: `tree-sitter` AST parsing (18 languages: Rust, C/C++, Python, JS/TS, JSON, Markdown, SQL, PL/SQL, Java, HTML, Bash, Go, Ruby, TOML, PowerShell, YAML, XML, Batch), line token extraction, smart selection expand/shrink (`AstSelectionRange`), automatic diff incremental parsing (`parse_incremental`).
+- `treesitter/`: `tree-sitter` AST parsing (18 languages: Rust, C/C++, Python, JS/TS, JSON, Markdown, SQL, PL/SQL, Java, HTML, Bash, Go, Ruby, TOML, PowerShell, YAML, XML, Batch), line token extraction, smart selection expand/shrink (`AstSelectionRange`), automatic diff incremental parsing (`parse_incremental`).
 - `trim.rs`: Zero-copy trailing whitespace trimming for ASCII spaces, tabs, and full-width spaces.
 - `diff.rs` / `difflog.rs`: LCS Unified Diff generation and `.difflog` revision backups.
 - `git.rs`: Zero-dependency `git` CLI async snapshot, `HEAD`-relative line diff, hunk navigation, and revert/stage engine.
@@ -101,9 +104,15 @@ Provides the headless session layer and terminal TUI frontend.
 
 ### 4.6 `vivivi-gui`
 Provides the native desktop GUI frontend powered by `egui` / `eframe`.
-- `app/`: Main update loop (`mod.rs`), canvas renderer (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs` [including 3-lane Overview Ruler scrollbar]), input & IME protection & particles (`input.rs`), UI panels (`panels/`: `mod.rs`, `icon_renderer.rs` [9 vector icon themes], `top_bar.rs`, `sidebar.rs`, `bottom_bar.rs`), modals (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`), 2-pane preferences dialog (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`), and asynchronous file tree (`async_tree.rs`).
+- `app/`: Main update loop (`mod.rs`), canvas renderer (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`, `scrollbar.rs` [3-lane Overview Ruler scrollbar]), input & IME protection & particles (`input.rs`), UI panels (`panels/`: `mod.rs`, `icon_renderer.rs` [9 vector icon themes], `top_bar.rs`, `menu_dropdown.rs`, `sidebar.rs`, `bottom_bar.rs`), modals (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `markdown_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`), 2-pane preferences dialog (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`), and asynchronous file tree (`async_tree.rs`).
+- `mermaid.rs`: Pure-Rust Mermaid diagram SVG generation (`mermaid-rs-renderer`) and `resvg` rasterization with lazy font initialization, theme-aware LRU texture caching, and click-to-zoom viewer state.
 - `visualize.rs`: 2D Force-Directed Graph for project dependency and freshness visualization.
 - `particles.rs`: Gravity-drop character deletion physics and 0% CPU reactive idle control.
+- `fonts.rs`: Automatic font discovery and registration prioritizing `PlemolJP` for monospace and proportional families.
+- `ime_ctrl.rs`: Windows IME ON/OFF state control (auto-disable on Normal mode transition and optional restore on Insert/Replace).
+- `shell_integration.rs`: UAC-free Windows Explorer integration ("Open with Vivivi" context menu and SendTo registration in user scope).
+- `theme.rs`: Dynamic conversion from shared `vivivi-app` themes to `egui::Visuals` and unified rounded styling.
+- `window_state.rs`: Window position, size, and maximize-state persistence with multi-monitor off-screen safety guards.
 
 ---
 
