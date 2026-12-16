@@ -307,6 +307,8 @@ pub struct App {
     pub archive_context: Option<vivivi_modes::ArchiveListingContext>,
     /// 仮想バッファ（アーカイブ内エントリ閲覧等）のカスタムタイトル
     pub virtual_title: Option<String>,
+    /// GUI サイドバー等のファイルツリー再走査を要求するワンショットフラグ
+    pub file_tree_refresh_requested: bool,
 }
 
 impl App {
@@ -709,11 +711,22 @@ impl App {
 
             archive_context: None,
             virtual_title: None,
+            file_tree_refresh_requested: false,
         };
         app.refresh_outline();
         #[cfg(not(test))]
         app.request_git_refresh(None);
         app
+    }
+
+    /// GUI サイドバー等のファイル一覧へ再走査を要求します（ファイル保存・外部コマンド実行直後等）。
+    pub fn request_file_tree_refresh(&mut self) {
+        self.file_tree_refresh_requested = true;
+    }
+
+    /// 保留中のファイル一覧再走査要求を消費して返します。
+    pub fn take_file_tree_refresh_request(&mut self) -> bool {
+        std::mem::take(&mut self.file_tree_refresh_requested)
     }
 
     /// アクティブウィンドウにおける現在のカーソル座標を取得します。

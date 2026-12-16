@@ -194,6 +194,7 @@ impl App {
             self.refresh_outline();
             self.sync_treesitter_if_dirty();
             self.sync_active_tab_state();
+            self.request_file_tree_refresh();
             #[cfg(not(test))]
             self.request_git_refresh(None);
 

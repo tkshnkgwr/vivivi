@@ -148,6 +148,8 @@ pub struct ViviviGuiApp {
     pub(crate) menu_bar: panels::MenuBarState,
     /// Markdown プレビュー用 Mermaid テクスチャキャッシュおよび拡大ビューア状態
     pub(crate) mermaid_cache: crate::mermaid::MermaidCache,
+    /// 直近フレームで OS ウィンドウがフォーカスを持っていたか（フォーカス復帰検知用）
+    pub(crate) last_window_focused: bool,
 }
 
 impl ViviviGuiApp {
@@ -270,6 +272,7 @@ impl ViviviGuiApp {
             last_cmdline_cursor_rect: None,
             menu_bar: panels::MenuBarState::default(),
             mermaid_cache: crate::mermaid::MermaidCache::new(),
+            last_window_focused: true,
         }
     }
 
@@ -280,6 +283,14 @@ impl ViviviGuiApp {
             app.core.open_tips_dialog();
         }
         app
+    }
+
+    /// サイドバーのファイルツリーを手動または明示的に再走査します（展開状態維持・サイレント更新）。
+    pub fn refresh_sidebar_files(&mut self) {
+        self.async_tree.refresh(true);
+        #[cfg(not(test))]
+        self.core
+            .request_git_refresh(Some(self.current_dir.clone()));
     }
 
     /// サイドバーのファイルツリーが参照するディレクトリを変更し、エントリ一覧を再読み込みします。
@@ -405,6 +416,25 @@ impl eframe::App for ViviviGuiApp {
         self.line_height = target_line_height;
         if self.particles.enabled != self.core.config.appearance.gui.enable_gravity_drop {
             self.particles.enabled = self.core.config.appearance.gui.enable_gravity_drop;
+        }
+
+        // ウィンドウフォーカス復帰時に裏でのファイル追加・削除を自動反映（クールダウン 1.5 秒）
+        let is_window_focused = ctx.input(|i| i.focused);
+        if !self.last_window_focused
+            && is_window_focused
+            && self
+                .async_tree
+                .refresh_if_stale(std::time::Duration::from_millis(1500))
+        {
+            #[cfg(not(test))]
+            self.core
+                .request_git_refresh(Some(self.current_dir.clone()));
+        }
+        self.last_window_focused = is_window_focused;
+
+        // アプリ内の保存・別名保存・外部コマンド実行直後のファイル一覧自動更新
+        if self.core.take_file_tree_refresh_request() {
+            self.async_tree.refresh(true);
         }
 
         // 非同期ツリーの完了・タイムアウト監視と再描画要求

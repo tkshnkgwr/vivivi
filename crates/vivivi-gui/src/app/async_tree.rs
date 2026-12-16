@@ -4,6 +4,7 @@
 //! I/OブロックによるGUIスレッドのフリーズを根絶するため、バックグラウンドスレッドで
 //! ディレクトリ走査を行い、2.0秒タイムアウト監視と耐障害UIを提供します。
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
@@ -106,6 +107,12 @@ pub struct AsyncFileTree {
     pending_child_scans: Vec<PendingChildScan>,
     /// リクエストの世代ID（古い走査結果を破棄するため）
     req_id: usize,
+    /// 直近の走査開始（または完了）時刻（自動リフレッシュのクールダウン判定用）
+    last_refresh_at: Instant,
+    /// 既存リストを保持したまま裏で差し替えるサイレント更新中か
+    is_silent_refresh: bool,
+    /// リフレッシュ完了時に再展開・再走査するディレクトリパス集合
+    pending_restore_expanded: HashSet<PathBuf>,
 }
 
 impl AsyncFileTree {
@@ -119,6 +126,9 @@ impl AsyncFileTree {
             rx: None,
             pending_child_scans: Vec::new(),
             req_id: 0,
+            last_refresh_at: Instant::now(),
+            is_silent_refresh: false,
+            pending_restore_expanded: HashSet::new(),
         };
         tree.request_scan(initial_dir);
         tree
@@ -126,13 +136,51 @@ impl AsyncFileTree {
 
     /// ディレクトリ走査をバックグラウンドワーカースレッドに要求します。
     pub fn request_scan(&mut self, dir: PathBuf) {
+        self.pending_restore_expanded.clear();
+        self.is_silent_refresh = false;
+        self.start_scan_internal(dir);
+    }
+
+    /// 現在のディレクトリのファイル一覧を再走査します（展開中フォルダの状態を維持）。
+    ///
+    /// `silent` が `true` の場合は既存の一覧表示を維持したまま裏で走査し、
+    /// 完了時にチラつきなく差し替えます。
+    pub fn refresh(&mut self, silent: bool) {
+        let mut expanded = HashSet::new();
+        collect_expanded_dirs(&self.entries, &mut expanded);
+        // 既に保留中の復元対象があれば合流させる（連続リフレッシュ時も展開状態を失わない）
+        expanded.extend(self.pending_restore_expanded.drain());
+        self.pending_restore_expanded = expanded;
+        self.is_silent_refresh = silent && !self.entries.is_empty();
+        let dir = self.current_dir.clone();
+        self.start_scan_internal(dir);
+    }
+
+    /// 前回のリフレッシュから `cooldown` 以上経過しており、現在走査中でない場合のみ
+    /// サイレントリフレッシュを開始します。
+    ///
+    /// リフレッシュを開始した場合は `true`、クールダウン中または走査中でスキップした場合は `false` を返します。
+    pub fn refresh_if_stale(&mut self, cooldown: Duration) -> bool {
+        if self.is_scanning() || self.last_refresh_at.elapsed() < cooldown {
+            return false;
+        }
+        self.refresh(true);
+        true
+    }
+
+    /// 既存一覧を保持したままのサイレント再走査中であるかを返します。
+    pub fn is_silent_refreshing(&self) -> bool {
+        self.is_silent_refresh && self.is_scanning()
+    }
+
+    fn start_scan_internal(&mut self, dir: PathBuf) {
         self.req_id = self.req_id.wrapping_add(1);
         let current_req = self.req_id;
         self.current_dir = dir.clone();
         self.pending_child_scans.clear();
-        self.status = ScanStatus::Scanning {
-            started_at: Instant::now(),
-        };
+        let now = Instant::now();
+        self.last_refresh_at = now;
+        self.status = ScanStatus::Scanning { started_at: now };
 
         let (tx, rx) = channel();
         self.rx = Some(rx);
@@ -173,15 +221,24 @@ impl AsyncFileTree {
                         self.entries = entries;
                         self.status = ScanStatus::Ready;
                         self.rx = None;
+                        self.last_refresh_at = Instant::now();
+                        self.schedule_restore_expanded_in_root();
+                        if self.pending_child_scans.is_empty() {
+                            self.is_silent_refresh = false;
+                        }
                     }
                     Ok(Err(err_msg)) => {
                         self.status = ScanStatus::Error(err_msg);
                         self.rx = None;
+                        self.is_silent_refresh = false;
+                        self.pending_restore_expanded.clear();
                     }
                     Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                         self.status =
                             ScanStatus::Error("走査ワーカースレッドが切断されました".to_string());
                         self.rx = None;
+                        self.is_silent_refresh = false;
+                        self.pending_restore_expanded.clear();
                     }
                     Err(std::sync::mpsc::TryRecvError::Empty) => {
                         // まだ走査中
@@ -196,6 +253,7 @@ impl AsyncFileTree {
             let active_req = self.req_id;
             let timeout = self.timeout_duration;
             let mut remaining = Vec::new();
+            let mut newly_expanded_dirs = Vec::new();
             let pending = std::mem::take(&mut self.pending_child_scans);
             for scan in pending {
                 if scan.req_id != active_req {
@@ -209,7 +267,18 @@ impl AsyncFileTree {
                     continue;
                 }
                 match scan.rx.try_recv() {
-                    Ok(Ok(children)) => {
+                    Ok(Ok(mut children)) => {
+                        // さらに深いネストの展開状態を復元予約
+                        if !self.pending_restore_expanded.is_empty() {
+                            for child in &mut children {
+                                if child.is_dir && self.pending_restore_expanded.remove(&child.path)
+                                {
+                                    child.is_expanded = true;
+                                    child.is_loading_children = true;
+                                    newly_expanded_dirs.push(child.path.clone());
+                                }
+                            }
+                        }
                         if let Some(node) = find_node_mut(&mut self.entries, &scan.dir_path) {
                             node.children = children;
                             node.children_loaded = true;
@@ -228,6 +297,14 @@ impl AsyncFileTree {
                 }
             }
             self.pending_child_scans = remaining;
+            for dir_path in newly_expanded_dirs {
+                self.spawn_child_scan(dir_path);
+            }
+            if self.pending_child_scans.is_empty() {
+                self.is_silent_refresh = false;
+                self.pending_restore_expanded.clear();
+                self.last_refresh_at = Instant::now();
+            }
         }
 
         needs_repaint
@@ -247,31 +324,62 @@ impl AsyncFileTree {
         if node.is_expanded && !node.children_loaded && !node.is_loading_children {
             node.is_loading_children = true;
             let scan_path = node.path.clone();
-            let current_req = self.req_id;
-            let (tx, rx) = channel();
-            if std::thread::Builder::new()
-                .name(format!("async-subtree-scanner-{}", current_req))
-                .spawn({
-                    let scan_path_bg = scan_path.clone();
-                    move || {
-                        let res = scan_directory_safe(&scan_path_bg);
-                        let _ = tx.send(res);
-                    }
-                })
-                .is_ok()
+            if !self.spawn_child_scan(scan_path)
+                && let Some(node) = find_node_mut(&mut self.entries, dir_path)
             {
-                self.pending_child_scans.push(PendingChildScan {
-                    req_id: current_req,
-                    dir_path: scan_path,
-                    started_at: Instant::now(),
-                    rx,
-                });
-            } else {
                 node.is_loading_children = false;
                 node.is_expanded = false;
             }
         }
         true
+    }
+
+    fn spawn_child_scan(&mut self, scan_path: PathBuf) -> bool {
+        let current_req = self.req_id;
+        let (tx, rx) = channel();
+        if std::thread::Builder::new()
+            .name(format!("async-subtree-scanner-{}", current_req))
+            .spawn({
+                let scan_path_bg = scan_path.clone();
+                move || {
+                    let res = scan_directory_safe(&scan_path_bg);
+                    let _ = tx.send(res);
+                }
+            })
+            .is_ok()
+        {
+            self.pending_child_scans.push(PendingChildScan {
+                req_id: current_req,
+                dir_path: scan_path,
+                started_at: Instant::now(),
+                rx,
+            });
+            true
+        } else {
+            false
+        }
+    }
+
+    fn schedule_restore_expanded_in_root(&mut self) {
+        if self.pending_restore_expanded.is_empty() {
+            return;
+        }
+        let mut to_scan = Vec::new();
+        for node in &mut self.entries {
+            if node.is_dir && self.pending_restore_expanded.remove(&node.path) {
+                node.is_expanded = true;
+                node.is_loading_children = true;
+                to_scan.push(node.path.clone());
+            }
+        }
+        for dir_path in to_scan {
+            if !self.spawn_child_scan(dir_path.clone())
+                && let Some(node) = find_node_mut(&mut self.entries, &dir_path)
+            {
+                node.is_loading_children = false;
+                node.is_expanded = false;
+            }
+        }
     }
 
     /// 展開状態を反映した階層ツリー表示用のフラット行一覧を返します。
@@ -299,6 +407,15 @@ impl AsyncFileTree {
     /// 現在走査中であるか
     pub fn is_scanning(&self) -> bool {
         matches!(self.status, ScanStatus::Scanning { .. }) || !self.pending_child_scans.is_empty()
+    }
+}
+
+fn collect_expanded_dirs(nodes: &[FileEntryNode], out: &mut HashSet<PathBuf>) {
+    for node in nodes {
+        if node.is_dir && node.is_expanded {
+            out.insert(node.path.clone());
+            collect_expanded_dirs(&node.children, out);
+        }
     }
 }
 
@@ -505,5 +622,73 @@ mod tests {
         assert!(tree.toggle_expand(&src_dir));
         let collapsed_rows = tree.visible_rows();
         assert!(!collapsed_rows.iter().any(|r| r.depth >= 1));
+    }
+
+    #[test]
+    fn test_async_file_tree_refresh_reflects_external_add_delete_and_preserves_expansion() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "vivivi_async_tree_refresh_{}_{}",
+            std::process::id(),
+            nanos
+        ));
+        let sub = root.join("sub");
+        std::fs::create_dir_all(&sub).expect("テスト用ディレクトリ作成");
+        let root_old = root.join("old_root.txt");
+        let sub_old = sub.join("old_sub.txt");
+        std::fs::write(&root_old, "old").unwrap();
+        std::fs::write(&sub_old, "old_sub").unwrap();
+
+        let wait_scan = |tree: &mut AsyncFileTree| {
+            let start = Instant::now();
+            while tree.is_scanning() && start.elapsed() < Duration::from_secs(3) {
+                tree.poll();
+                std::thread::sleep(Duration::from_millis(15));
+            }
+            assert!(!tree.is_scanning(), "走査が完了すること");
+        };
+
+        let mut tree = AsyncFileTree::new(root.clone());
+        wait_scan(&mut tree);
+
+        // sub フォルダを展開
+        assert!(tree.toggle_expand(&sub));
+        wait_scan(&mut tree);
+        assert!(
+            tree.visible_rows()
+                .iter()
+                .any(|r| r.depth == 1 && r.name == "old_sub.txt")
+        );
+
+        // 裏でファイルを追加・削除
+        std::fs::remove_file(&root_old).unwrap();
+        std::fs::remove_file(&sub_old).unwrap();
+        std::fs::write(root.join("new_root.txt"), "new").unwrap();
+        std::fs::write(sub.join("new_sub.txt"), "new_sub").unwrap();
+
+        // クールダウンが長い場合はスキップされる
+        assert!(!tree.refresh_if_stale(Duration::from_secs(60)));
+
+        // クールダウン 0 ならサイレントリフレッシュが開始される
+        assert!(tree.refresh_if_stale(Duration::ZERO));
+        assert!(tree.is_silent_refreshing());
+        wait_scan(&mut tree);
+
+        let rows = tree.visible_rows();
+        assert!(
+            rows.iter()
+                .any(|r| r.depth == 0 && r.name == "new_root.txt")
+        );
+        assert!(!rows.iter().any(|r| r.name == "old_root.txt"));
+        assert!(
+            rows.iter().any(|r| r.depth == 1 && r.name == "new_sub.txt"),
+            "展開状態が維持されたままサブフォルダ内の新規ファイルが反映されること"
+        );
+        assert!(!rows.iter().any(|r| r.name == "old_sub.txt"));
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

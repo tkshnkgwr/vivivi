@@ -172,6 +172,7 @@ pub(super) fn handle(app: &mut App, trimmed: &str) -> bool {
                 Ok(output) => {
                     let first_line = output.lines().next().unwrap_or("[完了]");
                     app.status_message = Some(format!("!{cmd} ➔ {first_line}"));
+                    app.request_file_tree_refresh();
                 }
                 Err(e) => {
                     app.status_message = Some(format!("コマンド実行エラー: {e}"));

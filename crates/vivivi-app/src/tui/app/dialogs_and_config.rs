@@ -327,6 +327,7 @@ impl App {
                     Ok(out) => {
                         self.cmd_exec_output_preview = Some(out);
                         self.status_message = Some(format!("!{cmd} ➔ 実行完了"));
+                        self.request_file_tree_refresh();
                     }
                     Err(e) => {
                         self.cmd_exec_output_preview = Some(format!("エラー: {e}"));

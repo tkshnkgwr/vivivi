@@ -258,11 +258,35 @@ impl ViviviGuiApp {
 
     /// サイドバーの Files（ファイルツリー）タブを描画します。
     fn render_files_tab(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
-        ui.label(
-            egui::RichText::new("PROJECT EXPLORER")
-                .color(pal.fg_dimmed)
-                .size(11.0),
-        );
+        let mut manual_refresh_clicked = false;
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new("PROJECT EXPLORER")
+                    .color(pal.fg_dimmed)
+                    .size(11.0),
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if self.async_tree.is_silent_refreshing() {
+                    ui.add(egui::Spinner::new().size(12.0));
+                } else {
+                    let btn = ui
+                        .add(
+                            egui::Button::new(
+                                egui::RichText::new("🔄").size(12.0).color(pal.fg_dimmed),
+                            )
+                            .frame(false),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text("ファイル一覧を更新 (裏での追加・削除を反映)");
+                    if btn.clicked() {
+                        manual_refresh_clicked = true;
+                    }
+                }
+            });
+        });
+        if manual_refresh_clicked {
+            self.refresh_sidebar_files();
+        }
         ui.add_space(4.0);
 
         let current_dir_name = self
@@ -311,9 +335,11 @@ impl ViviviGuiApp {
                 }
             }
 
-            // 非同期走査ステータスに応じた耐障害表示
+            // 非同期走査ステータスに応じた耐障害表示（サイレント更新中は既存リストをチラつきなく維持）
             match &self.async_tree.status {
-                crate::app::async_tree::ScanStatus::Scanning { .. } => {
+                crate::app::async_tree::ScanStatus::Scanning { .. }
+                    if !self.async_tree.is_silent_refreshing() =>
+                {
                     ui.horizontal(|ui| {
                         ui.spinner();
                         ui.label(
@@ -324,6 +350,7 @@ impl ViviviGuiApp {
                     });
                     ui.add_space(2.0);
                 }
+                crate::app::async_tree::ScanStatus::Scanning { .. } => {}
                 crate::app::async_tree::ScanStatus::Timeout => {
                     ui.label(
                         egui::RichText::new("⚠️ 読込タイムアウト (2.0s)")

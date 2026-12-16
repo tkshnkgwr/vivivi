@@ -33,6 +33,16 @@ impl Drop for TempDirGuard {
 #[test]
 fn test_format_utc_datetime_from_secs() {
     assert_eq!(format_utc_datetime_from_secs(0), "1970-01-01 00:00:00");
+    // 2024-02-29 12:34:56 UTC (うるう日回帰テスト)
+    assert_eq!(
+        format_utc_datetime_from_secs(1_709_210_096),
+        "2024-02-29 12:34:56"
+    );
+    // 2024-03-01 00:00:00 UTC (うるう日翌日)
+    assert_eq!(
+        format_utc_datetime_from_secs(1_709_251_200),
+        "2024-03-01 00:00:00"
+    );
     // 2026-11-13 00:00:00 UTC = 1794528000 秒
     assert_eq!(
         format_utc_datetime_from_secs(1_794_528_000),
