@@ -450,10 +450,7 @@ impl ViviviGuiApp {
                         self.last_cmdline_cursor_rect = Some(c_rect);
                     } else if let Some(ref msg) = self.core.status_message {
                         self.last_cmdline_cursor_rect = None;
-                        let is_err = msg.contains("未保存")
-                            || msg.contains("エラー")
-                            || msg.contains("見つかりません")
-                            || msg.starts_with('E');
+                        let is_err = vivivi_app::is_error_status_message(msg);
                         let color = if is_err { pal.accent_red } else { pal.fg_text };
                         ui.label(egui::RichText::new(msg).color(color));
                     } else {

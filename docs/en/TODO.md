@@ -618,5 +618,11 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
 - [ ] **Sidebar "Files" Tree Folder Context Menu ("Open Folder as Root")**
   - **Overview**: Add a right-click context menu to folder rows in the left sidebar "Files" tab with an "Open Folder" action that sets the selected folder as the tree root directory (via `navigate_sidebar_dir` + Git repository status refresh)
 
+- [ ] **QuMaEditor-Style Zen Mode (Distraction-Free Writing Mode)**
+  - **Overview**: Introduce a Zen mode to `vivivi` that hides surrounding UI chrome (menu bar, tab bar, sidebar, status bar, etc.) for distraction-free writing
+  - **Focus Support Features**:
+    - Built-in white noise / ambient sound playback (toggle, volume control, etc.)
+    - Built-in Pomodoro timer (work/break cycle tracking and completion notifications)
+
 
 

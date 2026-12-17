@@ -215,11 +215,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
 
     // 一時通知メッセージがある場合は上書き表示（エラー時は赤背景で警告強調）
     let (display_left, is_error) = if let Some(msg) = &app.status_message {
-        let is_err = msg.contains("未保存")
-            || msg.contains("エラー")
-            || msg.contains("見つかりません")
-            || msg.starts_with('E');
-        (msg.clone(), is_err)
+        (msg.clone(), is_error_status_message(msg))
     } else {
         (left_info, false)
     };
@@ -270,4 +266,69 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
 
     let paragraph = Paragraph::new(Line::from(Span::styled(status_line_content, status_style)));
     frame.render_widget(paragraph, area);
+}
+
+fn is_vim_error_code(msg: &str) -> bool {
+    let Some(rest) = msg.strip_prefix('E') else {
+        return false;
+    };
+    let digits_len = rest.bytes().take_while(|b| b.is_ascii_digit()).count();
+    digits_len > 0 && rest[digits_len..].starts_with(':')
+}
+
+/// ステータスメッセージがエラー／警告系の強調表示（赤字）対象かを判定します。
+///
+/// ファイルパスや検索語などのペイロード（`": "` 以降）や正常完了メッセージに含まれる
+/// キーワードで誤判定しないよう、接頭メッセージ部のみを対象に判定します。
+pub fn is_error_status_message(msg: &str) -> bool {
+    if is_vim_error_code(msg) || msg.starts_with("Error:") || msg.starts_with("Error ") {
+        return true;
+    }
+
+    let header = msg.split_once(": ").map_or(msg, |(head, _)| head);
+
+    if header.contains("開きました")
+        || header.contains("保存しました")
+        || header.contains("集約ダンプしました")
+    {
+        return false;
+    }
+
+    header.contains("未保存") || header.contains("エラー") || header.contains("見つかりません")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_error_status_message;
+
+    #[test]
+    fn normal_file_open_with_error_keyword_in_path_is_not_error() {
+        assert!(!is_error_status_message(
+            "ファイルを開きました [Shift_JIS/CRLF]: Some(\"C:\\\\エラー\\\\stcm_mnt_warn.log\")"
+        ));
+        assert!(!is_error_status_message(
+            "[LargeFile] 大容量軽量モードで開きました [Shift_JIS/CRLF / 1000行]: Some(\"C:\\\\未保存\\\\a.log\")"
+        ));
+        assert!(!is_error_status_message(
+            "\"C:\\\\見つかりません\\\\test.txt\" を保存しました"
+        ));
+        assert!(!is_error_status_message(
+            "未保存バッファを集約ダンプしました: C:\\\\vivicrsh.out"
+        ));
+    }
+
+    #[test]
+    fn actual_error_messages_are_detected() {
+        assert!(is_error_status_message("ファイル読込エラー: C:\\\\foo.txt"));
+        assert!(is_error_status_message("パターンが見つかりません: エラー"));
+        assert!(is_error_status_message(
+            "未保存の変更があります (:q! で強制終了)"
+        ));
+        assert!(is_error_status_message(
+            "E37: 未保存の変更があります (:w で保存、または :q! で強制終了)"
+        ));
+        assert!(is_error_status_message(
+            "置換構文エラー (例: :%s/old/new/g): foo"
+        ));
+    }
 }

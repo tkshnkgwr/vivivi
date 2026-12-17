@@ -18,6 +18,7 @@ pub use theme::{Theme, ThemeColor};
 pub use tui::app::App;
 pub use tui::event::{execute_ex_command, handle_key_event, play_macro};
 pub use tui::tab::TabPage;
+pub use tui::ui::status::is_error_status_message;
 pub use tui::window::{EditorWindow, SplitAxis, WindowDirection, WindowTreeNode};
 pub use types::{AppKeyEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, LogicalRect};
 
