@@ -130,6 +130,9 @@ fn default_preset() -> String {
 fn default_update_interval_hours() -> u64 {
     24
 }
+fn default_menu_language() -> String {
+    "ja".to_string()
+}
 
 /// 1. 一般設定 (General)
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -158,6 +161,9 @@ pub struct GeneralConfig {
     /// 自動通知をスキップするバージョン（例: "1.4.0"）
     #[serde(default)]
     pub skipped_update_version: Option<String>,
+    /// GUI メニューの表示言語 ("ja" または "en"、既定 "ja")
+    #[serde(default = "default_menu_language")]
+    pub menu_language: String,
 }
 
 impl Default for GeneralConfig {
@@ -171,6 +177,7 @@ impl Default for GeneralConfig {
             update_check_interval_hours: default_update_interval_hours(),
             update_prerelease: false,
             skipped_update_version: None,
+            menu_language: default_menu_language(),
         }
     }
 }
@@ -742,6 +749,7 @@ crash_recovery = true          # 異常終了時の自動スワップ保存
 check_update = true            # 起動時の自動更新確認
 update_check_interval_hours = 24 # 自動更新チェック間隔（時間、0で毎回確認）
 update_prerelease = false      # プレリリース版 (alpha/beta/rc) を更新対象に含めるか
+menu_language = "ja"           # GUIメニュー表示言語 ("ja": 日本語 / "en": English)
 
 # ==========================================
 # 2. 表示・外観 (Appearance)
@@ -821,6 +829,7 @@ mod tests {
         assert_eq!(config.version, "1.0");
         assert_eq!(config.general.default_encoding, "utf-8");
         assert_eq!(config.general.clipboard, "unnamedplus");
+        assert_eq!(config.general.menu_language, "ja");
         assert_eq!(config.appearance.theme, "tokyo-night");
         assert!(config.appearance.line_number);
         assert!(!config.appearance.wrap);

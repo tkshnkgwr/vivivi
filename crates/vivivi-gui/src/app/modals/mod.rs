@@ -1,5 +1,6 @@
 //! モーダルウィンドウ（ヘルプ・印刷/Diffプレビュー・クリップボード履歴・最近使ったファイル・2ペインファイラー・LSP・外部コマンド実行）描画モジュール。
 
+mod diff_viewer;
 mod git_hunk;
 mod help_preview;
 mod history_filer;
@@ -8,6 +9,7 @@ mod markdown_preview;
 mod save_as;
 mod tips;
 
+pub use diff_viewer::DiffViewerState;
 pub use save_as::SaveAsDialogState;
 
 use eframe::egui;
@@ -30,6 +32,7 @@ impl ViviviGuiApp {
             || self.core.lsp_show_diagnostics_panel
             || self.core.show_git_hunk_popup
             || self.save_as_dialog.open
+            || self.diff_viewer.open
             || self.settings_dialog.is_open
             || self.mermaid_cache.viewer.open
     }
@@ -59,6 +62,7 @@ impl ViviviGuiApp {
         }
         self.save_as_dialog.open = false;
         self.save_as_dialog.error_message = None;
+        self.diff_viewer.open = false;
         self.settings_dialog.close();
         self.mermaid_cache.close_viewer();
     }
@@ -82,5 +86,6 @@ impl ViviviGuiApp {
         self.render_save_as_modal(ctx, &pal);
         self.render_cmd_exec_modal(ctx, &pal);
         self.render_mermaid_viewer_modal(ctx, &pal);
+        self.render_diff_viewer_modal(ctx, &pal);
     }
 }

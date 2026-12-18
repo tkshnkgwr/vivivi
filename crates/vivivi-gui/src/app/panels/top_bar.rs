@@ -6,17 +6,22 @@ use egui::{Color32, CornerRadius, Event, Frame, Key, Margin, Modifiers, Sense, S
 use super::super::ViviviGuiApp;
 use super::TOP_MENU_COUNT;
 
-/// トップメニュー定義 `(表示ラベル, アクセスキー)`
-const TOP_MENUS: [(&str, Key); TOP_MENU_COUNT] = [
-    ("File", Key::F),
-    ("Edit", Key::E),
-    ("View", Key::V),
-    ("Window", Key::W),
-    ("Tools", Key::T),
-    ("Help", Key::H),
+/// トップメニュー定義 `(日本語ラベル, 英語ラベル, アクセスキー)`
+const TOP_MENUS: [(&str, &str, Key); TOP_MENU_COUNT] = [
+    ("ファイル(F)", "File", Key::F),
+    ("編集(E)", "Edit", Key::E),
+    ("表示(V)", "View", Key::V),
+    ("ウィンドウ(W)", "Window", Key::W),
+    ("ツール(T)", "Tools", Key::T),
+    ("ヘルプ(H)", "Help", Key::H),
 ];
 
 impl ViviviGuiApp {
+    /// メニュー表示言語が日本語かどうかを返します。
+    pub(crate) fn is_menu_japanese(&self) -> bool {
+        self.core.config.general.menu_language != "en"
+    }
+
     /// メニューバーが現在キーボード操作（フォーカス）状態かどうかを返します。
     pub fn is_menu_bar_active(&self) -> bool {
         self.menu_bar.active
@@ -73,7 +78,7 @@ impl ViviviGuiApp {
                         && !modifiers.ctrl
                         && !modifiers.shift
                         && !modifiers.command
-                        && let Some(idx) = TOP_MENUS.iter().position(|(_, k)| k == key)
+                        && let Some(idx) = TOP_MENUS.iter().position(|(_, _, k)| k == key)
                     {
                         self.menu_bar.active = true;
                         self.menu_bar.selected_top = idx;
@@ -164,7 +169,7 @@ impl ViviviGuiApp {
                         }
                     }
                     other if !self.menu_bar.dropdown_open => {
-                        if let Some(idx) = TOP_MENUS.iter().position(|(_, k)| k == other) {
+                        if let Some(idx) = TOP_MENUS.iter().position(|(_, _, k)| k == other) {
                             self.menu_bar.selected_top = idx;
                             self.menu_bar.dropdown_open = true;
                             self.menu_bar.selected_item = 0;
@@ -195,7 +200,9 @@ impl ViviviGuiApp {
                     ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
                     ui.visuals_mut().widgets.hovered.bg_fill = pal.bg_hover;
 
-                    for (idx, (label, _)) in TOP_MENUS.iter().enumerate() {
+                    let is_ja = self.is_menu_japanese();
+                    for (idx, (ja_label, en_label, _)) in TOP_MENUS.iter().enumerate() {
+                        let label = if is_ja { *ja_label } else { *en_label };
                         let is_selected = self.menu_bar.active && self.menu_bar.selected_top == idx;
                         let mut job = egui::text::LayoutJob::default();
                         let font_id = egui::TextStyle::Button.resolve(ui.style());
@@ -204,20 +211,24 @@ impl ViviviGuiApp {
                         } else {
                             ui.visuals().text_color()
                         };
-                        let mut chars = label.chars();
-                        if let Some(first) = chars.next() {
-                            let mut fmt = egui::TextFormat::simple(font_id.clone(), text_color);
-                            if self.menu_bar.active {
-                                fmt.underline = Stroke::new(1.0_f32, text_color);
-                            }
-                            job.append(&first.to_string(), 0.0, fmt);
-                            let rest: String = chars.collect();
-                            if !rest.is_empty() {
-                                job.append(
-                                    &rest,
-                                    0.0,
-                                    egui::TextFormat::simple(font_id, text_color),
-                                );
+                        if is_ja {
+                            job.append(label, 0.0, egui::TextFormat::simple(font_id, text_color));
+                        } else {
+                            let mut chars = label.chars();
+                            if let Some(first) = chars.next() {
+                                let mut fmt = egui::TextFormat::simple(font_id.clone(), text_color);
+                                if self.menu_bar.active {
+                                    fmt.underline = Stroke::new(1.0_f32, text_color);
+                                }
+                                job.append(&first.to_string(), 0.0, fmt);
+                                let rest: String = chars.collect();
+                                if !rest.is_empty() {
+                                    job.append(
+                                        &rest,
+                                        0.0,
+                                        egui::TextFormat::simple(font_id, text_color),
+                                    );
+                                }
                             }
                         }
 

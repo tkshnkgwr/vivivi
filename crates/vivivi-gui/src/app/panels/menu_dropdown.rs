@@ -25,6 +25,8 @@ impl ViviviGuiApp {
             .unwrap_or_else(|| egui::pos2(4.0, 26.0));
 
         let pal = self.palette();
+        let is_ja = self.is_menu_japanese();
+        let tr = |ja: &'static str, en: &'static str| if is_ja { ja } else { en };
         let trigger = self.menu_bar.trigger_selected_item;
         self.menu_bar.trigger_selected_item = false;
 
@@ -49,83 +51,139 @@ impl ViviviGuiApp {
                     .show(ui, |ui| match selected_top {
                         0 => {
                             // File
-                            apply_menu_popup_style(ui, 220.0);
-                            if menu_ctx.item(ui, "New Tab", ":tabnew") {
+                            apply_menu_popup_style(ui, 240.0);
+                            if menu_ctx.item(ui, tr("新しいタブ", "New Tab"), ":tabnew") {
                                 self.core.new_tab(None);
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Open File...", ":e") {
+                            if menu_ctx.item(ui, tr("ファイルを開く...", "Open File..."), ":e")
+                            {
                                 trigger_open_file = true;
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Open Folder...", "") {
+                            if menu_ctx.item(ui, tr("フォルダを開く...", "Open Folder..."), "")
+                            {
                                 trigger_open_folder = true;
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Save", ":w") {
+                            if menu_ctx.item(ui, tr("上書き保存", "Save"), ":w") {
                                 self.core.execute_ex("w");
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Save As...", "ctrl-shift-s") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("名前を付けて保存...", "Save As..."),
+                                "ctrl-shift-s",
+                            ) {
                                 self.open_save_as_dialog();
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Recent Files", ":recent") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("最近使ったファイル", "Recent Files"),
+                                ":recent",
+                            ) {
                                 self.core.execute_ex("recent");
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "2-Pane Filer", ":filer") {
+                            if menu_ctx.item(ui, tr("2画面ファイラ", "2-Pane Filer"), ":filer")
+                            {
                                 self.core.execute_ex("filer");
                                 should_close = true;
                             }
                             ui.separator();
-                            if menu_ctx.item(ui, "Print Preview...", ":preview") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("印刷プレビュー...", "Print Preview..."),
+                                ":preview",
+                            ) {
                                 self.core.open_print_preview(None);
                                 should_close = true;
                             }
                             ui.separator();
-                            if menu_ctx.item(ui, "Close Tab", ":tabclose") {
+                            if menu_ctx.item(ui, tr("タブを閉じる", "Close Tab"), ":tabclose")
+                            {
                                 let _ = self.core.close_tab();
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Quit", ":q") {
+                            if menu_ctx.item(ui, tr("終了", "Quit"), ":q") {
                                 self.core.execute_ex("q");
                                 should_close = true;
                             }
                         }
                         1 => {
                             // Edit
-                            apply_menu_popup_style(ui, 240.0);
-                            if menu_ctx.item(ui, "Undo", "u") {
+                            apply_menu_popup_style(ui, 260.0);
+                            if menu_ctx.item(ui, tr("元に戻す (Undo)", "Undo"), "u") {
                                 self.core.execute_ex("undo");
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Redo", "ctrl-r") {
+                            if menu_ctx.item(ui, tr("やり直し (Redo)", "Redo"), "ctrl-r") {
                                 self.core.execute_ex("redo");
                                 should_close = true;
                             }
                             ui.separator();
                             let mut keisen = self.core.keisen_mode.is_active;
-                            if menu_ctx.toggle_item(ui, &mut keisen, "Toggle Keisen Mode", "f5") {
+                            if menu_ctx.toggle_item(
+                                ui,
+                                &mut keisen,
+                                tr("罫線モード切替", "Toggle Keisen Mode"),
+                                "f5",
+                            ) {
                                 self.core.keisen_mode.toggle();
                                 should_close = true;
                             }
                             let mut csv_mode = self.core.is_csv_active;
-                            if menu_ctx.toggle_item(ui, &mut csv_mode, "Toggle CSV Mode", ":csv") {
-                                self.core.execute_ex("csv");
+                            if menu_ctx.toggle_item(
+                                ui,
+                                &mut csv_mode,
+                                tr("CSV モード切替", "Toggle CSV Mode"),
+                                ":csv",
+                            ) {
+                                let is_tsv = self
+                                    .core
+                                    .file_path
+                                    .as_ref()
+                                    .and_then(|p| p.extension())
+                                    .and_then(|e| e.to_str())
+                                    .is_some_and(|e| e.eq_ignore_ascii_case("tsv"))
+                                    || self.core.csv_mode.options.delimiter
+                                        == vivivi_modes::Delimiter::Tab;
+                                self.core.execute_ex(if is_tsv { "tsv" } else { "csv" });
+                                should_close = true;
+                            }
+                            let mut tsv_mode = self.core.is_csv_active
+                                && self.core.csv_mode.options.delimiter
+                                    == vivivi_modes::Delimiter::Tab;
+                            if menu_ctx.toggle_item(
+                                ui,
+                                &mut tsv_mode,
+                                tr("TSV モード切替", "Toggle TSV Mode"),
+                                ":tsv",
+                            ) {
+                                self.core.execute_ex("tsv");
                                 should_close = true;
                             }
                             let mut ro_mode = self.core.is_read_only;
-                            if menu_ctx.toggle_item(ui, &mut ro_mode, "Read-Only Mode", ":set ro") {
+                            if menu_ctx.toggle_item(
+                                ui,
+                                &mut ro_mode,
+                                tr("読み取り専用モード", "Read-Only Mode"),
+                                ":set ro",
+                            ) {
                                 self.core.set_read_only(ro_mode);
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Clipboard History", "f6") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("クリップボード履歴", "Clipboard History"),
+                                "f6",
+                            ) {
                                 self.core.show_clipboard_hist = !self.core.show_clipboard_hist;
                                 should_close = true;
                             }
                             ui.separator();
-                            if menu_ctx.item(ui, "Preferences...", "ctrl-,") {
+                            if menu_ctx.item(ui, tr("設定...", "Preferences..."), "ctrl-,") {
                                 self.core.sync_runtime_to_config();
                                 self.settings_dialog.open(&self.core.config);
                                 should_close = true;
@@ -133,14 +191,33 @@ impl ViviviGuiApp {
                         }
                         2 => {
                             // View
-                            apply_menu_popup_style(ui, 250.0);
-                            if menu_ctx.toggle_item(ui, &mut self.sidebar_open, "Sidebar", "ctrl-e")
-                            {
+                            apply_menu_popup_style(ui, 270.0);
+                            if menu_ctx.toggle_item(
+                                ui,
+                                &mut self.sidebar_open,
+                                tr("サイドバー", "Sidebar"),
+                                "ctrl-e",
+                            ) {
+                                should_close = true;
+                            }
+                            let mut zen_active = self.zen_mode;
+                            if menu_ctx.toggle_item(
+                                ui,
+                                &mut zen_active,
+                                tr("Zen モード（集中執筆）", "Zen Mode"),
+                                "f11",
+                            ) {
+                                self.toggle_zen_mode();
                                 should_close = true;
                             }
                             let mut outline_open =
                                 self.sidebar_open && self.sidebar_tab == SidebarTab::Outline;
-                            if menu_ctx.toggle_item(ui, &mut outline_open, "Outline", "f8") {
+                            if menu_ctx.toggle_item(
+                                ui,
+                                &mut outline_open,
+                                tr("アウトライン", "Outline"),
+                                "f8",
+                            ) {
                                 self.core.toggle_outline();
                                 self.sync_sidebar_requests();
                                 should_close = true;
@@ -148,7 +225,7 @@ impl ViviviGuiApp {
                             if menu_ctx.toggle_item(
                                 ui,
                                 &mut self.core.show_visualize_graph,
-                                "Visualize Project Graph",
+                                tr("プロジェクト構造グラフ", "Visualize Project Graph"),
                                 ":graph",
                             ) {
                                 should_close = true;
@@ -157,7 +234,7 @@ impl ViviviGuiApp {
                             if menu_ctx.toggle_item(
                                 ui,
                                 &mut hex_mode,
-                                "Binary Mode (Hex Editor)",
+                                tr("バイナリモード (Hex)", "Binary Mode (Hex Editor)"),
                                 ":hex",
                             ) {
                                 self.core.toggle_hex_mode();
@@ -167,7 +244,7 @@ impl ViviviGuiApp {
                             if menu_ctx.toggle_item(
                                 ui,
                                 &mut self.core.config.appearance.gui.show_minimap,
-                                "Minimap",
+                                tr("ミニマップ", "Minimap"),
                                 ":minimap",
                             ) {
                                 self.minimap_open = self.core.config.appearance.gui.show_minimap;
@@ -176,7 +253,7 @@ impl ViviviGuiApp {
                             if menu_ctx.toggle_item(
                                 ui,
                                 &mut self.core.show_line_numbers,
-                                "Line Numbers",
+                                tr("行番号表示", "Line Numbers"),
                                 ":set nu",
                             ) {
                                 self.core.config.appearance.line_number =
@@ -186,20 +263,24 @@ impl ViviviGuiApp {
                             if menu_ctx.toggle_item(
                                 ui,
                                 &mut self.core.show_ruler,
-                                "Column Ruler",
+                                tr("桁ルーラー表示", "Column Ruler"),
                                 ":set ru",
                             ) {
                                 self.core.config.appearance.ruler = self.core.show_ruler;
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Markdown Preview", ":mdpreview") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("Markdown プレビュー", "Markdown Preview"),
+                                ":mdpreview",
+                            ) {
                                 self.core.open_markdown_preview();
                                 should_close = true;
                             }
                             if menu_ctx.toggle_item(
                                 ui,
                                 &mut self.core.relative_number,
-                                "Relative Line Numbers",
+                                tr("相対行番号表示", "Relative Line Numbers"),
                                 ":set rnu",
                             ) {
                                 self.core.config.appearance.relative_number =
@@ -209,7 +290,7 @@ impl ViviviGuiApp {
                             if menu_ctx.toggle_item(
                                 ui,
                                 &mut self.core.wrap,
-                                "Word Wrap",
+                                tr("右端で折り返し", "Word Wrap"),
                                 ":set wrap",
                             ) {
                                 self.core.config.appearance.wrap = self.core.wrap;
@@ -218,7 +299,7 @@ impl ViviviGuiApp {
                             if menu_ctx.toggle_item(
                                 ui,
                                 &mut self.core.list_chars_config.enabled,
-                                "Invisible Chars",
+                                tr("不可視文字の表示", "Invisible Chars"),
                                 ":set list",
                             ) {
                                 self.core.config.invisibles.enabled =
@@ -228,7 +309,7 @@ impl ViviviGuiApp {
                             if menu_ctx.toggle_item(
                                 ui,
                                 &mut self.core.config.appearance.gui.enable_gravity_drop,
-                                "Delete Particles",
+                                tr("削除文字パーティクル演出", "Delete Particles"),
                                 "",
                             ) {
                                 self.particles.enabled =
@@ -238,7 +319,8 @@ impl ViviviGuiApp {
 
                             ui.separator();
                             let idx_theme = menu_ctx.current_idx;
-                            let clicked_theme = menu_ctx.item(ui, "Color Theme", "▶");
+                            let clicked_theme =
+                                menu_ctx.item(ui, tr("カラーテーマ", "Color Theme"), "▶");
                             let theme_rect = ui.min_rect();
                             // 直前ウィジェットの右端にサブメニューの基準位置を設定
                             let item_rect = egui::Rect::from_min_max(
@@ -255,92 +337,142 @@ impl ViviviGuiApp {
                         }
                         3 => {
                             // Window
-                            apply_menu_popup_style(ui, 220.0);
-                            if menu_ctx.item(ui, "Split Horizontal", ":sp") {
+                            apply_menu_popup_style(ui, 240.0);
+                            if menu_ctx.item(ui, tr("上下に分割", "Split Horizontal"), ":sp") {
                                 self.core.execute_ex("sp");
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Split Vertical", ":vsp") {
+                            if menu_ctx.item(ui, tr("左右に分割", "Split Vertical"), ":vsp") {
                                 self.core.execute_ex("vsp");
                                 should_close = true;
                             }
                             ui.separator();
-                            if menu_ctx.item(ui, "Close Window", ":close") {
+                            if menu_ctx.item(ui, tr("ウィンドウを閉じる", "Close Window"), ":close")
+                            {
                                 self.core.execute_ex("close");
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Only Window", ":only") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("他のウィンドウを閉じる", "Only Window"),
+                                ":only",
+                            ) {
                                 self.core.execute_ex("only");
                                 should_close = true;
                             }
                         }
                         4 => {
                             // Tools
-                            apply_menu_popup_style(ui, 260.0);
-                            if menu_ctx.item(ui, "LSP Start", ":lsp start") {
+                            apply_menu_popup_style(ui, 270.0);
+                            if menu_ctx.item(
+                                ui,
+                                tr("Grep 検索...", "Grep Search..."),
+                                "ctrl-shift-f",
+                            ) {
+                                self.open_grep_search();
+                                should_close = true;
+                            }
+                            if menu_ctx.item(
+                                ui,
+                                tr("文書比較 (Diff)...", "Compare Documents (Diff)..."),
+                                ":diff",
+                            ) {
+                                self.open_diff_viewer();
+                                should_close = true;
+                            }
+                            ui.separator();
+                            if menu_ctx.item(ui, tr("LSP 開始", "LSP Start"), ":lsp start") {
                                 self.core.start_lsp(None);
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "LSP Stop", ":lsp stop") {
+                            if menu_ctx.item(ui, tr("LSP 停止", "LSP Stop"), ":lsp stop") {
                                 self.core.stop_lsp();
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "LSP Hover", "K") {
+                            if menu_ctx.item(ui, tr("LSP ホバー情報", "LSP Hover"), "K") {
                                 self.core.request_lsp_hover();
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Go to Definition", "gd") {
+                            if menu_ctx.item(ui, tr("定義へジャンプ", "Go to Definition"), "gd")
+                            {
                                 self.core.request_lsp_definition();
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "LSP Completion", ":lsp comp") {
+                            if menu_ctx.item(ui, tr("LSP 補完候補", "LSP Completion"), ":lsp comp")
+                            {
                                 self.core.request_lsp_completion();
                                 should_close = true;
                             }
                             if menu_ctx.toggle_item(
                                 ui,
                                 &mut self.core.lsp_show_diagnostics_panel,
-                                "LSP Diagnostics",
+                                tr("LSP 診断パネル", "LSP Diagnostics"),
                                 ":lsp diag",
                             ) {
                                 should_close = true;
                             }
                             ui.separator();
-                            if menu_ctx.item(ui, "Expand Selection", "alt-up") {
+                            if menu_ctx.item(ui, tr("選択範囲を拡大", "Expand Selection"), "alt-up")
+                            {
                                 self.core.expand_smart_selection();
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Shrink Selection", "alt-down") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("選択範囲を縮小", "Shrink Selection"),
+                                "alt-down",
+                            ) {
                                 self.core.shrink_smart_selection();
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "View Syntax Tree (AST)", ":ast") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("構文木 (AST) を表示", "View Syntax Tree (AST)"),
+                                ":ast",
+                            ) {
                                 self.core.execute_ex("ast");
                                 should_close = true;
                             }
                             ui.separator();
-                            if menu_ctx.item(ui, "External Command...", ":cmd") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("外部コマンド実行...", "External Command..."),
+                                ":cmd",
+                            ) {
                                 self.core.open_cmd_exec_dialog();
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "Trim Trailing Whitespace", ":trim") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("末尾の空白を削除", "Trim Trailing Whitespace"),
+                                ":trim",
+                            ) {
                                 self.core.execute_ex("trim");
                                 should_close = true;
                             }
                         }
                         _ => {
                             // Help
-                            apply_menu_popup_style(ui, 240.0);
-                            if menu_ctx.item(ui, "Vi Cheatsheet", ":help") {
+                            apply_menu_popup_style(ui, 260.0);
+                            if menu_ctx.item(ui, tr("Vi チートシート", "Vi Cheatsheet"), ":help")
+                            {
                                 self.core.execute_ex("help");
                                 should_close = true;
                             }
-                            if menu_ctx.item(ui, "OnePointTips...", ":tips") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("ワンポイント Tips...", "OnePointTips..."),
+                                ":tips",
+                            ) {
                                 self.core.open_tips_dialog();
                                 should_close = true;
                             }
                             ui.separator();
-                            if menu_ctx.item(ui, "Check for Updates...", ":checkupdate") {
+                            if menu_ctx.item(
+                                ui,
+                                tr("アップデートの確認...", "Check for Updates..."),
+                                ":checkupdate",
+                            ) {
                                 self.core.status_message =
                                     Some("🔄 アップデートを確認中...".to_string());
                                 self.core.check_for_updates(true);
@@ -350,7 +482,11 @@ impl ViviviGuiApp {
                                 self.core.update_status()
                                 && menu_ctx.item(
                                     ui,
-                                    &format!("Restart to Update (v{})", release.version),
+                                    &if is_ja {
+                                        format!("再起動して更新 (v{})", release.version)
+                                    } else {
+                                        format!("Restart to Update (v{})", release.version)
+                                    },
                                     ":restart",
                                 )
                             {

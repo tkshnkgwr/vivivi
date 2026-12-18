@@ -5,6 +5,9 @@ pub(crate) mod icon_renderer;
 mod menu_dropdown;
 mod sidebar;
 mod top_bar;
+pub mod zen;
+
+pub use zen::{PomodoroPhase, PomodoroTimerState};
 
 use eframe::egui;
 use egui::{Color32, Stroke, Vec2};

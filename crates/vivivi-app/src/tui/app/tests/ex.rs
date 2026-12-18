@@ -988,3 +988,34 @@ fn test_ex_line_range_prefix_text_commands() {
     crate::tui::event::execute_ex_command(&mut ro_app, "insbeg // ");
     assert_eq!(ro_app.buffer.to_string(), "abc\ndef");
 }
+
+#[test]
+fn test_tsv_file_opens_in_csv_mode_with_tab_delimiter() {
+    let temp_dir = std::env::temp_dir().join(format!("vivivi_test_tsv_{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&temp_dir);
+    let tsv_path = temp_dir.join("sample.tsv");
+    std::fs::write(&tsv_path, "id\tname\tscore\n1\tAlice\t95\n").expect("TSVファイル作成");
+
+    let mut app = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+    app.open_file(tsv_path.clone())
+        .expect("TSVファイル読み込み");
+
+    assert!(
+        app.is_csv_active,
+        "TSV読み込み時にCSVモードが有効化されること"
+    );
+    assert_eq!(
+        app.csv_mode.options.delimiter,
+        vivivi_modes::Delimiter::Tab,
+        "TSV読み込み時の区切り文字がTabであること"
+    );
+
+    // :tsv でオフ→再度オンができること
+    crate::tui::event::execute_ex_command(&mut app, "tsv");
+    assert!(!app.is_csv_active);
+    crate::tui::event::execute_ex_command(&mut app, "tsv");
+    assert!(app.is_csv_active);
+    assert_eq!(app.csv_mode.options.delimiter, vivivi_modes::Delimiter::Tab);
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+}

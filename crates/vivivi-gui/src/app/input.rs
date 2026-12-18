@@ -660,6 +660,28 @@ impl ViviviGuiApp {
                         continue;
                     }
 
+                    // Ctrl+Shift+F (Grep 検索タブを開く; モーダル中は遮断)
+                    if modifiers.ctrl
+                        && modifiers.shift
+                        && !modifiers.alt
+                        && *key == Key::F
+                        && !is_modal_active
+                    {
+                        self.open_grep_search();
+                        continue;
+                    }
+
+                    // F11 (Zen モードの切り替え; モーダル中は遮断)
+                    if !modifiers.ctrl
+                        && !modifiers.shift
+                        && !modifiers.alt
+                        && *key == Key::F11
+                        && !is_modal_active
+                    {
+                        self.toggle_zen_mode();
+                        continue;
+                    }
+
                     // Ctrl+E (サイドバー・ファイルエクスプローラーの表示トグル; モーダル中は遮断)
                     if modifiers.ctrl
                         && !modifiers.shift

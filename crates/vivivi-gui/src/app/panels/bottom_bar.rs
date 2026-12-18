@@ -75,9 +75,14 @@ impl ViviviGuiApp {
         }
 
         if self.core.is_csv_active {
+            let badge = if self.core.csv_mode.options.delimiter == vivivi_modes::Delimiter::Tab {
+                "[TSV]"
+            } else {
+                "[CSV]"
+            };
             ui.add_space(4.0);
             ui.label(
-                egui::RichText::new("[CSV]")
+                egui::RichText::new(badge)
                     .color(pal.accent_green)
                     .strong()
                     .size(11.0),

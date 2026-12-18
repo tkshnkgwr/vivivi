@@ -215,6 +215,20 @@ fn attach_file_context_menu(
     });
 }
 
+/// Files ツリーのフォルダ行用右クリックコンテキストメニューを描画します。
+fn attach_folder_context_menu(
+    row_resp: &egui::Response,
+    path: &std::path::Path,
+    dir_to_navigate: &mut Option<PathBuf>,
+) {
+    row_resp.context_menu(|ui| {
+        if ui.button("📂 フォルダを開く（ルートに設定）").clicked() {
+            *dir_to_navigate = Some(path.to_path_buf());
+            ui.close();
+        }
+    });
+}
+
 impl ViviviGuiApp {
     /// 2. ファイルツリー / アウトライン用折りたたみサイドバーの描画
     ///
@@ -235,6 +249,21 @@ impl ViviviGuiApp {
                 ui.style_mut().interaction.selectable_labels = false;
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Files, " 📁 Files ");
+                    let search_tab_label = if self.is_menu_japanese() {
+                        " 🔍 検索 "
+                    } else {
+                        " 🔍 Search "
+                    };
+                    if ui
+                        .selectable_value(
+                            &mut self.sidebar_tab,
+                            SidebarTab::Search,
+                            search_tab_label,
+                        )
+                        .clicked()
+                    {
+                        self.grep_focus_input = true;
+                    }
                     if ui
                         .selectable_value(
                             &mut self.sidebar_tab,
@@ -251,6 +280,7 @@ impl ViviviGuiApp {
 
                 egui::ScrollArea::vertical().show(ui, |ui| match self.sidebar_tab {
                     SidebarTab::Files => self.render_files_tab(ui, &pal),
+                    SidebarTab::Search => self.render_search_tab(ui, &pal),
                     SidebarTab::Outline => self.render_outline_tab(ui, &pal),
                 });
             });
@@ -448,6 +478,8 @@ impl ViviviGuiApp {
                             &mut file_to_stage,
                             in_git_repo,
                         );
+                    } else {
+                        attach_folder_context_menu(&row_resp, &row.path, &mut dir_to_navigate);
                     }
 
                     if row_resp.clicked() {
@@ -508,6 +540,8 @@ impl ViviviGuiApp {
                             &mut file_to_stage,
                             in_git_repo,
                         );
+                    } else {
+                        attach_folder_context_menu(&row_resp, path, &mut dir_to_navigate);
                     }
 
                     if row_resp.clicked() {
@@ -614,6 +648,132 @@ impl ViviviGuiApp {
                 // 画面中央付近にジャンプ行が配置されるようスクロールを同期
                 self.core.scroll.0 = line.saturating_sub(12);
             }
+        }
+    }
+
+    /// サイドバーの Search（Grep 検索）タブを描画します。
+    fn render_search_tab(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
+        ui.label(
+            egui::RichText::new("GREP SEARCH")
+                .color(pal.fg_dimmed)
+                .size(11.0),
+        );
+        ui.add_space(4.0);
+
+        let mut trigger_search = false;
+        let query_resp = ui.add(
+            egui::TextEdit::singleline(&mut self.grep_query)
+                .desired_width(f32::INFINITY)
+                .hint_text("検索文字列 / 正規表現..."),
+        );
+        if self.grep_focus_input {
+            query_resp.request_focus();
+            self.grep_focus_input = false;
+        }
+        if query_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            trigger_search = true;
+        }
+
+        ui.add_space(4.0);
+        let dir_hint = format!("対象フォルダ (既定: {})", self.current_dir.display());
+        let dir_resp = ui.add(
+            egui::TextEdit::singleline(&mut self.grep_dir)
+                .desired_width(f32::INFINITY)
+                .hint_text(dir_hint),
+        );
+        if dir_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            trigger_search = true;
+        }
+
+        ui.add_space(4.0);
+        let ext_resp = ui.add(
+            egui::TextEdit::singleline(&mut self.grep_ext_filter)
+                .desired_width(f32::INFINITY)
+                .hint_text("拡張子フィルタ (例: rs,toml)"),
+        );
+        if ext_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            trigger_search = true;
+        }
+
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut self.grep_ignore_case, "Aa 大小無視");
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button("🔍 検索").clicked() {
+                    trigger_search = true;
+                }
+            });
+        });
+
+        if trigger_search {
+            self.run_grep_search();
+        }
+
+        ui.separator();
+
+        if let Some(ref err) = self.grep_error {
+            ui.label(egui::RichText::new(err).color(pal.accent_red).size(11.5));
+            return;
+        }
+
+        if self.grep_has_searched {
+            ui.label(
+                egui::RichText::new(format!("{} 件の一致", self.grep_results.len()))
+                    .color(pal.fg_dimmed)
+                    .size(11.0),
+            );
+            ui.add_space(2.0);
+        }
+
+        let mut clicked_match: Option<vivivi_modes::GrepMatch> = None;
+        let base_dir = if self.grep_dir.trim().is_empty() {
+            self.current_dir.clone()
+        } else {
+            PathBuf::from(self.grep_dir.trim())
+        };
+
+        for (idx, m) in self.grep_results.iter().enumerate() {
+            let rel_path = m
+                .file_path
+                .strip_prefix(&base_dir)
+                .unwrap_or(&m.file_path)
+                .to_string_lossy();
+            let header = format!("{}:{}", rel_path, m.lineno);
+            let preview: String = m.line_text.trim().chars().take(120).collect();
+
+            let resp = ui
+                .push_id(("grep_match", idx), |ui| {
+                    ui.vertical(|ui| {
+                        let btn = egui::Button::new(
+                            egui::RichText::new(&header)
+                                .color(pal.accent_blue)
+                                .size(11.5),
+                        )
+                        .fill(Color32::TRANSPARENT)
+                        .stroke(egui::Stroke::NONE)
+                        .min_size(Vec2::new(ui.available_width(), 0.0));
+                        let r = ui.add(btn);
+                        ui.label(egui::RichText::new(&preview).color(pal.fg_text).size(11.0));
+                        r
+                    })
+                    .inner
+                })
+                .inner
+                .on_hover_text(format!(
+                    "{}:{}\n{}",
+                    m.file_path.display(),
+                    m.lineno,
+                    preview
+                ));
+
+            if resp.clicked() {
+                clicked_match = Some(m.clone());
+            }
+            ui.separator();
+        }
+
+        if let Some(matched) = clicked_match {
+            self.open_grep_match(&matched);
         }
     }
 }

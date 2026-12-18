@@ -165,11 +165,12 @@ impl ViviviGuiApp {
                     return;
                 }
                 let scrollbar_width = super::canvas::scrollbar::VERTICAL_SCROLLBAR_WIDTH;
-                let minimap_width = if self.minimap_open && !self.core.is_large_file_mode {
-                    self.minimap_width
-                } else {
-                    0.0
-                };
+                let minimap_width =
+                    if self.minimap_open && !self.core.is_large_file_mode && !self.zen_mode {
+                        self.minimap_width
+                    } else {
+                        0.0
+                    };
                 let editor_width =
                     (available_rect.width() - minimap_width - scrollbar_width).max(100.0);
 
@@ -180,14 +181,15 @@ impl ViviviGuiApp {
                     available_rect.min,
                     Vec2::new(editor_width, available_rect.height()),
                 );
-                let minimap_rect_opt = if self.minimap_open && !self.core.is_large_file_mode {
-                    Some(Rect::from_min_size(
-                        Pos2::new(editor_rect.max.x, available_rect.min.y),
-                        Vec2::new(minimap_width, available_rect.height()),
-                    ))
-                } else {
-                    None
-                };
+                let minimap_rect_opt =
+                    if self.minimap_open && !self.core.is_large_file_mode && !self.zen_mode {
+                        Some(Rect::from_min_size(
+                            Pos2::new(editor_rect.max.x, available_rect.min.y),
+                            Vec2::new(minimap_width, available_rect.height()),
+                        ))
+                    } else {
+                        None
+                    };
                 let scrollbar_x = minimap_rect_opt
                     .map(|r| r.max.x)
                     .unwrap_or(editor_rect.max.x);

@@ -602,6 +602,10 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
 - [ ] **Integrated Terminal Pane (Under Consideration)**
   - **Evaluation**: Weigh startup speed, binary size, and maintenance cost of Windows ConPTY (`portable-pty`) + VT100 emulation against external terminals and `:!` command execution
   - **Proposed Design**: Collapsible bottom panel (e.g., toggle with `` Ctrl+` ``) with **lazy shell initialization on first open** so normal editor startup speed remains unaffected
+  - **Phased Implementation Plan (for a VSCode / Antigravity IDE-style interactive terminal)**:
+    - [ ] **Step 1 (MVP)**: Single terminal (`pwsh`) lazy launch, interactive I/O, resize handling, and clean process shutdown
+    - [ ] **Step 2 (Usability)**: Scrollback buffer, mouse text selection & copy/paste, and Japanese IME input refinement
+    - [ ] **Step 3 (Extensions)**: Multiple terminal tabs, shell selector (`pwsh` / `cmd`, etc.), and clickable URL navigation
 
 - [ ] **[On Hold] High-Resolution & Syntax-Colored MiniMap (Offscreen Texture Cache)**
   - **Policy**: Deferred for now since the current ultra-lightweight single-color line rendering (1 line = 1 horizontal bar) is sufficient for practical use
@@ -615,14 +619,44 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
   - **Phase 2 (Additional Formats & Extraction / Future Enhancement)**:
     - [ ] Local extraction for selected entries or full archives, `.tar` / `.tar.gz` / `.tgz` / `.gz` support, and nested archive browsing
 
-- [ ] **Sidebar "Files" Tree Folder Context Menu ("Open Folder as Root")**
-  - **Overview**: Add a right-click context menu to folder rows in the left sidebar "Files" tab with an "Open Folder" action that sets the selected folder as the tree root directory (via `navigate_sidebar_dir` + Git repository status refresh)
+- [x] **Sidebar "Files" Tree Folder Context Menu ("Open Folder as Root")**
+  - **Overview**: Added a right-click context menu to folder rows in the left sidebar "Files" tab (`attach_folder_context_menu`) with an "Open Folder (Set as Root)" action that sets the selected folder as the tree root directory (via `navigate_sidebar_dir` + Git repository status refresh)
 
-- [ ] **QuMaEditor-Style Zen Mode (Distraction-Free Writing Mode)**
-  - **Overview**: Introduce a Zen mode to `vivivi` that hides surrounding UI chrome (menu bar, tab bar, sidebar, status bar, etc.) for distraction-free writing
-  - **Focus Support Features**:
-    - Built-in white noise / ambient sound playback (toggle, volume control, etc.)
-    - Built-in Pomodoro timer (work/break cycle tracking and completion notifications)
+- [ ] **QuMaEditor-Style Zen Mode (Distraction-Free Writing Mode)** (Step 1 Implemented / Step 2 Ambient Audio Pending)
+  - **Overview**: Introduce a Zen mode to `vivivi` that hides surrounding UI chrome (menu bar, tab bar, sidebar, status bar, etc.) and centers the editor body for distraction-free writing
+  - **Phased Implementation**:
+    - [x] **Step 1 (Zen Mode Core + Pomodoro Timer)**: Toggle centered distraction-free layout via `F11` or `View > Zen Mode`, hiding chrome/minimap with a floating top-right Pomodoro timer (`25:00` work / `05:00` break cycles, start/pause/reset/completion status)
+    - [ ] **Step 2 (Ambient Sound)**: Built-in white noise / ambient sound playback (toggle, volume control, etc.)
+
+- [x] **Grep Search & Jump-to-File from Search Results**
+  - **Overview**: Added a "🔍 Search" tab (`SidebarTab::Search` / `Ctrl+Shift+F` / Tools menu) in the left sidebar supporting directory/extension filtering, case-sensitivity toggle, and direct click-to-open navigation to the matched file and line/column
+
+- [x] **TSV Support in CSV Mode (Table View & Editing)**
+  - **Overview**: Extended CSV mode to support `.tsv` (tab-separated) files with automatic `Delimiter::Tab` detection on open, `[TSV]` status bar badge in TUI/GUI, and `Toggle TSV Mode` (`:tsv`) in the GUI Edit menu
+
+- [x] **Japanese GUI Menu Localization (Settings Toggle, Japanese Default)**
+  - **Overview**: Added `GeneralConfig::menu_language` (defaulting to `"ja"`) with a Japanese/English selector in the Settings dialog ("General"), localizing the top menu bar and all dropdown menu items
+
+- [x] **Document Diff / Side-by-Side Comparison Feature**
+  - **Overview**: Implemented a Side-by-Side Diff viewer modal (`Tools > Compare Documents (Diff)...`) supporting open tab selection, auto-detected encoding file loading, left/right swap, and color-highlighted additions/deletions
+
+- [x] **Add Zed-Style Color Theme**
+  - **Overview**: Added modern, high-readability Zed editor-inspired color themes (`zed-one-dark` / `zed-one-light`) to the built-in theme presets (with TOML bootstrapping and `:theme` lookup)
+
+- [ ] **Sidebar "Files" Tree Protected Junction Folder Handling**
+  - **Overview**: When clicking to expand or navigate into Windows protected compatibility junctions (such as `All Users` or `Default User`), show a clear status notification instead of silently failing or appearing empty due to Access Denied errors
+
+- [ ] **CSV / TSV Mode Status Label & Menu Checkmark Cleanup**
+  - **Overview**: Fix mixed `[CSV]` / `TSV` status messages (e.g., `"TSV モード: 有効 [CSV] ..."`) so TSV mode consistently displays `[TSV]`, and fix the GUI Edit menu so selecting TSV mode does not also check "Toggle CSV Mode" (make checkmarks exclusive by delimiter: Comma vs Tab)
+
+- [ ] **2-Pane Filer Default Directory When No File Is Open**
+  - **Overview**: Fix the issue where opening the 2-pane filer (`:filer`) on an unnamed buffer shows nothing; default to opening the current root/working directory instead
+
+- [ ] **Fix Keyword Input in Sidebar Grep Search**
+  - **Overview**: Fix the issue where keyboard input is not received by the search query `TextEdit` in the sidebar "🔍 Search" tab so users can type search keywords normally
+
+- [ ] **Expand Zen Mode Editor Width to Full Window Width**
+  - **Overview**: Remove or relax the `zen_max_width` side-margin restriction in Zen mode (`F11`) so the editor fills the full window width
 
 
 

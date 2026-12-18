@@ -380,6 +380,98 @@ impl Theme {
         }
     }
 
+    /// 標準プリセット: Zed One Dark (Dark)
+    pub fn builtin_zed_one_dark() -> Self {
+        Self {
+            meta: ThemeMeta {
+                name: "Zed One Dark".to_string(),
+                author: "vivivi developers".to_string(),
+                variant: "dark".to_string(),
+            },
+            ui: ThemeUi {
+                bg_editor: ThemeColor::new(0x28, 0x2c, 0x33),
+                bg_panel: ThemeColor::new(0x21, 0x25, 0x2b),
+                bg_statusline: ThemeColor::new(0x2f, 0x34, 0x3e),
+                bg_selection: ThemeColor::new(0x3a, 0x42, 0x50),
+                bg_hover: ThemeColor::new(0x32, 0x36, 0x40),
+                bg_active: ThemeColor::new(0x3b, 0x40, 0x48),
+                fg_text: ThemeColor::new(0xdc, 0xe0, 0xe5),
+                fg_dimmed: ThemeColor::new(0x6c, 0x72, 0x80),
+                fg_linenumber: ThemeColor::new(0x4e, 0x54, 0x61),
+                fg_cursor: ThemeColor::new(0xdc, 0xe0, 0xe5),
+                bg_cursor: ThemeColor::new(0x61, 0xaf, 0xef),
+            },
+            modes: ThemeModes {
+                normal: ThemeColor::new(0x61, 0xaf, 0xef),
+                insert: ThemeColor::new(0x98, 0xc3, 0x79),
+                visual: ThemeColor::new(0xc6, 0x78, 0xdd),
+                command: ThemeColor::new(0xe5, 0xc0, 0x7b),
+                replace: ThemeColor::new(0xe0, 0x6c, 0x75),
+                keisen: ThemeColor::new(0x56, 0xb6, 0xc2),
+            },
+            gutter: ThemeGutter {
+                change_modified: ThemeColor::new(0xe5, 0xc0, 0x7b),
+                change_saved: ThemeColor::new(0x98, 0xc3, 0x79),
+            },
+            syntax: ThemeSyntax {
+                keyword: ThemeColor::new(0xc6, 0x78, 0xdd),
+                type_name: ThemeColor::new(0xe5, 0xc0, 0x7b),
+                function: ThemeColor::new(0x61, 0xaf, 0xef),
+                string: ThemeColor::new(0x98, 0xc3, 0x79),
+                number: ThemeColor::new(0xd1, 0x9a, 0x66),
+                comment: ThemeColor::new(0x5c, 0x63, 0x70),
+                macro_name: ThemeColor::new(0xe0, 0x6c, 0x75),
+                operator: ThemeColor::new(0x56, 0xb6, 0xc2),
+            },
+        }
+    }
+
+    /// 標準プリセット: Zed One Light (Light)
+    pub fn builtin_zed_one_light() -> Self {
+        Self {
+            meta: ThemeMeta {
+                name: "Zed One Light".to_string(),
+                author: "vivivi developers".to_string(),
+                variant: "light".to_string(),
+            },
+            ui: ThemeUi {
+                bg_editor: ThemeColor::new(0xfa, 0xfa, 0xfa),
+                bg_panel: ThemeColor::new(0xf0, 0xf0, 0xf1),
+                bg_statusline: ThemeColor::new(0xe5, 0xe5, 0xe6),
+                bg_selection: ThemeColor::new(0xd7, 0xdc, 0xe5),
+                bg_hover: ThemeColor::new(0xea, 0xea, 0xeb),
+                bg_active: ThemeColor::new(0xdd, 0xdd, 0xdf),
+                fg_text: ThemeColor::new(0x38, 0x3a, 0x42),
+                fg_dimmed: ThemeColor::new(0x69, 0x6c, 0x77),
+                fg_linenumber: ThemeColor::new(0x9d, 0x9d, 0x9f),
+                fg_cursor: ThemeColor::new(0x38, 0x3a, 0x42),
+                bg_cursor: ThemeColor::new(0x40, 0x78, 0xf2),
+            },
+            modes: ThemeModes {
+                normal: ThemeColor::new(0x40, 0x78, 0xf2),
+                insert: ThemeColor::new(0x50, 0xa1, 0x4f),
+                visual: ThemeColor::new(0xa6, 0x26, 0xa4),
+                command: ThemeColor::new(0xc1, 0x84, 0x01),
+                replace: ThemeColor::new(0xe4, 0x56, 0x49),
+                keisen: ThemeColor::new(0x01, 0x84, 0xbc),
+            },
+            gutter: ThemeGutter {
+                change_modified: ThemeColor::new(0xc1, 0x84, 0x01),
+                change_saved: ThemeColor::new(0x50, 0xa1, 0x4f),
+            },
+            syntax: ThemeSyntax {
+                keyword: ThemeColor::new(0xa6, 0x26, 0xa4),
+                type_name: ThemeColor::new(0xc1, 0x84, 0x01),
+                function: ThemeColor::new(0x40, 0x78, 0xf2),
+                string: ThemeColor::new(0x50, 0xa1, 0x4f),
+                number: ThemeColor::new(0x98, 0x68, 0x01),
+                comment: ThemeColor::new(0xa0, 0xa1, 0xa7),
+                macro_name: ThemeColor::new(0xe4, 0x56, 0x49),
+                operator: ThemeColor::new(0x01, 0x84, 0xbc),
+            },
+        }
+    }
+
     /// テーマの保存ディレクトリ（`%USERPROFILE%\.vivivi\themes\`）を取得します。
     pub fn themes_dir() -> PathBuf {
         if let Ok(userprofile) = std::env::var("USERPROFILE") {
@@ -413,6 +505,8 @@ impl Theme {
             "vivi-classic" | "viviclassic" => Some(Self::builtin_vivi_classic()),
             "vivivi-dark" | "vivividark" => Some(Self::builtin_vivivi_dark()),
             "vivivi-light" | "vivivilight" => Some(Self::builtin_vivivi_light()),
+            "zed-one-dark" | "zedonedark" | "zed-dark" => Some(Self::builtin_zed_one_dark()),
+            "zed-one-light" | "zedonelight" | "zed-light" => Some(Self::builtin_zed_one_light()),
             _ => None,
         }
     }
@@ -431,6 +525,8 @@ impl Theme {
             "vivi-classic".to_string(),
             "vivivi-dark".to_string(),
             "vivivi-light".to_string(),
+            "zed-one-dark".to_string(),
+            "zed-one-light".to_string(),
         ];
 
         let dir = Self::themes_dir();
@@ -463,6 +559,8 @@ impl Theme {
             ("vivi-classic.toml", Self::builtin_vivi_classic()),
             ("vivivi-dark.toml", Self::builtin_vivivi_dark()),
             ("vivivi-light.toml", Self::builtin_vivivi_light()),
+            ("zed-one-dark.toml", Self::builtin_zed_one_dark()),
+            ("zed-one-light.toml", Self::builtin_zed_one_light()),
         ];
 
         for (filename, theme) in presets {
@@ -501,6 +599,8 @@ mod tests {
             Theme::builtin_vivi_classic(),
             Theme::builtin_vivivi_dark(),
             Theme::builtin_vivivi_light(),
+            Theme::builtin_zed_one_dark(),
+            Theme::builtin_zed_one_light(),
         ];
 
         for original in themes {

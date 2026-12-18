@@ -72,7 +72,15 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
         ""
     };
 
-    let csv_badge = if app.is_csv_active { " [CSV]" } else { "" };
+    let csv_badge = if app.is_csv_active {
+        if app.csv_mode.options.delimiter == vivivi_modes::Delimiter::Tab {
+            " [TSV]"
+        } else {
+            " [CSV]"
+        }
+    } else {
+        ""
+    };
 
     let modified_badge = if app.buffer.is_modified() { " [+]" } else { "" };
 

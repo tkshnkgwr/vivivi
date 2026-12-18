@@ -91,6 +91,34 @@ impl ViviviGuiApp {
                         );
                     });
                 ui.end_row();
+
+                Self::nowrap_label(ui, "メニュー表示言語 (Menu Language):");
+                egui::ComboBox::from_id_salt("general_menu_language")
+                    .selected_text(
+                        match self
+                            .settings_dialog
+                            .draft_config
+                            .general
+                            .menu_language
+                            .as_str()
+                        {
+                            "en" => "English (英語)",
+                            _ => "日本語 (Japanese)",
+                        },
+                    )
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(
+                            &mut self.settings_dialog.draft_config.general.menu_language,
+                            "ja".to_string(),
+                            "日本語 (Japanese)",
+                        );
+                        ui.selectable_value(
+                            &mut self.settings_dialog.draft_config.general.menu_language,
+                            "en".to_string(),
+                            "English (英語)",
+                        );
+                    });
+                ui.end_row();
             });
 
         ui.add_space(10.0);

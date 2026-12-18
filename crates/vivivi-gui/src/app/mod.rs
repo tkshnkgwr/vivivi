@@ -42,6 +42,8 @@ use crate::theme::colors;
 pub enum SidebarTab {
     /// プロジェクト・ファイルツリー
     Files,
+    /// プロジェクト内 Grep 検索
+    Search,
     /// シンボル・見出しアウトライン
     Outline,
 }
@@ -150,6 +152,30 @@ pub struct ViviviGuiApp {
     pub(crate) mermaid_cache: crate::mermaid::MermaidCache,
     /// 直近フレームで OS ウィンドウがフォーカスを持っていたか（フォーカス復帰検知用）
     pub(crate) last_window_focused: bool,
+    /// Grep 検索クエリ（文字列または正規表現）
+    pub grep_query: String,
+    /// Grep 検索対象ディレクトリ（空欄時は `current_dir` を使用）
+    pub grep_dir: String,
+    /// Grep 検索で大文字小文字を区別しないか
+    pub grep_ignore_case: bool,
+    /// Grep 検索の拡張子フィルタ（カンマ区切り、例: `rs,toml`）
+    pub grep_ext_filter: String,
+    /// Grep 検索結果一覧
+    pub grep_results: Vec<vivivi_modes::GrepMatch>,
+    /// Grep 検索エラーメッセージ
+    pub grep_error: Option<String>,
+    /// Grep 検索を実行済みか
+    pub grep_has_searched: bool,
+    /// Grep 検索入力欄へフォーカスを当てる要求フラグ
+    pub grep_focus_input: bool,
+    /// Zen モード（集中執筆モード）が有効かどうか
+    pub zen_mode: bool,
+    /// Zen モード時の最大エディタ表示幅 (px)
+    pub zen_max_width: f32,
+    /// ポモドーロタイマー状態
+    pub pomodoro: panels::PomodoroTimerState,
+    /// 文書比較（2ファイル並列 Diff）モーダル状態
+    pub diff_viewer: modals::DiffViewerState,
 }
 
 impl ViviviGuiApp {
@@ -273,6 +299,18 @@ impl ViviviGuiApp {
             menu_bar: panels::MenuBarState::default(),
             mermaid_cache: crate::mermaid::MermaidCache::new(),
             last_window_focused: true,
+            grep_query: String::new(),
+            grep_dir: String::new(),
+            grep_ignore_case: true,
+            grep_ext_filter: String::new(),
+            grep_results: Vec::new(),
+            grep_error: None,
+            grep_has_searched: false,
+            grep_focus_input: false,
+            zen_mode: false,
+            zen_max_width: 820.0,
+            pomodoro: panels::PomodoroTimerState::default(),
+            diff_viewer: modals::DiffViewerState::default(),
         }
     }
 
@@ -302,6 +340,89 @@ impl ViviviGuiApp {
             #[cfg(not(test))]
             self.core.request_git_refresh(Some(target_dir));
         }
+    }
+
+    /// サイドバーを開き、Grep 検索タブへ切り替えて入力欄へフォーカスを移します。
+    pub fn open_grep_search(&mut self) {
+        self.sidebar_open = true;
+        self.sidebar_tab = SidebarTab::Search;
+        self.grep_focus_input = true;
+    }
+
+    /// 現在の入力条件で Grep 検索を実行し、結果一覧を更新します。
+    pub fn run_grep_search(&mut self) {
+        let query = self.grep_query.trim();
+        if query.is_empty() {
+            self.grep_error = Some("検索パターンを入力してください".to_string());
+            self.grep_results.clear();
+            self.grep_has_searched = false;
+            return;
+        }
+
+        let search_dir = if self.grep_dir.trim().is_empty() {
+            self.current_dir.clone()
+        } else {
+            PathBuf::from(self.grep_dir.trim())
+        };
+        let exts: Vec<&str> = self
+            .grep_ext_filter
+            .split(',')
+            .map(|s| s.trim().trim_start_matches('.'))
+            .filter(|s| !s.is_empty())
+            .collect();
+
+        self.grep_has_searched = true;
+        match vivivi_modes::execute_grep(&search_dir, query, self.grep_ignore_case, &exts) {
+            Ok(session) => {
+                let count = session.matches.len();
+                self.grep_results = session.matches.clone();
+                self.core.vi.grep_session = Some(session);
+                self.grep_error = None;
+                self.core.status_message = Some(format!(
+                    "Grep 完了 ({} 件): {}",
+                    count,
+                    search_dir.display()
+                ));
+            }
+            Err(err) => {
+                self.grep_error = Some(err.clone());
+                self.grep_results.clear();
+                self.core.status_message = Some(format!("Grep エラー: {err}"));
+            }
+        }
+    }
+
+    /// Grep 検索結果から対象ファイルを開き、該当行・列へジャンプします。
+    pub fn open_grep_match(&mut self, matched: &vivivi_modes::GrepMatch) {
+        let need_open = self
+            .core
+            .file_path
+            .as_ref()
+            .is_none_or(|p| *p != matched.file_path);
+        if need_open {
+            if self.core.buffer.is_modified() {
+                self.core.new_tab(Some(matched.file_path.clone()));
+            } else if let Err(e) = self.core.open_file(matched.file_path.clone()) {
+                self.core.status_message = Some(format!("ファイル読込エラー: {e}"));
+                return;
+            }
+        }
+
+        self.core.show_preview = false;
+        self.core.cursor.pos.line = matched.lineno.saturating_sub(1);
+        self.core.cursor.pos.col = matched.col.saturating_sub(1);
+        self.core.clamp_cursor();
+        self.core.scroll.0 = self.core.cursor.pos.line.saturating_sub(5);
+        if let Some(win) = self.core.windows.get_mut(self.core.active_window) {
+            win.cursor = self.core.cursor.clone();
+            win.scroll = self.core.scroll;
+        }
+        self.core.status_message = Some(format!(
+            "{}:{} | {}",
+            matched.file_path.display(),
+            matched.lineno,
+            matched.line_text.trim()
+        ));
     }
 
     /// テーマ名比較用に英数字のみの小文字キーへ正規化します。
@@ -540,17 +661,41 @@ impl eframe::App for ViviviGuiApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
 
-        // 1. トップパネル（メニューバー ＆ マルチタブバー）
-        self.render_top_panel(ui);
+        if let Some(finished_phase) = self.pomodoro.tick() {
+            self.core.status_message = Some(match finished_phase {
+                panels::PomodoroPhase::Work => {
+                    "🍅 ポモドーロ作業完了！休憩フェーズに入りました".to_string()
+                }
+                panels::PomodoroPhase::Break => {
+                    "🍅 休憩終了！次の集中作業フェーズに入りました".to_string()
+                }
+            });
+        }
+        if self.pomodoro.running {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        }
 
-        // 2. ボトムパネル（ステータスバー ＆ コマンドライン行）
-        self.render_bottom_panel(ui);
+        if self.zen_mode {
+            let pal = self.palette();
+            self.render_zen_margins(ui, &pal);
+        } else {
+            // 1. トップパネル（メニューバー ＆ マルチタブバー）
+            self.render_top_panel(ui);
 
-        // 3. サイドパネル（ファイルツリー / アウトライン）
-        self.render_sidebar(ui);
+            // 2. ボトムパネル（ステータスバー ＆ コマンドライン行）
+            self.render_bottom_panel(ui);
+
+            // 3. サイドパネル（ファイルツリー / アウトライン）
+            self.render_sidebar(ui);
+        }
 
         // 4. セントラルパネル（Painter描画、カーソル＆IME座標通知、ミニマップ）
         self.render_central_panel(ui);
+
+        if self.zen_mode {
+            let pal = self.palette();
+            self.render_zen_overlay(ctx, &pal);
+        }
 
         // 5. モーダルウィンドウ（ヘルプ、印刷プレビュー、履歴、ファイラー等）
         self.render_modals(ctx);
@@ -616,5 +761,43 @@ mod tests {
             gui.syntax_token_color(TokenType::StringLiteral),
             colors::ACCENT_GREEN
         );
+    }
+
+    #[test]
+    fn test_pomodoro_timer_state_and_diff_viewer() {
+        let mut timer = panels::PomodoroTimerState::default();
+        assert_eq!(timer.phase, panels::PomodoroPhase::Work);
+        assert_eq!(timer.formatted_time(), "25:00");
+        assert!(!timer.running);
+
+        timer.toggle();
+        assert!(timer.running);
+        assert_eq!(timer.advance(60.0), None);
+        assert_eq!(timer.formatted_time(), "24:00");
+
+        // 残り24分を進めると作業完了→休憩へ自動遷移
+        assert_eq!(
+            timer.advance(24.0 * 60.0),
+            Some(panels::PomodoroPhase::Work)
+        );
+        assert_eq!(timer.phase, panels::PomodoroPhase::Break);
+        assert_eq!(timer.completed_cycles, 1);
+        assert_eq!(timer.formatted_time(), "05:00");
+
+        timer.reset();
+        assert!(!timer.running);
+        assert_eq!(timer.phase, panels::PomodoroPhase::Work);
+        assert_eq!(timer.formatted_time(), "25:00");
+
+        // 文書比較状態のリコンピュート検証
+        let mut diff = modals::DiffViewerState {
+            left_text: "alpha\nbeta\n".to_string(),
+            right_text: "alpha\ngamma\ndelta\n".to_string(),
+            ..Default::default()
+        };
+        diff.recompute();
+        assert_eq!(diff.deleted_count, 1);
+        assert_eq!(diff.added_count, 2);
+        assert!(!diff.rows.is_empty());
     }
 }
