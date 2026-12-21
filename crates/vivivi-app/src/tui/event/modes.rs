@@ -544,6 +544,30 @@ pub(crate) fn handle_normal_mode(app: &mut App, key: KeyEvent) {
                 app.trigger_lex_edit();
                 return;
             }
+            KeyCode::Char('g') => {
+                app.g_pending = false;
+                let file_name = app
+                    .file_path
+                    .as_ref()
+                    .and_then(|p| p.file_name())
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "[無題]".to_string());
+                let total_lines = app.buffer.line_count();
+                let current_line = (app.cursor.pos.line + 1).min(total_lines.max(1));
+                let current_col = app.cursor.pos.col + 1;
+                let percent = (current_line * 100).checked_div(total_lines).unwrap_or(0);
+                let size = app.buffer.len();
+                app.status_message = Some(format!(
+                    "\"{}\" {}行 ({}) --{}%-- 行{}, 列{}",
+                    file_name, total_lines, size, percent, current_line, current_col
+                ));
+                return;
+            }
+            KeyCode::Char('l') => {
+                app.g_pending = false;
+                app.status_message = Some("画面を再描画しました".to_string());
+                return;
+            }
             _ => {}
         }
     }
