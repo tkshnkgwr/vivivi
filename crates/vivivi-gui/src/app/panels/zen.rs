@@ -54,7 +54,7 @@ impl Default for PomodoroTimerState {
             phase: PomodoroPhase::Work,
             work_minutes,
             break_minutes: 5,
-            remaining_secs: (work_minutes * 60) as f32,
+            remaining_secs: (work_minutes.saturating_mul(60)) as f32,
             completed_cycles: 0,
             last_tick: None,
         }
@@ -77,12 +77,12 @@ impl PomodoroTimerState {
         self.running = false;
         self.last_tick = None;
         self.phase = PomodoroPhase::Work;
-        self.remaining_secs = (self.work_minutes * 60) as f32;
+        self.remaining_secs = (self.work_minutes.saturating_mul(60)) as f32;
     }
 
     /// 経過時間分だけ残り時間を進め、フェーズ完了時は次のフェーズへ切り替えて完了したフェーズを返します。
     pub fn advance(&mut self, delta_secs: f32) -> Option<PomodoroPhase> {
-        if !self.running || delta_secs <= 0.0 {
+        if !self.running || !delta_secs.is_finite() || delta_secs <= 0.0 {
             return None;
         }
         self.remaining_secs -= delta_secs;
@@ -90,13 +90,13 @@ impl PomodoroTimerState {
             let finished = self.phase;
             match finished {
                 PomodoroPhase::Work => {
-                    self.completed_cycles += 1;
+                    self.completed_cycles = self.completed_cycles.saturating_add(1);
                     self.phase = PomodoroPhase::Break;
-                    self.remaining_secs = (self.break_minutes * 60) as f32;
+                    self.remaining_secs = (self.break_minutes.saturating_mul(60)) as f32;
                 }
                 PomodoroPhase::Break => {
                     self.phase = PomodoroPhase::Work;
-                    self.remaining_secs = (self.work_minutes * 60) as f32;
+                    self.remaining_secs = (self.work_minutes.saturating_mul(60)) as f32;
                 }
             }
             Some(finished)
@@ -122,7 +122,11 @@ impl PomodoroTimerState {
 
     /// `MM:SS` 形式の残り時間文字列を返します。
     pub fn formatted_time(&self) -> String {
-        let secs = self.remaining_secs.ceil().max(0.0) as u32;
+        let secs = if self.remaining_secs.is_finite() {
+            self.remaining_secs.ceil().max(0.0) as u32
+        } else {
+            0
+        };
         let mins = secs / 60;
         let rem = secs % 60;
         format!("{mins:02}:{rem:02}")
@@ -138,6 +142,7 @@ impl ViviviGuiApp {
             self.core.status_message =
                 Some("🧘 Zen モードを開始しました (F11 で通常表示へ戻る)".to_string());
         } else {
+            self.ambient_audio.stop();
             self.core.status_message = Some("Zen モードを終了しました".to_string());
         }
     }
@@ -169,9 +174,10 @@ impl ViviviGuiApp {
         if !self.zen_mode {
             return;
         }
+        if let Some(err) = self.ambient_audio.poll_error() {
+            self.core.status_message = Some(format!("集中音響エラー: {err}"));
+        }
 
-        let content_rect = ctx.content_rect();
-        let anchor_pos = egui::pos2((content_rect.right() - 290.0).max(8.0), 12.0);
         let phase_color = match self.pomodoro.phase {
             PomodoroPhase::Work => pal.accent_blue,
             PomodoroPhase::Break => pal.accent_green,
@@ -179,7 +185,7 @@ impl ViviviGuiApp {
 
         egui::Area::new(egui::Id::unique("zen_mode_floating_overlay"))
             .order(egui::Order::Foreground)
-            .fixed_pos(anchor_pos)
+            .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-12.0, 12.0))
             .show(ctx, |ui| {
                 Frame::popup(ui.style())
                     .fill(Color32::from_rgba_unmultiplied(
@@ -192,56 +198,126 @@ impl ViviviGuiApp {
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(Margin::symmetric(10, 6))
                     .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(
-                                egui::RichText::new(format!(
-                                    "🍅 {} [{}]",
-                                    self.pomodoro.formatted_time(),
-                                    self.pomodoro.phase.label_ja()
-                                ))
-                                .color(phase_color)
-                                .strong()
-                                .monospace()
-                                .size(12.5),
-                            );
-
-                            let toggle_label = if self.pomodoro.running { "⏸" } else { "▶" };
-                            if ui
-                                .small_button(toggle_label)
-                                .on_hover_text("ポモドーロ開始 / 一時停止")
-                                .clicked()
-                            {
-                                self.pomodoro.toggle();
-                            }
-
-                            if ui
-                                .small_button("↺")
-                                .on_hover_text("タイマーをリセット")
-                                .clicked()
-                            {
-                                self.pomodoro.reset();
-                            }
-
-                            if self.pomodoro.completed_cycles > 0 {
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
                                 ui.label(
                                     egui::RichText::new(format!(
-                                        "×{}",
-                                        self.pomodoro.completed_cycles
+                                        "🍅 {} [{}]",
+                                        self.pomodoro.formatted_time(),
+                                        self.pomodoro.phase.label_ja()
                                     ))
-                                    .color(pal.fg_dimmed)
-                                    .size(11.0),
+                                    .color(phase_color)
+                                    .strong()
+                                    .monospace()
+                                    .size(12.5),
                                 );
-                            }
+
+                                let toggle_label =
+                                    if self.pomodoro.running { "⏸" } else { "▶" };
+                                if ui
+                                    .small_button(toggle_label)
+                                    .on_hover_text("ポモドーロ開始 / 一時停止")
+                                    .clicked()
+                                {
+                                    self.pomodoro.toggle();
+                                }
+
+                                if ui
+                                    .small_button("↺")
+                                    .on_hover_text("タイマーをリセット")
+                                    .clicked()
+                                {
+                                    self.pomodoro.reset();
+                                }
+
+                                if self.pomodoro.completed_cycles > 0 {
+                                    ui.label(
+                                        egui::RichText::new(format!(
+                                            "×{}",
+                                            self.pomodoro.completed_cycles
+                                        ))
+                                        .color(pal.fg_dimmed)
+                                        .size(11.0),
+                                    );
+                                }
+
+                                ui.separator();
+
+                                if ui
+                                    .small_button("Zen 終了 (F11)")
+                                    .on_hover_text("通常レイアウトに戻る")
+                                    .clicked()
+                                {
+                                    self.toggle_zen_mode();
+                                }
+                            });
 
                             ui.separator();
 
-                            if ui
-                                .small_button("Zen 終了 (F11)")
-                                .on_hover_text("通常レイアウトに戻る")
-                                .clicked()
-                            {
-                                self.toggle_zen_mode();
-                            }
+                            // 集中音響コントロール行
+                            ui.horizontal(|ui| {
+                                let is_playing = self.ambient_audio.is_playing();
+                                let audio_btn_label = if is_playing {
+                                    "🔊 停止"
+                                } else {
+                                    "🔇 再生"
+                                };
+                                if ui
+                                    .small_button(audio_btn_label)
+                                    .on_hover_text("集中音響の再生 / 停止")
+                                    .clicked()
+                                {
+                                    match self.ambient_audio.toggle() {
+                                        Ok(true) => {
+                                            self.core.status_message = Some(format!(
+                                                "🎧 集中音響を再生中: {}",
+                                                self.ambient_audio.kind().label_ja()
+                                            ));
+                                        }
+                                        Ok(false) => {
+                                            self.core.status_message =
+                                                Some("集中音響を停止しました".to_string());
+                                        }
+                                        Err(err) => {
+                                            self.core.status_message =
+                                                Some(format!("集中音響エラー: {err}"));
+                                        }
+                                    }
+                                }
+
+                                let current_kind = self.ambient_audio.kind();
+                                let mut selected_kind = current_kind;
+                                egui::ComboBox::from_id_salt("zen_ambient_sound_kind")
+                                    .selected_text(current_kind.label_ja())
+                                    .width(116.0)
+                                    .show_ui(ui, |ui| {
+                                        for kind in crate::ambient_audio::AmbientSoundKind::ALL {
+                                            ui.selectable_value(
+                                                &mut selected_kind,
+                                                kind,
+                                                kind.label_ja(),
+                                            );
+                                        }
+                                    });
+                                if selected_kind != current_kind {
+                                    self.ambient_audio.set_kind(selected_kind);
+                                }
+
+                                let mut vol = self.ambient_audio.volume();
+                                let slider_resp = ui.add_sized(
+                                    [80.0, 16.0],
+                                    egui::Slider::new(&mut vol, 0.0..=1.0).show_value(false),
+                                );
+                                if slider_resp.changed() {
+                                    self.ambient_audio.set_volume(vol);
+                                }
+                                ui.label(
+                                    egui::RichText::new(format!("{:>3}%", (vol * 100.0).round()))
+                                        .color(pal.fg_dimmed)
+                                        .monospace()
+                                        .size(11.0),
+                                );
+                            });
                         });
                     });
             });

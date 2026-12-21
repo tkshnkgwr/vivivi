@@ -10,6 +10,9 @@
 Rather than storing settings in binary properties or Windows registry like legacy editors, `vivivi` persists human-readable **TOML** configurations.
 In particular, **color themes (syntax highlighting, editor background, UI badges)** are strictly decoupled from general editor settings into standalone theme files to facilitate easy addition, customization, sharing, and distribution.
 
+> [!NOTE]
+> The detailed, modular Japanese specification (including `window_state.json` persistence and the 4 sub-documents) is maintained in `docs/ja/SETTINGS_DESIGN.md` and `docs/ja/settings/`. This document summarizes the core architecture in English.
+
 ### 1.1 Directory Structure (`%USERPROFILE%\.vivivi\`)
 
 ```
@@ -20,14 +23,17 @@ In particular, **color themes (syntax highlighting, editor background, UI badges
 │   ├── openvivi.toml          # Revived OpenViVi signature dark palette
 │   ├── vivi-classic.toml      # ViVi 3/4 classic light/gray theme
 │   ├── vivivi-dark.toml       # Modern dark palette
-│   └── vivivi-light.toml      # Modern light palette
+│   ├── vivivi-light.toml      # Modern light palette
+│   ├── zed-one-dark.toml      # Zed-inspired dark palette
+│   └── zed-one-light.toml     # Zed-inspired light palette
 ├── types\                     # (Future) Filetype-specific configs (Rust, Markdown, etc.)
 │   ├── rust.toml
 │   └── markdown.toml
-└── cache\                     # Ephemeral caches (recent files, bookmarks, update check)
+└── cache\                     # Ephemeral caches (recent files, bookmarks, update check, window state)
     ├── recent.json
     ├── bookmarks.json
-    └── update_check.json
+    ├── update_check.json
+    └── window_state.json
 ```
 
 ---

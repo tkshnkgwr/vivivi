@@ -157,7 +157,7 @@ impl ViviviGuiApp {
         let mut trigger_browse = false;
         let mut trigger_cancel = false;
 
-        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if self.ime_preedit.is_empty() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             trigger_cancel = true;
         }
 

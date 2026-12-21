@@ -9,6 +9,10 @@
 ### 前提条件
 - **Rust ツールチェーン**: Rust 1.85+ (最新 stable 推奨、Edition 2024 必須要件)
 - **Git**: バージョン管理
+- **対象プラットフォーム**: 主対象は Windows。Linux 環境で `vivivi-gui` をビルドする場合は、追加で以下のシステム開発パッケージが必要です（`cpal` 集中音響および `eframe` / `rfd` 用）:
+  ```bash
+  sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config libgtk-3-dev
+  ```
 
 ```powershell
 # ツールチェーンの確認

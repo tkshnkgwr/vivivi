@@ -35,8 +35,9 @@ anyhow.workspace = true
 unicode-width.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-mermaid-rs-renderer = { version = "0.3", default-features = false }
+mermaid-rs-renderer.workspace = true
 resvg = "0.47"
+cpal = "0.15"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"

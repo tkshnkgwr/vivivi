@@ -79,9 +79,7 @@ pub(super) fn handle(app: &mut App, trimmed: &str) -> bool {
                     vivivi_modes::Delimiter::Comma => {
                         "CSV モード: 有効 [CSV] (カンマ区切り表形式表示)"
                     }
-                    vivivi_modes::Delimiter::Tab => {
-                        "TSV モード: 有効 [TSV] (タブ区切り表形式表示)"
-                    }
+                    vivivi_modes::Delimiter::Tab => "TSV モード: 有効 [TSV] (タブ区切り表形式表示)",
                 }
             } else {
                 match app.csv_mode.options.delimiter {

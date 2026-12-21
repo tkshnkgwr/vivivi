@@ -21,8 +21,9 @@ impl App {
             if p.is_dir() {
                 p.to_path_buf()
             } else {
-                valid_parent_dir(p)
-                    .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+                valid_parent_dir(p).unwrap_or_else(|| {
+                    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+                })
             }
         } else if let Some(ref fp) = self.file_path {
             valid_parent_dir(fp)
@@ -115,7 +116,7 @@ impl App {
 
     /// 印刷プレビューの横幅サイズを相対値（例: `-10` / `+10`）で調整します。
     pub fn adjust_preview_columns(&mut self, delta: isize) {
-        let next = (self.preview_columns as isize + delta).clamp(
+        let next = (self.preview_columns as isize).saturating_add(delta).clamp(
             Self::PREVIEW_MIN_COLUMNS as isize,
             Self::PREVIEW_MAX_COLUMNS as isize,
         ) as usize;
@@ -237,7 +238,7 @@ impl App {
         self.show_line_numbers = cfg.appearance.line_number;
         self.relative_number = cfg.appearance.relative_number;
         self.show_ruler = cfg.appearance.ruler;
-        self.tab_width = cfg.editing.tab_width;
+        self.tab_width = cfg.editing.tab_width.max(1);
         self.wrap = cfg.appearance.wrap;
         self.change_tracker.enabled = cfg.appearance.gutter_markers;
         self.list_chars_config.enabled = cfg.invisibles.enabled;

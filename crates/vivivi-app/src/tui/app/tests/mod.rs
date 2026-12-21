@@ -1,3 +1,5 @@
+//! TUI アプリケーション層の単体・結合テストモジュール。
+
 use super::*;
 
 #[allow(dead_code)]

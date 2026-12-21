@@ -104,7 +104,8 @@ ViVi特有のキラー編集支援機能およびモダンツール機能エン�
 
 ### 4.6 `vivivi-gui`
 `egui` / `eframe` によるネイティブ・デスクトップ GUI フロントエンドを担当します。
-- `app/`: メインループ (`mod.rs`)、キャンバス描画 (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`, `scrollbar.rs` [3レーン Overview Ruler 縦スクロールバー])、入力・IME 保護・パーティクル発火 (`input.rs`)、UI ペイン (`panels/`: `mod.rs`, `icon_renderer.rs` [9種ベクターアイコン], `top_bar.rs`, `menu_dropdown.rs`, `sidebar.rs`, `bottom_bar.rs`)、モーダル (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `markdown_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`)、2ペイン設定ダイアログ (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`)、非同期クラウド耐障害ツリー (`async_tree.rs`)。
+- `app/`: メインループ (`mod.rs`)、キャンバス描画 (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`, `scrollbar.rs` [3レーン Overview Ruler 縦スクロールバー])、入力・IME 保護・パーティクル発火 (`input/`: `mod.rs`, `keymap.rs`)、UI ペイン (`panels/`: `mod.rs`, `icon_renderer.rs` [9種ベクターアイコン], `top_bar.rs`, `menu_dropdown.rs`, `sidebar.rs`, `bottom_bar.rs`, `zen.rs`)、モーダル (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `markdown_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`)、2ペイン設定ダイアログ (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`)、非同期クラウド耐障害ツリー (`async_tree.rs`)。
+- `ambient_audio.rs`: Zen モード向けプロシージャル集中音響合成（ホワイト・ピンク・ブラウン・グレー・グリーンのカラーノイズ5種、高域ローパス・超低速ゆらぎ・軽いステレオ化）および `cpal` 遅延初期化ストリーム再生管理。
 - `mermaid.rs`: `mermaid-rs-renderer` + `resvg` による純粋 Rust Mermaid 図 SVG 生成・ラスタライズ・フォント遅延初期化・LRU テクスチャキャッシュおよび拡大ビューア状態管理。
 - `visualize.rs`: 2D 力学モデル（Force-Directed Graph）によるプロジェクト可視化グラフ。
 - `particles.rs`: 削除文字の物理重力落下アニメーションと 0% CPU アイドル制御。

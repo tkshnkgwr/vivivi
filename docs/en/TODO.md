@@ -622,11 +622,11 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
 - [x] **Sidebar "Files" Tree Folder Context Menu ("Open Folder as Root")**
   - **Overview**: Added a right-click context menu to folder rows in the left sidebar "Files" tab (`attach_folder_context_menu`) with an "Open Folder (Set as Root)" action that sets the selected folder as the tree root directory (via `navigate_sidebar_dir` + Git repository status refresh)
 
-- [ ] **QuMaEditor-Style Zen Mode (Distraction-Free Writing Mode)** (Step 1 Implemented / Step 2 Ambient Audio Pending)
+- [x] **QuMaEditor-Style Zen Mode (Distraction-Free Writing Mode)** (Step 1 & Step 2 Complete)
   - **Overview**: Introduce a Zen mode to `vivivi` that hides surrounding UI chrome (menu bar, tab bar, sidebar, status bar, etc.) and centers the editor body for distraction-free writing
   - **Phased Implementation**:
     - [x] **Step 1 (Zen Mode Core + Pomodoro Timer)**: Toggle centered distraction-free layout via `F11` or `View > Zen Mode`, hiding chrome/minimap with a floating top-right Pomodoro timer (`25:00` work / `05:00` break cycles, start/pause/reset/completion status)
-    - [ ] **Step 2 (Ambient Sound)**: Built-in white noise / ambient sound playback (toggle, volume control, etc.)
+    - [x] **Step 2 (Ambient Sound)**: Added asset-free procedural synthesis (`cpal` lazy-initialized output stream) with 5 color noises (White, Pink, Brown, Grey, Green), gentle high-frequency roll-off, ultra-slow subtle drift, light stereo crossfeed, play/stop toggle, and volume slider in the Zen overlay
 
 - [x] **Grep Search & Jump-to-File from Search Results**
   - **Overview**: Added a "🔍 Search" tab (`SidebarTab::Search` / `Ctrl+Shift+F` / Tools menu) in the left sidebar supporting directory/extension filtering, case-sensitivity toggle, and direct click-to-open navigation to the matched file and line/column
@@ -643,19 +643,19 @@ Focusing on features essential for primary/daily driver use (Gvim-compatible wor
 - [x] **Add Zed-Style Color Theme**
   - **Overview**: Added modern, high-readability Zed editor-inspired color themes (`zed-one-dark` / `zed-one-light`) to the built-in theme presets (with TOML bootstrapping and `:theme` lookup)
 
-- [ ] **Sidebar "Files" Tree Protected Junction Folder Handling**
+- [x] **Sidebar "Files" Tree Protected Junction Folder Handling**
   - **Overview**: When clicking to expand or navigate into Windows protected compatibility junctions (such as `All Users` or `Default User`), show a clear status notification instead of silently failing or appearing empty due to Access Denied errors
 
-- [ ] **CSV / TSV Mode Status Label & Menu Checkmark Cleanup**
+- [x] **CSV / TSV Mode Status Label & Menu Checkmark Cleanup**
   - **Overview**: Fix mixed `[CSV]` / `TSV` status messages (e.g., `"TSV モード: 有効 [CSV] ..."`) so TSV mode consistently displays `[TSV]`, and fix the GUI Edit menu so selecting TSV mode does not also check "Toggle CSV Mode" (make checkmarks exclusive by delimiter: Comma vs Tab)
 
-- [ ] **2-Pane Filer Default Directory When No File Is Open**
+- [x] **2-Pane Filer Default Directory When No File Is Open**
   - **Overview**: Fix the issue where opening the 2-pane filer (`:filer`) on an unnamed buffer shows nothing; default to opening the current root/working directory instead
 
-- [ ] **Fix Keyword Input in Sidebar Grep Search**
+- [x] **Fix Keyword Input in Sidebar Grep Search**
   - **Overview**: Fix the issue where keyboard input is not received by the search query `TextEdit` in the sidebar "🔍 Search" tab so users can type search keywords normally
 
-- [ ] **Expand Zen Mode Editor Width to Full Window Width**
+- [x] **Expand Zen Mode Editor Width to Full Window Width**
   - **Overview**: Remove or relax the `zen_max_width` side-margin restriction in Zen mode (`F11`) so the editor fills the full window width
 
 

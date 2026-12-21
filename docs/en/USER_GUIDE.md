@@ -393,6 +393,11 @@ cargo run -p vivivi-gui -- -R file1.rs file2.rs
   - Interactively tune 6 core categories with "Apply" (live preview) and "Save & Close" (persist to `%USERPROFILE%\.vivivi\config.toml`).
 - **Window State Persistence & Multi-Monitor Safeguard**:
   - Automatically records window position, size, and maximized state to `%USERPROFILE%\.vivivi\cache\window_state.json` on shutdown. If secondary monitors are disconnected, virtual screen intersection logic safely centers the window on the primary screen.
+- **Zen Mode (Distraction-Free Writing) & Ambient Color Noise (GUI Only / `F11`)**:
+  - Press `F11` or select `View > Zen Mode` to hide the menu bar, tab bar, sidebar, status bar, and minimap so the editor expands across the full window width.
+  - The floating top-right overlay includes a **Pomodoro Timer** (`25:00` work / `05:00` break cycles, start/pause/reset) and **Ambient Sound** (5 color noises, play/stop toggle, `0%–100%` volume slider). Audio automatically stops when exiting Zen mode.
+  - **Choosing from the 5 Color Noises** (asset-free real-time synthesis with gentle low-pass softening, ultra-slow subtle drift, and light stereo crossfeed): **White** (masking speech/noise), **Pink** (all-rounder `1/f` for long sessions), **Brown** (deep low-frequency focus), **Grey** (equal-loudness balanced masking), and **Green** (calm mid-range around `500 Hz`). Around `20%–40%` volume works best for focused work.
+  - **Sleep & Relaxation Tips**: Prefer low-stimulation **Pink → Brown → Green** at a quiet `15%–25%` volume. See `:help zen` (in Japanese) for full details.
 
 ---
 

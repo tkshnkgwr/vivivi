@@ -1,3 +1,5 @@
+//! Vi コマンド実行エンジンの単体テスト群。
+
 use super::*;
 use crate::command::{Motion, Operator, ViCommand};
 use crate::mode::ViMode;

@@ -220,6 +220,8 @@ impl AsyncFileTree {
             if started_at.elapsed() > self.timeout_duration {
                 self.status = ScanStatus::Timeout;
                 self.rx = None;
+                self.is_silent_refresh = false;
+                self.pending_restore_expanded.clear();
                 return true;
             }
 
@@ -548,13 +550,7 @@ fn scan_directory_safe(dir: &Path) -> Result<Vec<FileEntryNode>, String> {
     }
 
     // ディレクトリを先頭に、同種別は名前順（大文字小文字無視）でソート
-    entries.sort_by(|a, b| {
-        if a.is_dir != b.is_dir {
-            b.is_dir.cmp(&a.is_dir)
-        } else {
-            a.name.to_lowercase().cmp(&b.name.to_lowercase())
-        }
-    });
+    entries.sort_by_cached_key(|e| (!e.is_dir, e.name.to_lowercase()));
 
     Ok(entries)
 }

@@ -4,6 +4,45 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.8.0] - 2026-12-18 (updated 2026-12-21)
+
+### Added
+- **QuMaEditor-Style Zen Mode + Pomodoro Timer + Ambient Color Noise (GUI Only / `F11`)**:
+  - Added Zen mode (`crates/vivivi-gui/src/app/panels/zen.rs`), temporarily hiding surrounding chrome (menu bar, tab bar, sidebar, status bar, minimap) so the editor expands across the full window width.
+  - Added a floating top-right overlay with a Pomodoro timer (`25:00` work / `05:00` break, start/pause/reset/cycle counter) and ambient sound controls.
+  - Implemented asset-free procedural synthesis (`crates/vivivi-gui/src/ambient_audio.rs`, lazy `cpal` stream) supporting 5 color noises (White, Pink, Brown, Grey, Green) with gentle high-frequency roll-off, ultra-slow subtle drift, light stereo crossfeed, play/stop toggle, and 0%–100% volume control.
+  - Added `:help zen` (`doc/help/zen.md`) documenting characteristics, work use cases, and sleep-aid tips for each noise type.
+- **Side-by-Side Document Diff Viewer**:
+  - Added `Tools > Compare Documents (Diff)...` modal (`crates/vivivi-gui/src/app/modals/diff_viewer.rs`) with left/right swap, open-tab selection, and auto-detected encoding file loading.
+- **Sidebar Grep Search Tab & Jump-to-File (`Ctrl+Shift+F`)**:
+  - Added regex Grep search with directory/extension filters and case-sensitivity toggle, plus click-to-open navigation to the matched line/column.
+- **Japanese GUI Menu Localization (Japanese Default / Language Toggle in Settings)**, **Zed-Style Color Themes (`zed-one-dark` / `zed-one-light`)**, **TSV Mode Support (`[TSV]` badge / `:tsv`)**, and **Sidebar Folder Context Menu ("Open Folder as Root")**.
+
+### Fixed & Hardened
+- **2026-12-21 Bug Fixes & Code Health Improvements**:
+  - Added clear status notifications when expanding or navigating into Windows protected junction folders in the sidebar Files tree.
+  - Unified TSV status text to `[TSV]` and made GUI Edit menu CSV/TSV checkmarks mutually exclusive by delimiter.
+  - Fixed 2-pane filer (`:filer`) to fall back to the current working directory on unnamed buffers or bare relative filenames.
+  - Prevented editor input capture while egui text widgets (such as the sidebar Grep input) hold keyboard focus.
+  - Fixed Save As dialog `Esc`/IME handling, async tree timeout state resets, Pomodoro `NaN`/overflow guards, ambient audio stream error sync & cached filter coefficients, split `input.rs` into `input/{mod,keymap}.rs`, and centralized `zip` / `mermaid-rs-renderer` in `[workspace.dependencies]`.
+
+---
+
+## [1.7.2] - 2026-12-17
+
+### Fixed
+- **Status Bar Error Highlight False Positives**: Fixed normal file-open messages turning red when file paths contained keywords like `E` by sharing a common TUI/GUI error-detection helper.
+
+---
+
+## [1.7.1] - 2026-12-16
+
+### Added & Fixed
+- **Auto & Manual File Tree Refresh (Preserving Expanded Folders)**: Added silent background refresh on window refocus, saves, and external command runs while preserving expanded tree state.
+- **Panic Log Leap-Day Calculation Fix**: Fixed date calculation edge case in `crates/vivivi-app/src/panic_log.rs`.
+
+---
+
 ## [1.7.0] - 2026-12-15
 
 ### Added

@@ -1,3 +1,5 @@
+//! Ex コマンド実行・置換・モード切替のテスト群。
+
 use super::*;
 
 #[test]
@@ -1014,13 +1016,22 @@ fn test_tsv_file_opens_in_csv_mode_with_tab_delimiter() {
     crate::tui::event::execute_ex_command(&mut app, "tsv");
     assert!(!app.is_csv_active);
     let off_msg = app.status_message.clone().unwrap_or_default();
-    assert!(off_msg.contains("TSV"), "TSV解除メッセージであること: {off_msg}");
+    assert!(
+        off_msg.contains("TSV"),
+        "TSV解除メッセージであること: {off_msg}"
+    );
     crate::tui::event::execute_ex_command(&mut app, "tsv");
     assert!(app.is_csv_active);
     assert_eq!(app.csv_mode.options.delimiter, vivivi_modes::Delimiter::Tab);
     let on_msg = app.status_message.clone().unwrap_or_default();
-    assert!(on_msg.contains("[TSV]"), "TSV有効メッセージに[TSV]が含まれること: {on_msg}");
-    assert!(!on_msg.contains("[CSV]"), "TSV有効メッセージに[CSV]が混在しないこと: {on_msg}");
+    assert!(
+        on_msg.contains("[TSV]"),
+        "TSV有効メッセージに[TSV]が含まれること: {on_msg}"
+    );
+    assert!(
+        !on_msg.contains("[CSV]"),
+        "TSV有効メッセージに[CSV]が混在しないこと: {on_msg}"
+    );
 
     let _ = std::fs::remove_dir_all(&temp_dir);
 }

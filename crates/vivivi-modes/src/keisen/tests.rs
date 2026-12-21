@@ -1,3 +1,5 @@
+//! Unicode 罫線描画・保護編集モジュールの単体テスト群。
+
 use super::*;
 use vivivi_core::TextBuffer;
 

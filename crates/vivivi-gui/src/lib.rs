@@ -13,6 +13,7 @@
 //! assert!(!mgr.is_active());
 //! ```
 
+pub mod ambient_audio;
 pub mod app;
 pub mod fonts;
 pub mod ime_ctrl;

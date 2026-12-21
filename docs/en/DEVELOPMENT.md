@@ -9,6 +9,10 @@ This document provides guidelines for local development, workspace build command
 ### Prerequisites
 - **Rust Toolchain**: Rust 1.85+ (Latest stable recommended, required for Edition 2024)
 - **Git**: Version control
+- **Target Platform**: Windows is the primary target. When building `vivivi-gui` on Linux, install the following system development packages (required by `cpal` ambient audio and `eframe` / `rfd`):
+  ```bash
+  sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config libgtk-3-dev
+  ```
 
 ```powershell
 # Verify toolchain

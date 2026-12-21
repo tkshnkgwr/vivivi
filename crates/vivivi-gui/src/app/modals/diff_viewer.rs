@@ -248,6 +248,14 @@ impl ViviviGuiApp {
                 let avail_w = ui.available_width();
                 let pane_w = ((avail_w - 14.0) * 0.5).max(200.0);
 
+                let cell_style = DiffCellStyle {
+                    pane_w,
+                    pal,
+                    del_bg,
+                    ins_bg,
+                    empty_bg,
+                };
+
                 egui::ScrollArea::both()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
@@ -255,26 +263,18 @@ impl ViviviGuiApp {
                             ui.horizontal(|ui| {
                                 render_diff_cell(
                                     ui,
-                                    pane_w,
+                                    &cell_style,
                                     row.left_lineno,
                                     row.left_text.as_deref(),
                                     row.left_type,
-                                    pal,
-                                    del_bg,
-                                    ins_bg,
-                                    empty_bg,
                                 );
                                 ui.separator();
                                 render_diff_cell(
                                     ui,
-                                    pane_w,
+                                    &cell_style,
                                     row.right_lineno,
                                     row.right_text.as_deref(),
                                     row.right_type,
-                                    pal,
-                                    del_bg,
-                                    ins_bg,
-                                    empty_bg,
                                 );
                             });
                         }
@@ -316,18 +316,28 @@ impl ViviviGuiApp {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn render_diff_cell(
-    ui: &mut egui::Ui,
+struct DiffCellStyle<'a> {
     pane_w: f32,
-    lineno: Option<usize>,
-    text: Option<&str>,
-    diff_type: DiffType,
-    pal: &GuiPalette,
+    pal: &'a GuiPalette,
     del_bg: Color32,
     ins_bg: Color32,
     empty_bg: Color32,
+}
+
+fn render_diff_cell(
+    ui: &mut egui::Ui,
+    style: &DiffCellStyle<'_>,
+    lineno: Option<usize>,
+    text: Option<&str>,
+    diff_type: DiffType,
 ) {
+    let DiffCellStyle {
+        pane_w,
+        pal,
+        del_bg,
+        ins_bg,
+        empty_bg,
+    } = *style;
     let bg = match (text, diff_type) {
         (None, _) => empty_bg,
         (_, DiffType::Delete) => del_bg,

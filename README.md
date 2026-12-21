@@ -6,7 +6,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Rust 2024](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](https://www.rust-lang.org)
-[![Version](https://img.shields.io/badge/version-v1.7.0-brightgreen.svg)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v1.8.0-brightgreen.svg)](Cargo.toml)
 [![Platform](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://github.com/tkshnkgwr/vivivi)
 
 [English](./README.md) | [日本語](./README_JA.md)
@@ -27,9 +27,9 @@ It would be a privilege if former ViVi or OpenViVi users find a home here, thoug
 * **Development Approach**:  
   The Rust implementation is developed in active collaboration with AI (Gemini). As I am relatively new to GitHub and open-source workflows, I appreciate your patience and understanding.
 * **Current Status**:  
-  Official Stable Release (`v1.7.0`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` (0.38) are implemented and share a unified headless core.
+  Official Stable Release (`v1.8.0`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` (0.38) are implemented and share a unified headless core.
 * **GUI & TUI Dual Architecture**:  
-  Use `vivivi` for ultra-fast terminal/SSH workflows, or launch `vivivi-gui` for a modern Tokyo Night desktop experience with PlemolJP typography, 9 switchable file icon themes, a 3-lane Overview Ruler scrollbar & minimap, a Save As dialog with encoding/newline selection, inline Japanese IME, and gravity-drop deletion animations.
+  Use `vivivi` for ultra-fast terminal/SSH workflows, or launch `vivivi-gui` for a modern desktop experience with PlemolJP typography, Zed-style color themes (`zed-one-dark` / `zed-one-light`), Japanese/English GUI menus, Zen Mode (`F11`) with Pomodoro timer & 5 procedural color noises, Side-by-Side Diff viewer, sidebar Grep search, offline Mermaid diagram preview & PDF embedding, read-only `.zip` archive browsing, inline Japanese IME, and gravity-drop deletion animations.
 
 ---
 
@@ -230,16 +230,16 @@ https://github.com/vivisuke/openViVi (MIT License)
 
 This project is deeply indebted to and inspired by the incredible, selfless efforts of the open-source community who have developed and maintained foundational software and linguistic datasets for decades:
 
-### 1. The SKK Project (SKK Development Team)
+### 1. openViVi
+- **Author**: vivisuke ([https://github.com/vivisuke/openViVi](https://github.com/vivisuke/openViVi))
+- **Tribute**: Sincere thanks to vivisuke for preserving and sharing the architecture and spirit of the classic ViVi editor as open source under the MIT license.
+
+### 2. The SKK Project (SKK Development Team)
 - **Overview**: The "Simple Kana to Kanji conversion" (SKK) input method system originating from Emacs.
 - **Tribute**: We express our deepest gratitude to Masahiko Sato, the original author, and the entire successive development team and dictionary maintainers. Maintaining massive, high-quality Japanese dictionaries freely available for over 30 years represents an extraordinary contribution to the open-source world. `vivivi`'s Romaji-to-Japanese search parsing engine fully benefits from the clean, robust format established by the SKK project.
 - **External Dictionaries**: Optional external dictionary files (e.g., `SKK-JISYO.L`) that users may configure are licensed under the GNU General Public License (GPL). `vivivi` loads these dictionaries strictly as external data files, keeping core binary licenses clean.
 
-### 2. Migemo (Romaji Incremental Japanese Search)
+### 3. Migemo (Romaji Incremental Japanese Search)
 - **Creator**: Satoru Takabayashi
 - **Tribute**: Our sincerest admiration and thanks to Satoru Takabayashi for inventing the brilliant concept and algorithm of searching Japanese text incrementally directly from Romaji input without toggling the IME.
-
-### 3. openViVi
-- **Author**: vivisuke ([https://github.com/vivisuke/openViVi](https://github.com/vivisuke/openViVi))
-- **Tribute**: Sincere thanks to vivisuke for preserving and sharing the architecture and spirit of the classic ViVi editor as open source under the MIT license.
 

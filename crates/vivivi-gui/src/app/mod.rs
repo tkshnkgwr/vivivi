@@ -174,6 +174,8 @@ pub struct ViviviGuiApp {
     pub zen_max_width: f32,
     /// ポモドーロタイマー状態
     pub pomodoro: panels::PomodoroTimerState,
+    /// Zen モード集中音響コントローラ
+    pub ambient_audio: crate::ambient_audio::AmbientAudioController,
     /// 文書比較（2ファイル並列 Diff）モーダル状態
     pub diff_viewer: modals::DiffViewerState,
 }
@@ -310,6 +312,7 @@ impl ViviviGuiApp {
             zen_mode: false,
             zen_max_width: f32::INFINITY,
             pomodoro: panels::PomodoroTimerState::default(),
+            ambient_audio: crate::ambient_audio::AmbientAudioController::default(),
             diff_viewer: modals::DiffViewerState::default(),
         }
     }
