@@ -267,6 +267,22 @@ impl CommandParser {
         }
     }
 
+    /// Ex コマンド履歴と検索履歴を一括設定します（永続ファイルからの復元用）。
+    ///
+    /// 各履歴は末尾 `MAX_COMMAND_HISTORY` 件までを保持します。
+    pub fn set_histories(&mut self, mut ex: Vec<String>, mut search: Vec<String>) {
+        if ex.len() > MAX_COMMAND_HISTORY {
+            ex.drain(0..ex.len() - MAX_COMMAND_HISTORY);
+        }
+        if search.len() > MAX_COMMAND_HISTORY {
+            search.drain(0..search.len() - MAX_COMMAND_HISTORY);
+        }
+        self.ex_history = ex;
+        self.search_history = search;
+        self.history_index = None;
+        self.history_draft.clear();
+    }
+
     /// 現在のコマンドライン入力バッファを直接置き換えます。
     pub fn set_command_line_buffer(&mut self, new_buffer: String) {
         if let ParserState::CommandLine { ref mut buffer, .. } = self.state {

@@ -248,30 +248,41 @@ impl ViviviGuiApp {
             .show(ui, |ui| {
                 ui.style_mut().interaction.selectable_labels = false;
                 ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Files, " 📁 Files ");
-                    let search_tab_label = if self.is_menu_japanese() {
-                        " 🔍 検索 "
-                    } else {
-                        " 🔍 Search "
-                    };
-                    if ui
-                        .selectable_value(
-                            &mut self.sidebar_tab,
-                            SidebarTab::Search,
-                            search_tab_label,
-                        )
-                        .clicked()
+                    if super::ui_icons::ui_icon_selectable(
+                        ui,
+                        self.sidebar_tab == SidebarTab::Files,
+                        super::ui_icons::UiIcon::Folder,
+                        "Files",
+                    )
+                    .clicked()
                     {
+                        self.sidebar_tab = SidebarTab::Files;
+                    }
+                    let search_tab_label = if self.is_menu_japanese() {
+                        "検索"
+                    } else {
+                        "Search"
+                    };
+                    if super::ui_icons::ui_icon_selectable(
+                        ui,
+                        self.sidebar_tab == SidebarTab::Search,
+                        super::ui_icons::UiIcon::Search,
+                        search_tab_label,
+                    )
+                    .clicked()
+                    {
+                        self.sidebar_tab = SidebarTab::Search;
                         self.grep_focus_input = true;
                     }
-                    if ui
-                        .selectable_value(
-                            &mut self.sidebar_tab,
-                            SidebarTab::Outline,
-                            " 🔖 Outline ",
-                        )
-                        .clicked()
+                    if super::ui_icons::ui_icon_selectable(
+                        ui,
+                        self.sidebar_tab == SidebarTab::Outline,
+                        super::ui_icons::UiIcon::Outline,
+                        "Outline",
+                    )
+                    .clicked()
                     {
+                        self.sidebar_tab = SidebarTab::Outline;
                         self.core.sync_outline_if_dirty();
                     }
                 });
@@ -699,7 +710,9 @@ impl ViviviGuiApp {
         ui.horizontal(|ui| {
             ui.checkbox(&mut self.grep_ignore_case, "Aa 大小無視");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("🔍 検索").clicked() {
+                if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Search, "検索")
+                    .clicked()
+                {
                     trigger_search = true;
                 }
             });

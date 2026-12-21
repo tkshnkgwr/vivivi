@@ -326,7 +326,7 @@ pub struct AmbientAudioController {
 impl Default for AmbientAudioController {
     fn default() -> Self {
         let kind = AmbientSoundKind::default();
-        let volume = 0.35_f32;
+        let volume = 0.20_f32;
         Self {
             kind,
             volume,
@@ -576,6 +576,7 @@ mod tests {
         let mut ctrl = AmbientAudioController::default();
         assert!(!ctrl.is_playing());
         assert_eq!(ctrl.kind(), AmbientSoundKind::White);
+        assert!((ctrl.volume() - 0.20).abs() < f32::EPSILON);
 
         for kind in AmbientSoundKind::ALL {
             ctrl.set_kind(kind);

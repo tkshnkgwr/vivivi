@@ -36,7 +36,7 @@ pub mod process;
 mod runtime_guards;
 mod tabs;
 pub mod tools;
-pub use tools::get_recent_file_path;
+pub use tools::{get_history_file_path, get_recent_file_path};
 mod update;
 mod windows;
 
@@ -714,6 +714,8 @@ impl App {
             file_tree_refresh_requested: false,
         };
         app.refresh_outline();
+        #[cfg(not(test))]
+        app.load_command_history();
         #[cfg(not(test))]
         app.request_git_refresh(None);
         app

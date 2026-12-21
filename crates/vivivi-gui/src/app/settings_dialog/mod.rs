@@ -54,7 +54,7 @@ impl SettingsCategory {
         }
     }
 
-    /// アイコン
+    /// 旧絵文字アイコン（公開 API 互換維持）
     pub fn icon(&self) -> &'static str {
         match self {
             SettingsCategory::General => "⚙",
@@ -63,6 +63,19 @@ impl SettingsCategory {
             SettingsCategory::Editing => "✏",
             SettingsCategory::Tools => "⚒",
             SettingsCategory::Keymap => "⌨",
+        }
+    }
+
+    /// 単色線画アイコン種別
+    pub(crate) fn ui_icon(&self) -> super::panels::ui_icons::UiIcon {
+        use super::panels::ui_icons::UiIcon;
+        match self {
+            SettingsCategory::General => UiIcon::Gear,
+            SettingsCategory::Appearance => UiIcon::Sliders,
+            SettingsCategory::Invisibles => UiIcon::Eye,
+            SettingsCategory::Editing => UiIcon::Pencil,
+            SettingsCategory::Tools => UiIcon::Wrench,
+            SettingsCategory::Keymap => UiIcon::Keyboard,
         }
     }
 }
@@ -257,13 +270,14 @@ impl ViviviGuiApp {
                 ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), |ui| {
                     for cat in SettingsCategory::all() {
                         let name = cat.display_name();
-                        let icon = cat.icon();
-                        let label = format!("{icon} {name}");
-
                         let is_active = self.settings_dialog.active_category == *cat;
-                        let resp = ui
-                            .selectable_label(is_active, label)
-                            .on_hover_cursor(egui::CursorIcon::PointingHand);
+                        let resp = super::panels::ui_icons::ui_icon_selectable(
+                            ui,
+                            is_active,
+                            cat.ui_icon(),
+                            name,
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand);
                         if resp.clicked() {
                             self.settings_dialog.active_category = *cat;
                         }
@@ -295,9 +309,12 @@ impl ViviviGuiApp {
         let pal = self.palette();
         ui.horizontal(|ui| {
             // [デフォルトに戻す]
-            let reset_btn = ui
-                .button("🔄 デフォルトに戻す")
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            let reset_btn = super::panels::ui_icons::ui_icon_button(
+                ui,
+                super::panels::ui_icons::UiIcon::Refresh,
+                "デフォルトに戻す",
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
             if reset_btn.clicked() {
                 self.settings_dialog.draft_config = AppConfig::default();
                 self.settings_dialog.space_char_buf = self

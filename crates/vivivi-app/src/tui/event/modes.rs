@@ -447,6 +447,8 @@ pub(crate) fn handle_command_line_mode(app: &mut App, key: KeyEvent) {
             } else {
                 app.feed_vi_char('\n');
             }
+            #[cfg(not(test))]
+            app.save_command_history();
         }
         KeyCode::Char(c)
             if !(key.modifiers.contains(KeyModifiers::CONTROL)

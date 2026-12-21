@@ -5,6 +5,7 @@ pub(crate) mod icon_renderer;
 mod menu_dropdown;
 mod sidebar;
 mod top_bar;
+pub(crate) mod ui_icons;
 pub mod zen;
 
 pub use zen::{PomodoroPhase, PomodoroTimerState};

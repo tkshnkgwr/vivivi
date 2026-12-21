@@ -9,7 +9,11 @@ impl ViviviGuiApp {
     /// 1. 一般 (General)
     pub(super) fn render_category_general(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
-        ui.heading("⚙ 1. 一般設定 (General)");
+        super::super::panels::ui_icons::ui_icon_heading(
+            ui,
+            super::super::panels::ui_icons::UiIcon::Gear,
+            "1. 一般設定 (General)",
+        );
         ui.label(
             egui::RichText::new(
                 "エディタの基本動作、エンコーディング、および安全制御を設定します。",
@@ -215,8 +219,14 @@ impl ViviviGuiApp {
         ui.add_space(8.0);
         let status = self.core.update_status();
         ui.horizontal_wrapped(|ui| {
-            if ui.button("🔄 今すぐ更新を確認 (:checkupdate)").clicked() {
-                self.core.status_message = Some("🔄 アップデートを確認中...".to_string());
+            if super::super::panels::ui_icons::ui_icon_button(
+                ui,
+                super::super::panels::ui_icons::UiIcon::Refresh,
+                "今すぐ更新を確認 (:checkupdate)",
+            )
+            .clicked()
+            {
+                self.core.status_message = Some("アップデートを確認中...".to_string());
                 self.core.check_for_updates(true);
             }
 
@@ -231,7 +241,12 @@ impl ViviviGuiApp {
                     if ui.button("ダウンロード").clicked() {
                         self.core.download_update();
                     }
-                    if ui.button("🌐 リリースページ").clicked()
+                    if super::super::panels::ui_icons::ui_icon_button(
+                        ui,
+                        super::super::panels::ui_icons::UiIcon::ExternalLink,
+                        "リリースページ",
+                    )
+                    .clicked()
                         && let Err(e) = self.core.open_release_page()
                     {
                         self.core.status_message = Some(e);
@@ -262,12 +277,21 @@ impl ViviviGuiApp {
                     }
                 }
                 moult_update::UpdateStatus::ReadyToApply { ref release, .. } => {
-                    Self::nowrap_label(
-                        ui,
-                        egui::RichText::new(format!("✨ v{} 準備完了", release.version))
-                            .color(pal.accent_green)
-                            .strong(),
-                    );
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        super::super::panels::ui_icons::ui_icon(
+                            ui,
+                            super::super::panels::ui_icons::UiIcon::CheckCircle,
+                            14.0,
+                            pal.accent_green,
+                        );
+                        Self::nowrap_label(
+                            ui,
+                            egui::RichText::new(format!("v{} 準備完了", release.version))
+                                .color(pal.accent_green)
+                                .strong(),
+                        );
+                    });
                     if ui.button("反映して再起動").clicked()
                         && let Err(e) = self.core.apply_update_and_restart()
                     {
@@ -284,7 +308,12 @@ impl ViviviGuiApp {
                     Self::nowrap_label(ui, egui::RichText::new("照会中...").color(pal.accent_blue));
                 }
                 moult_update::UpdateStatus::Failed(_) => {
-                    if ui.button("🌐 手動ダウンロード").clicked()
+                    if super::super::panels::ui_icons::ui_icon_button(
+                        ui,
+                        super::super::panels::ui_icons::UiIcon::ExternalLink,
+                        "手動ダウンロード",
+                    )
+                    .clicked()
                         && let Err(e) = self.core.open_release_page()
                     {
                         self.core.status_message = Some(e);
@@ -297,10 +326,19 @@ impl ViviviGuiApp {
         // 長いネットワーク/TLS エラー文は別行で確実に折り返し表示し、ウィンドウ幅の拡張を防止
         if let moult_update::UpdateStatus::Failed(ref err) = status {
             ui.add_space(4.0);
-            ui.add(
-                egui::Label::new(egui::RichText::new(format!("⚠️ {err}")).color(pal.accent_red))
-                    .wrap_mode(egui::TextWrapMode::Wrap),
-            );
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                super::super::panels::ui_icons::ui_icon(
+                    ui,
+                    super::super::panels::ui_icons::UiIcon::AlertTriangle,
+                    14.0,
+                    pal.accent_red,
+                );
+                ui.add(
+                    egui::Label::new(egui::RichText::new(err).color(pal.accent_red))
+                        .wrap_mode(egui::TextWrapMode::Wrap),
+                );
+            });
         }
 
         if crate::shell_integration::is_supported() {
@@ -344,7 +382,11 @@ impl ViviviGuiApp {
     /// 2. 表示・外観 (Appearance)
     pub(super) fn render_category_appearance(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context) {
         let pal = self.palette();
-        ui.heading("🎨 2. 表示・外観設定 (Appearance)");
+        super::super::panels::ui_icons::ui_icon_heading(
+            ui,
+            super::super::panels::ui_icons::UiIcon::Sliders,
+            "2. 表示・外観設定 (Appearance)",
+        );
         ui.label(
             egui::RichText::new("カラーテーマ、行番号、ガター、およびGUIフォントを設定します。")
                 .color(pal.fg_dimmed),
@@ -579,7 +621,11 @@ impl ViviviGuiApp {
     /// 3. 不可視文字・空白 (Invisibles)
     pub(super) fn render_category_invisibles(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
-        ui.heading("👁 3. 不可視文字・空白設定 (Invisibles)");
+        super::super::panels::ui_icons::ui_icon_heading(
+            ui,
+            super::super::panels::ui_icons::UiIcon::Eye,
+            "3. 不可視文字・空白設定 (Invisibles)",
+        );
         ui.label(
             egui::RichText::new("全角スペース、タブ文字、改行記号の可視化スタイルを設定します。")
                 .color(pal.fg_dimmed),

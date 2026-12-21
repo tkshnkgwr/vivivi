@@ -196,103 +196,134 @@ impl ViviviGuiApp {
         egui::Panel::top("top_panel")
             .frame(Frame::NONE.fill(pal.bg_panel))
             .show(ui, |ui| {
-                let bar_resp = egui::MenuBar::new().ui(ui, |ui| {
-                    ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
-                    ui.visuals_mut().widgets.hovered.bg_fill = pal.bg_hover;
+                let bar_resp = egui::Frame::NONE
+                    .inner_margin(egui::Margin::symmetric(6, 4))
+                    .show(ui, |ui| {
+                        egui::MenuBar::new().ui(ui, |ui| {
+                            ui.spacing_mut().item_spacing.x = 8.0;
+                            ui.spacing_mut().button_padding = Vec2::new(8.0, 4.0);
+                            ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+                            ui.visuals_mut().widgets.hovered.bg_fill = pal.bg_hover;
 
-                    let is_ja = self.is_menu_japanese();
-                    for (idx, (ja_label, en_label, _)) in TOP_MENUS.iter().enumerate() {
-                        let label = if is_ja { *ja_label } else { *en_label };
-                        let is_selected = self.menu_bar.active && self.menu_bar.selected_top == idx;
-                        let mut job = egui::text::LayoutJob::default();
-                        let font_id = egui::TextStyle::Button.resolve(ui.style());
-                        let text_color = if is_selected {
-                            ui.visuals().strong_text_color()
-                        } else {
-                            ui.visuals().text_color()
-                        };
-                        if is_ja {
-                            job.append(label, 0.0, egui::TextFormat::simple(font_id, text_color));
-                        } else {
-                            let mut chars = label.chars();
-                            if let Some(first) = chars.next() {
-                                let mut fmt = egui::TextFormat::simple(font_id.clone(), text_color);
-                                if self.menu_bar.active {
-                                    fmt.underline = Stroke::new(1.0_f32, text_color);
-                                }
-                                job.append(&first.to_string(), 0.0, fmt);
-                                let rest: String = chars.collect();
-                                if !rest.is_empty() {
+                            let is_ja = self.is_menu_japanese();
+                            for (idx, (ja_label, en_label, _)) in TOP_MENUS.iter().enumerate() {
+                                let label = if is_ja { *ja_label } else { *en_label };
+                                let is_selected =
+                                    self.menu_bar.active && self.menu_bar.selected_top == idx;
+                                let mut job = egui::text::LayoutJob::default();
+                                let font_id = egui::TextStyle::Button.resolve(ui.style());
+                                let text_color = if is_selected {
+                                    ui.visuals().strong_text_color()
+                                } else {
+                                    ui.visuals().text_color()
+                                };
+                                if is_ja {
                                     job.append(
-                                        &rest,
+                                        label,
                                         0.0,
                                         egui::TextFormat::simple(font_id, text_color),
                                     );
+                                } else {
+                                    let mut chars = label.chars();
+                                    if let Some(first) = chars.next() {
+                                        let mut fmt =
+                                            egui::TextFormat::simple(font_id.clone(), text_color);
+                                        if self.menu_bar.active {
+                                            fmt.underline = Stroke::new(1.0_f32, text_color);
+                                        }
+                                        job.append(&first.to_string(), 0.0, fmt);
+                                        let rest: String = chars.collect();
+                                        if !rest.is_empty() {
+                                            job.append(
+                                                &rest,
+                                                0.0,
+                                                egui::TextFormat::simple(font_id, text_color),
+                                            );
+                                        }
+                                    }
+                                }
+
+                                let mut btn = egui::Button::new(job);
+                                if is_selected {
+                                    btn = btn
+                                        .fill(pal.bg_hover)
+                                        .stroke(Stroke::new(1.0_f32, pal.accent_blue));
+                                } else {
+                                    // 未選択時も同じ幅の透明枠線を維持し、選択時に右隣項目がズレるのを防ぐ
+                                    btn = btn
+                                        .fill(Color32::TRANSPARENT)
+                                        .stroke(Stroke::new(1.0_f32, Color32::TRANSPARENT));
+                                }
+
+                                let resp = ui.add(btn);
+                                top_menu_rects[idx] = Some(resp.rect);
+
+                                if resp.clicked() {
+                                    if self.menu_bar.active
+                                        && self.menu_bar.dropdown_open
+                                        && self.menu_bar.selected_top == idx
+                                    {
+                                        self.menu_bar.close();
+                                    } else {
+                                        self.menu_bar.active = true;
+                                        self.menu_bar.selected_top = idx;
+                                        self.menu_bar.dropdown_open = true;
+                                        self.menu_bar.selected_item = 0;
+                                        self.menu_bar.trigger_selected_item = false;
+                                    }
+                                } else if resp.hovered()
+                                    && self.menu_bar.dropdown_open
+                                    && self.menu_bar.selected_top != idx
+                                {
+                                    self.menu_bar.selected_top = idx;
+                                    self.menu_bar.selected_item = 0;
                                 }
                             }
-                        }
 
-                        let mut btn = egui::Button::new(job);
-                        if is_selected {
-                            btn = btn
-                                .fill(pal.bg_hover)
-                                .stroke(Stroke::new(1.0_f32, pal.accent_blue));
-                        } else {
-                            btn = btn.fill(Color32::TRANSPARENT).stroke(Stroke::NONE);
-                        }
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    let minimap_label = if self.minimap_open {
+                                        "Minimap"
+                                    } else {
+                                        "(Off)"
+                                    };
+                                    if super::ui_icons::ui_icon_selectable(
+                                        ui,
+                                        self.minimap_open,
+                                        super::ui_icons::UiIcon::Minimap {
+                                            active: self.minimap_open,
+                                        },
+                                        minimap_label,
+                                    )
+                                    .clicked()
+                                    {
+                                        self.minimap_open = !self.minimap_open;
+                                        self.core.config.appearance.gui.show_minimap =
+                                            self.minimap_open;
+                                    }
 
-                        let resp = ui.add(btn);
-                        top_menu_rects[idx] = Some(resp.rect);
-
-                        if resp.clicked() {
-                            if self.menu_bar.active
-                                && self.menu_bar.dropdown_open
-                                && self.menu_bar.selected_top == idx
-                            {
-                                self.menu_bar.close();
-                            } else {
-                                self.menu_bar.active = true;
-                                self.menu_bar.selected_top = idx;
-                                self.menu_bar.dropdown_open = true;
-                                self.menu_bar.selected_item = 0;
-                                self.menu_bar.trigger_selected_item = false;
-                            }
-                        } else if resp.hovered()
-                            && self.menu_bar.dropdown_open
-                            && self.menu_bar.selected_top != idx
-                        {
-                            self.menu_bar.selected_top = idx;
-                            self.menu_bar.selected_item = 0;
-                        }
-                    }
-
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let minimap_label = if self.minimap_open {
-                            "🗺 Minimap"
-                        } else {
-                            "🗺 (Off)"
-                        };
-                        if ui
-                            .selectable_label(self.minimap_open, minimap_label)
-                            .clicked()
-                        {
-                            self.minimap_open = !self.minimap_open;
-                            self.core.config.appearance.gui.show_minimap = self.minimap_open;
-                        }
-
-                        let sidebar_label = if self.sidebar_open {
-                            "📁 Sidebar"
-                        } else {
-                            "📁 (Off)"
-                        };
-                        if ui
-                            .selectable_label(self.sidebar_open, sidebar_label)
-                            .clicked()
-                        {
-                            self.sidebar_open = !self.sidebar_open;
-                        }
+                                    let sidebar_label = if self.sidebar_open {
+                                        "Sidebar"
+                                    } else {
+                                        "(Off)"
+                                    };
+                                    if super::ui_icons::ui_icon_selectable(
+                                        ui,
+                                        self.sidebar_open,
+                                        super::ui_icons::UiIcon::Sidebar {
+                                            active: self.sidebar_open,
+                                        },
+                                        sidebar_label,
+                                    )
+                                    .clicked()
+                                    {
+                                        self.sidebar_open = !self.sidebar_open;
+                                    }
+                                },
+                            );
+                        });
                     });
-                });
                 top_bar_rect = Some(bar_resp.response.rect);
 
                 ui.separator();

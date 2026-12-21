@@ -8,7 +8,11 @@ impl ViviviGuiApp {
     /// 4. 入力・編集 (Editing)
     pub(super) fn render_category_editing(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
-        ui.heading("✏ 4. 入力・編集設定 (Editing)");
+        super::super::panels::ui_icons::ui_icon_heading(
+            ui,
+            super::super::panels::ui_icons::UiIcon::Pencil,
+            "4. 入力・編集設定 (Editing)",
+        );
         ui.label(
             egui::RichText::new("タブ幅、インデント、および検索のマッチング挙動を設定します。")
                 .color(pal.fg_dimmed),
@@ -69,7 +73,11 @@ impl ViviviGuiApp {
     /// 5. 独自ツール (Tools)
     pub(super) fn render_category_tools(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
-        ui.heading("⚒ 5. 独自ツール設定 (Tools / OpenViVi)");
+        super::super::panels::ui_icons::ui_icon_heading(
+            ui,
+            super::super::panels::ui_icons::UiIcon::Wrench,
+            "5. 独自ツール設定 (Tools / OpenViVi)",
+        );
         ui.label(
             egui::RichText::new("OpenViVi 特有のビジュアルギミックや入力支援ツールを設定します。")
                 .color(pal.fg_dimmed),
@@ -139,7 +147,11 @@ impl ViviviGuiApp {
     /// 6. キーマップ (Keymap)
     pub(super) fn render_category_keymap(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
-        ui.heading("⌨ 6. キーマップ・ショートカット (Keymap)");
+        super::super::panels::ui_icons::ui_icon_heading(
+            ui,
+            super::super::panels::ui_icons::UiIcon::Keyboard,
+            "6. キーマップ・ショートカット (Keymap)",
+        );
         ui.label(
             egui::RichText::new(
                 "操作プリセットの切り替えおよび主要キーバインドの確認リファレンスです。",

@@ -1035,3 +1035,97 @@ fn test_tsv_file_opens_in_csv_mode_with_tab_delimiter() {
 
     let _ = std::fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_command_and_search_history_persistence_roundtrip() {
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let temp_dir = std::env::temp_dir().join(format!("vivivi_hist_persist_{}", std::process::id()));
+    let hist_path = temp_dir.join("history.toml");
+
+    // 1. 元の App インスタンスでコマンドと検索を実行して保存
+    let mut app1 = App::new(
+        "alpha\nbeta\ngamma\n",
+        None,
+        Default::default(),
+        Default::default(),
+    );
+    for input in [":set nu", ":set nonu", "/alpha", "/gamma"] {
+        for ch in input.chars() {
+            crate::tui::event::handle_key_event(
+                &mut app1,
+                KeyEvent::new(KeyCode::Char(ch), KeyModifiers::empty()),
+            );
+        }
+        crate::tui::event::handle_key_event(
+            &mut app1,
+            KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()),
+        );
+    }
+    app1.save_command_history_to(&hist_path)
+        .expect("history save should succeed");
+
+    // 2. 別 App インスタンスで復元し、':' / '/' の Up / Down で選択できることを検証
+    let mut app2 = App::new(
+        "alpha\nbeta\ngamma\n",
+        None,
+        Default::default(),
+        Default::default(),
+    );
+    app2.load_command_history_from(&hist_path);
+
+    crate::tui::event::handle_key_event(
+        &mut app2,
+        KeyEvent::new(KeyCode::Char(':'), KeyModifiers::empty()),
+    );
+    crate::tui::event::handle_key_event(
+        &mut app2,
+        KeyEvent::new(KeyCode::Up, KeyModifiers::empty()),
+    );
+    assert_eq!(
+        app2.vi.parser().command_line_buffer(),
+        Some((&':', "set nonu"))
+    );
+    crate::tui::event::handle_key_event(
+        &mut app2,
+        KeyEvent::new(KeyCode::Up, KeyModifiers::empty()),
+    );
+    assert_eq!(
+        app2.vi.parser().command_line_buffer(),
+        Some((&':', "set nu"))
+    );
+    crate::tui::event::handle_key_event(
+        &mut app2,
+        KeyEvent::new(KeyCode::Down, KeyModifiers::empty()),
+    );
+    assert_eq!(
+        app2.vi.parser().command_line_buffer(),
+        Some((&':', "set nonu"))
+    );
+    crate::tui::event::handle_key_event(
+        &mut app2,
+        KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()),
+    );
+
+    crate::tui::event::handle_key_event(
+        &mut app2,
+        KeyEvent::new(KeyCode::Char('/'), KeyModifiers::empty()),
+    );
+    crate::tui::event::handle_key_event(
+        &mut app2,
+        KeyEvent::new(KeyCode::Up, KeyModifiers::empty()),
+    );
+    assert_eq!(
+        app2.vi.parser().command_line_buffer(),
+        Some((&'/', "gamma"))
+    );
+    crate::tui::event::handle_key_event(
+        &mut app2,
+        KeyEvent::new(KeyCode::Up, KeyModifiers::empty()),
+    );
+    assert_eq!(
+        app2.vi.parser().command_line_buffer(),
+        Some((&'/', "alpha"))
+    );
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+}

@@ -200,9 +200,15 @@ impl ViviviGuiApp {
                     .show(ui, |ui| {
                         ui.vertical(|ui| {
                             ui.horizontal(|ui| {
+                                super::ui_icons::ui_icon(
+                                    ui,
+                                    super::ui_icons::UiIcon::Stopwatch,
+                                    14.0,
+                                    phase_color,
+                                );
                                 ui.label(
                                     egui::RichText::new(format!(
-                                        "🍅 {} [{}]",
+                                        "{} [{}]",
                                         self.pomodoro.formatted_time(),
                                         self.pomodoro.phase.label_ja()
                                     ))
@@ -257,13 +263,12 @@ impl ViviviGuiApp {
                             // 集中音響コントロール行
                             ui.horizontal(|ui| {
                                 let is_playing = self.ambient_audio.is_playing();
-                                let audio_btn_label = if is_playing {
-                                    "🔊 停止"
+                                let audio_icon = if is_playing {
+                                    super::ui_icons::UiIcon::VolumeOn
                                 } else {
-                                    "🔇 再生"
+                                    super::ui_icons::UiIcon::VolumeMuted
                                 };
-                                if ui
-                                    .small_button(audio_btn_label)
+                                if super::ui_icons::ui_icon_button(ui, audio_icon, "")
                                     .on_hover_text("集中音響の再生 / 停止")
                                     .clicked()
                                 {

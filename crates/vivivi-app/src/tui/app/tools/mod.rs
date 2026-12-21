@@ -753,3 +753,64 @@ pub fn get_recent_file_path() -> PathBuf {
         PathBuf::from(".vivivi_recent.txt")
     }
 }
+
+/// コマンド履歴・検索履歴の永続化ファイルパスを取得します。
+pub fn get_history_file_path() -> PathBuf {
+    if let Ok(userprofile) = std::env::var("USERPROFILE") {
+        PathBuf::from(userprofile)
+            .join(".vivivi")
+            .join("history.toml")
+    } else if let Ok(home) = std::env::var("HOME") {
+        PathBuf::from(home).join(".vivivi").join("history.toml")
+    } else {
+        PathBuf::from(".vivivi_history.toml")
+    }
+}
+
+/// コマンド履歴・検索履歴のシリアライズ用構造体。
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+struct PersistedCommandHistory {
+    #[serde(default)]
+    ex: Vec<String>,
+    #[serde(default)]
+    search: Vec<String>,
+}
+
+impl App {
+    /// 指定されたパスからコマンド履歴・検索履歴を読み込んで復元します。
+    pub fn load_command_history_from(&mut self, path: &std::path::Path) {
+        let Ok(content) = std::fs::read_to_string(path) else {
+            return;
+        };
+        let Ok(hist) = toml::from_str::<PersistedCommandHistory>(&content) else {
+            return;
+        };
+        self.vi.parser_mut().set_histories(hist.ex, hist.search);
+    }
+
+    /// 現在のコマンド履歴・検索履歴を指定されたパスへ保存します。
+    pub fn save_command_history_to(&self, path: &std::path::Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        let hist = PersistedCommandHistory {
+            ex: self.vi.parser().ex_history().to_vec(),
+            search: self.vi.parser().search_history().to_vec(),
+        };
+        let toml_text = toml::to_string_pretty(&hist)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        std::fs::write(path, toml_text)
+    }
+
+    /// 既定の履歴ファイルからコマンド履歴・検索履歴を読み込みます。
+    pub fn load_command_history(&mut self) {
+        self.load_command_history_from(&get_history_file_path());
+    }
+
+    /// 既定の履歴ファイルへコマンド履歴・検索履歴を保存します。
+    pub fn save_command_history(&self) {
+        let _ = self.save_command_history_to(&get_history_file_path());
+    }
+}
