@@ -24,6 +24,7 @@ pub mod gap_buffer;
 pub mod line_mgr;
 pub mod mmap_buffer;
 pub mod paren;
+pub mod piece_tree;
 pub mod search;
 pub mod swap;
 pub mod undo;
@@ -39,5 +40,6 @@ pub use mmap_buffer::MappedFileBuffer;
 pub use paren::{
     find_matching_paren, find_matching_paren_in_line, get_cursor_matching_paren, paren_pair,
 };
+pub use piece_tree::PieceTreeBuffer;
 pub use swap::{SwapFile, SwapRecord};
 pub use undo::{UndoAction, UndoBlock, UndoMgr};

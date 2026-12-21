@@ -4,8 +4,10 @@
 //! トランザクション対応編集、文字コード処理、アンドゥ・リドゥ機能を提供します。
 
 use crate::cursor::CursorPosition;
+use crate::encoding::{CharEncoding, NewlineType};
 use crate::gap_buffer::GapBuffer;
 use crate::mmap_buffer::MappedFileBuffer;
+use crate::piece_tree::PieceTreeBuffer;
 use crate::undo::{UndoAction, UndoMgr};
 
 /// 高速な編集処理とトランザクション Undo/Redo を提供するテキストバッファ。
@@ -33,8 +35,10 @@ pub struct TextBuffer {
     line_starts: Vec<usize>,
     /// バッファ内容の変更回数リビジョン（AST 再同期等のダーティ検知用）
     revision: u64,
-    /// 超大容量ファイル（100MB超）向けの読み取り専用メモリマップドバッファ（`Some` 時はオンデマンド参照）
+    /// 超大容量ファイル（100MB超）向けの読み取り専用メモリマップドバッファ（Lv.2.5 互換）
     mmap: Option<MappedFileBuffer>,
+    /// 超大容量ファイル（100MB〜1GB超）向けの Piece Tree ＋ `memmap2` 編集可能バックエンド（Lv.3）
+    piece_tree: Option<PieceTreeBuffer>,
 }
 
 impl TextBuffer {
@@ -67,6 +71,7 @@ impl TextBuffer {
             line_starts: vec![0],
             revision: 0,
             mmap: None,
+            piece_tree: None,
         }
     }
 
@@ -97,6 +102,7 @@ impl TextBuffer {
             line_starts: Vec::new(),
             revision: 0,
             mmap: None,
+            piece_tree: None,
         };
         buf.rebuild_line_starts();
         buf
@@ -112,17 +118,56 @@ impl TextBuffer {
             line_starts: vec![0],
             revision: 0,
             mmap: Some(mapped),
+            piece_tree: None,
         }
     }
 
-    /// このバッファが `memmap2` による超大容量閲覧モードかどうかを返します。
-    pub fn is_mmap(&self) -> bool {
-        self.mmap.is_some()
+    /// [`PieceTreeBuffer`] から編集可能な超大容量 [`TextBuffer`]（Lv.3）を生成します。
+    pub fn from_piece_tree(pt: PieceTreeBuffer) -> Self {
+        let mut undo_mgr = UndoMgr::new();
+        undo_mgr.on_saved();
+        Self {
+            data: GapBuffer::new(),
+            undo_mgr,
+            line_starts: vec![0],
+            revision: 0,
+            mmap: None,
+            piece_tree: Some(pt),
+        }
     }
 
-    /// `mmap` モード時の総バイト数を返します（通常バッファでは `None`）。
+    /// このバッファが `memmap2` による超大容量モード（Lv.2.5 または Lv.3）かどうかを返します。
+    pub fn is_mmap(&self) -> bool {
+        self.mmap.is_some() || self.piece_tree.is_some()
+    }
+
+    /// このバッファが Lv.3 Piece Tree 編集可能バックエンドかどうかを返します。
+    pub fn is_piece_tree(&self) -> bool {
+        self.piece_tree.is_some()
+    }
+
+    /// `mmap` / `PieceTree` モード時の元ファイル総バイト数を返します（通常バッファでは `None`）。
     pub fn mmap_byte_len(&self) -> Option<usize> {
-        self.mmap.as_ref().map(|m| m.byte_len())
+        self.piece_tree
+            .as_ref()
+            .map(|p| p.mmap_byte_len())
+            .or_else(|| self.mmap.as_ref().map(|m| m.byte_len()))
+    }
+
+    /// Piece Tree バックエンドの内容をストリーミング書き出しします。
+    /// Piece Tree モードでない場合は `Ok(false)` を返します。
+    pub fn write_piece_tree_streaming<W: std::io::Write>(
+        &self,
+        writer: &mut std::io::BufWriter<W>,
+        encoding: CharEncoding,
+        newline: NewlineType,
+    ) -> std::io::Result<bool> {
+        if let Some(ref pt) = self.piece_tree {
+            pt.write_to_writer(writer, encoding, newline)?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
     }
 
     /// バッファ内容の変更リビジョン番号を返します（編集・Undo/Redo ごとに増加）。
@@ -141,7 +186,9 @@ impl TextBuffer {
     /// assert_eq!(buf.len(), 5);
     /// ```
     pub fn len(&self) -> usize {
-        if let Some(ref m) = self.mmap {
+        if let Some(ref pt) = self.piece_tree {
+            pt.len()
+        } else if let Some(ref m) = self.mmap {
             m.byte_len()
         } else {
             self.data.len()
@@ -159,7 +206,9 @@ impl TextBuffer {
     /// assert!(buf.is_empty());
     /// ```
     pub fn is_empty(&self) -> bool {
-        if let Some(ref m) = self.mmap {
+        if let Some(ref pt) = self.piece_tree {
+            pt.is_empty()
+        } else if let Some(ref m) = self.mmap {
             m.byte_len() == 0
         } else {
             self.data.is_empty()
@@ -310,6 +359,9 @@ impl TextBuffer {
     /// assert_eq!(buf.char_at(10), None);
     /// ```
     pub fn char_at(&self, pos: usize) -> Option<char> {
+        if let Some(ref pt) = self.piece_tree {
+            return pt.char_at(pos);
+        }
         self.data.get(pos).copied()
     }
 
@@ -327,6 +379,9 @@ impl TextBuffer {
     /// assert_eq!(buf.get_text(6, 100), "World");
     /// ```
     pub fn get_text(&self, pos: usize, len: usize) -> String {
+        if let Some(ref pt) = self.piece_tree {
+            return pt.get_text(pos, len);
+        }
         let end = (pos + len).min(self.data.len());
         let mut s = String::with_capacity(end.saturating_sub(pos));
         for i in pos..end {
@@ -351,6 +406,13 @@ impl TextBuffer {
     /// assert_eq!(buf.to_string(), "abc");
     /// ```
     pub fn basic_insert_text(&mut self, pos: usize, text: &str) {
+        if let Some(ref mut pt) = self.piece_tree {
+            if !text.is_empty() {
+                pt.insert(pos, text);
+                self.revision = self.revision.wrapping_add(1);
+            }
+            return;
+        }
         let chars: Vec<char> = text.chars().collect();
         let has_newline = chars.contains(&'\n');
         let delta = chars.len();
@@ -386,6 +448,13 @@ impl TextBuffer {
     /// assert_eq!(buf.to_string(), "ac");
     /// ```
     pub fn basic_delete_text(&mut self, pos: usize, len: usize) -> String {
+        if let Some(ref mut pt) = self.piece_tree {
+            let deleted = pt.delete(pos, len);
+            if !deleted.is_empty() {
+                self.revision = self.revision.wrapping_add(1);
+            }
+            return deleted;
+        }
         let deleted = self.get_text(pos, len);
         let has_newline = deleted.contains('\n');
         self.data.remove_range(pos, pos + len);
@@ -648,7 +717,9 @@ impl TextBuffer {
     /// assert_eq!(buf.line_count(), 3);
     /// ```
     pub fn line_count(&self) -> usize {
-        if let Some(ref m) = self.mmap {
+        if let Some(ref pt) = self.piece_tree {
+            pt.line_count()
+        } else if let Some(ref m) = self.mmap {
             m.line_count()
         } else {
             self.line_starts.len().max(1)
@@ -669,6 +740,9 @@ impl TextBuffer {
     /// assert_eq!(buf.line_start_position(1), 4);
     /// ```
     pub fn line_start_position(&self, target_line: usize) -> usize {
+        if let Some(ref pt) = self.piece_tree {
+            return pt.line_start_position(target_line);
+        }
         if target_line >= self.line_starts.len() {
             self.data.len()
         } else {
@@ -688,6 +762,9 @@ impl TextBuffer {
     /// assert_eq!(buf.position_to_line(4), 1);
     /// ```
     pub fn position_to_line(&self, pos: usize) -> usize {
+        if let Some(ref pt) = self.piece_tree {
+            return pt.position_to_line(pos);
+        }
         match self.line_starts.binary_search(&pos) {
             Ok(idx) => idx,
             Err(idx) => idx.saturating_sub(1),
@@ -729,7 +806,7 @@ impl TextBuffer {
         let line_len = if cursor.line + 1 < self.line_count() {
             next_line_start.saturating_sub(line_start + 1) // 改行文字を除く
         } else {
-            self.data.len().saturating_sub(line_start)
+            self.len().saturating_sub(line_start)
         };
         line_start + cursor.col.min(line_len)
     }
@@ -751,6 +828,9 @@ impl TextBuffer {
     /// assert_eq!(buf.line_text(2), None);
     /// ```
     pub fn line_text(&self, line: usize) -> Option<String> {
+        if let Some(ref pt) = self.piece_tree {
+            return pt.get_line(line);
+        }
         if let Some(ref m) = self.mmap {
             return m.get_line(line);
         }
@@ -799,7 +879,7 @@ impl TextBuffer {
 
 impl std::fmt::Display for TextBuffer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let s = self.get_text(0, self.data.len());
+        let s = self.get_text(0, self.len());
         write!(f, "{s}")
     }
 }

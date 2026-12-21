@@ -150,26 +150,79 @@ impl App {
         }
 
         if let Some(path) = self.file_path.clone() {
-            let content = self.buffer.to_string();
+            if self.buffer.is_piece_tree() {
+                // Lv.3 超大容量ファイル: 全文展開を避け、一時ファイルへストリーミング書き出し後、
+                // mmap 解放 → 原子的置換 → 再マップを行う（Windows のファイルロック回避）
+                let parent = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+                let file_name = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("vivivi_large");
+                let tmp_path =
+                    parent.join(format!(".{file_name}.vivivi_tmp_{}", std::process::id()));
 
-            // 既存ファイルとの差分を DiffLog に記録（大容量軽量モード時は I/O・メモリ負荷抑制のためスキップ）
-            if !self.is_large_file_mode
-                && path.exists()
-                && let Ok(old_content) = std::fs::read_to_string(&path)
-            {
-                let ts = crate::tui::app::current_datetime_str();
-                let _ = vivivi_modes::DiffLog::record_generation(
-                    &path,
-                    &old_content,
-                    &content,
-                    &ts,
-                    "auto-save",
-                );
+                {
+                    let tmp_file = std::fs::File::create(&tmp_path)?;
+                    let mut writer = std::io::BufWriter::with_capacity(256 * 1024, tmp_file);
+                    self.buffer.write_piece_tree_streaming(
+                        &mut writer,
+                        self.encoding,
+                        self.newline,
+                    )?;
+                    writer
+                        .into_inner()
+                        .map_err(|e| e.into_error())?
+                        .sync_all()?;
+                }
+
+                // Windows では mmap が 1 つでも生存していると置換できないため、
+                // 本体およびアクティブタブのバッファ参照を一時的に解放する
+                let prev_buffer = std::mem::take(&mut self.buffer);
+                let mut prev_tab_buffer = None;
+                if let Some(tab) = self.tabs.get_mut(self.active_tab) {
+                    prev_tab_buffer = Some(std::mem::take(&mut tab.buffer));
+                }
+                drop(prev_buffer);
+                drop(prev_tab_buffer);
+
+                // 既存ファイルを置換（Windows では rename 先が存在するとエラーになる場合があるため削除後リネーム）
+                let replace_res = std::fs::rename(&tmp_path, &path).or_else(|_| {
+                    if path.exists() {
+                        std::fs::remove_file(&path)?;
+                    }
+                    std::fs::rename(&tmp_path, &path)
+                });
+                if let Err(e) = replace_res {
+                    let _ = std::fs::remove_file(&tmp_path);
+                    return Err(e);
+                }
+
+                // 保存後のファイルを再マップして編集可能状態を維持
+                let reopened = vivivi_core::PieceTreeBuffer::open(&path)?;
+                self.buffer = TextBuffer::from_piece_tree(reopened);
+                self.buffer.on_saved();
+            } else {
+                let content = self.buffer.to_string();
+
+                // 既存ファイルとの差分を DiffLog に記録（大容量軽量モード時は I/O・メモリ負荷抑制のためスキップ）
+                if !self.is_large_file_mode
+                    && path.exists()
+                    && let Ok(old_content) = std::fs::read_to_string(&path)
+                {
+                    let ts = crate::tui::app::current_datetime_str();
+                    let _ = vivivi_modes::DiffLog::record_generation(
+                        &path,
+                        &old_content,
+                        &content,
+                        &ts,
+                        "auto-save",
+                    );
+                }
+
+                let bytes = vivivi_core::encode_text(&content, self.encoding, self.newline);
+                std::fs::write(&path, bytes)?;
+                self.buffer.on_saved();
             }
-
-            let bytes = vivivi_core::encode_text(&content, self.encoding, self.newline);
-            std::fs::write(&path, bytes)?;
-            self.buffer.on_saved();
 
             // 変更行ガター追跡の保存状態を更新（大容量モード時は全行複製を回避）
             if !self.is_large_file_mode {
@@ -234,15 +287,16 @@ impl App {
         self.open_file_with_encoding(path, None)
     }
 
-    /// 指定されたパスのファイルを `memmap2` 高速閲覧モード（読み取り専用）で開きます。
+    /// 指定されたパスのファイルを Lv.3 `PieceTree` ＋ `memmap2` モード（遅延読み込み・完全編集対応）で開きます。
     pub fn open_file_mmap(&mut self, path: PathBuf) -> Result<(), std::io::Error> {
-        let mapped = vivivi_core::MappedFileBuffer::open(&path)?;
-        let enc = mapped.encoding();
-        let nl = mapped.newline();
-        let bytes_mb = (mapped.byte_len() as f64) / (1024.0 * 1024.0);
-        self.buffer = TextBuffer::from_mmap(mapped);
+        let pt = vivivi_core::PieceTreeBuffer::open(&path)?;
+        let enc = pt.encoding();
+        let nl = pt.newline();
+        let bytes_mb = (pt.mmap_byte_len() as f64) / (1024.0 * 1024.0);
+        self.buffer = TextBuffer::from_piece_tree(pt);
         self.is_large_file_mode = true;
-        self.set_read_only(true);
+        let is_ro = Self::is_path_read_only(&path);
+        self.set_read_only(is_ro);
         self.change_tracker = ChangeTracker::new(&[]);
         self.change_tracker.enabled = false;
         if let Some(mut mgr) = self.lsp_manager.take() {
@@ -258,9 +312,16 @@ impl App {
         self.file_path = Some(path.clone());
         self.cursor = vivivi_core::TextCursor::new(0, 0);
         self.scroll = (0, 0);
-        self.status_message = Some(format!(
-            "[LargeFile/mmap] 超大容量ファイル ({bytes_mb:.1} MB) を高速閲覧モード（読み取り専用）で開きました"
-        ));
+        self.sync_active_tab_state();
+        self.status_message = Some(if is_ro {
+            format!(
+                "🔒 [RO] [LargeFile/PieceTree] 超大容量ファイル ({bytes_mb:.1} MB) を読み込み専用で開きました"
+            )
+        } else {
+            format!(
+                "[LargeFile/PieceTree] 超大容量ファイル ({bytes_mb:.1} MB) を編集可能モードで開きました"
+            )
+        });
         Ok(())
     }
 
