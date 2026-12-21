@@ -440,7 +440,7 @@ pub fn get_category_items(app: &App, category_idx: usize) -> Vec<(String, String
             ),
             (
                 "Normal: 設定ダイアログ".to_string(),
-                ":preferences / :set".to_string(),
+                ":preferences / :settings".to_string(),
                 "本設定パネルを開く".to_string(),
             ),
             (

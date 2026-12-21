@@ -34,7 +34,7 @@ impl ViviviGuiApp {
         let mut do_stage = false;
 
         let title = format!(
-            "🔀 Git Hunk Diff ({}/{}) — L{}",
+            "Git Hunk Diff ({}/{}) — L{}",
             hunk_idx + 1,
             total_hunks,
             hunk.start_line + 1
@@ -71,13 +71,15 @@ impl ViviviGuiApp {
                     {
                         do_revert = true;
                     }
-                    if ui
-                        .button(
-                            egui::RichText::new("➕ ファイルをステージ (git add)")
-                                .color(pal.accent_green),
-                        )
-                        .on_hover_text("現在のファイルを git add でステージングします (:gitadd)")
-                        .clicked()
+                    if crate::app::panels::ui_icons::ui_icon_button_colored(
+                        ui,
+                        crate::app::panels::ui_icons::UiIcon::Plus,
+                        "ファイルをステージ (git add)",
+                        None,
+                        Some(pal.accent_green),
+                    )
+                    .on_hover_text("現在のファイルを git add でステージングします (:gitadd)")
+                    .clicked()
                     {
                         do_stage = true;
                     }

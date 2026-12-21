@@ -45,6 +45,30 @@ pub(crate) enum UiIcon {
     AlertTriangle,
     /// ストップウォッチ（Zen ポモドーロタイマー）
     Stopwatch,
+    /// フロッピーディスク（保存して閉じる）
+    Save,
+    /// イナズマ（適用・即時反映）
+    Zap,
+    /// ×印（キャンセル・閉じる）
+    Close,
+    /// 上下2本のループ矢印（Files 更新・同期）
+    Sync,
+    /// Git ブランチ（縦幹線＋分岐＋3ノード）
+    GitBranch,
+    /// 鍵閉じ（読み込み専用）
+    Lock,
+    /// 鍵開き（編集を許可）
+    Unlock,
+    /// 文書（ファイル・PDF出力・生Markdown）
+    FileText,
+    /// ゴミ箱（削除）
+    Trash,
+    /// プラス（ステージ追加）
+    Plus,
+    /// プリンタ（印刷）
+    Printer,
+    /// クリップボード（貼り付け）
+    Clipboard,
 }
 
 /// 指定矩形内に単色線画アイコンを描画します。
@@ -288,6 +312,212 @@ pub(crate) fn paint_ui_icon(painter: &egui::Painter, rect: Rect, icon: UiIcon, c
             let hands = vec![p(0.0, -0.26), dial_center, p(0.32, 0.34)];
             painter.add(egui::Shape::line(hands, stroke));
         }
+        UiIcon::Save => {
+            // フロッピーディスク輪郭（右上角カット）＋上部シャッター＋下部ラベル
+            let outer = vec![
+                p(-0.82, -0.82),
+                p(0.46, -0.82),
+                p(0.82, -0.46),
+                p(0.82, 0.82),
+                p(-0.82, 0.82),
+                p(-0.82, -0.82),
+            ];
+            painter.add(egui::Shape::line(outer, stroke));
+            let shutter = Rect::from_min_max(p(-0.46, -0.82), p(0.30, -0.34));
+            painter.rect_stroke(
+                shutter,
+                CornerRadius::same(1),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            let label_box = Rect::from_min_max(p(-0.52, 0.12), p(0.52, 0.82));
+            painter.rect_stroke(
+                label_box,
+                CornerRadius::same(1),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+        }
+        UiIcon::Zap => {
+            // イナズマ（折れ線閉ループ）
+            let bolt = vec![
+                p(0.16, -0.88),
+                p(-0.62, 0.10),
+                p(-0.02, 0.10),
+                p(-0.16, 0.88),
+                p(0.62, -0.10),
+                p(0.02, -0.10),
+                p(0.16, -0.88),
+            ];
+            painter.add(egui::Shape::line(bolt, stroke));
+        }
+        UiIcon::Close => {
+            // ×印（対角 2 本線）
+            painter.line_segment([p(-0.64, -0.64), p(0.64, 0.64)], stroke);
+            painter.line_segment([p(0.64, -0.64), p(-0.64, 0.64)], stroke);
+        }
+        UiIcon::Sync => {
+            // 上下 2 本の半円弧＋矢頭（案B：同期・更新ループ）
+            let segs = 10;
+            let mut top_arc = Vec::with_capacity(segs + 1);
+            for i in 0..=segs {
+                let t = (i as f32) / (segs as f32);
+                let ang = std::f32::consts::PI * (1.06 - 0.80 * t);
+                let (sn, cs) = ang.sin_cos();
+                top_arc.push(Pos2::new(c.x + cs * r * 0.78, c.y - sn * r * 0.78));
+            }
+            painter.add(egui::Shape::line(top_arc, stroke));
+            let top_tip = p(0.62, -0.44);
+            painter.line_segment([top_tip, p(0.28, -0.42)], stroke);
+            painter.line_segment([top_tip, p(0.62, -0.78)], stroke);
+
+            let mut bot_arc = Vec::with_capacity(segs + 1);
+            for i in 0..=segs {
+                let t = (i as f32) / (segs as f32);
+                let ang = std::f32::consts::PI * (0.06 - 0.80 * t);
+                let (sn, cs) = ang.sin_cos();
+                bot_arc.push(Pos2::new(c.x + cs * r * 0.78, c.y - sn * r * 0.78));
+            }
+            painter.add(egui::Shape::line(bot_arc, stroke));
+            let bot_tip = p(-0.62, 0.44);
+            painter.line_segment([bot_tip, p(-0.28, 0.42)], stroke);
+            painter.line_segment([bot_tip, p(-0.62, 0.78)], stroke);
+        }
+        UiIcon::GitBranch => {
+            // 縦幹線＋右上分岐＋3つの丸ノード
+            let node_r = r * 0.24;
+            let top_left = p(-0.46, -0.58);
+            let bot_left = p(-0.46, 0.58);
+            let top_right = p(0.50, -0.46);
+            painter.circle_stroke(top_left, node_r, stroke);
+            painter.circle_stroke(bot_left, node_r, stroke);
+            painter.circle_stroke(top_right, node_r, stroke);
+            painter.line_segment([p(-0.46, -0.34), p(-0.46, 0.34)], stroke);
+            let branch = vec![
+                p(-0.46, 0.34),
+                p(-0.46, 0.14),
+                p(-0.18, -0.02),
+                p(0.32, -0.02),
+                p(0.50, -0.22),
+            ];
+            painter.add(egui::Shape::line(branch, stroke));
+        }
+        UiIcon::Lock => {
+            let body = Rect::from_min_max(p(-0.68, -0.10), p(0.68, 0.80));
+            painter.rect_stroke(
+                body,
+                CornerRadius::same(2),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            let shackle = vec![
+                p(-0.40, -0.10),
+                p(-0.40, -0.52),
+                p(-0.22, -0.78),
+                p(0.22, -0.78),
+                p(0.40, -0.52),
+                p(0.40, -0.10),
+            ];
+            painter.add(egui::Shape::line(shackle, stroke));
+            painter.circle_filled(p(0.0, 0.35), (s * 0.85).max(1.1), color);
+        }
+        UiIcon::Unlock => {
+            let body = Rect::from_min_max(p(-0.68, -0.10), p(0.68, 0.80));
+            painter.rect_stroke(
+                body,
+                CornerRadius::same(2),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            let shackle = vec![
+                p(-0.40, -0.10),
+                p(-0.40, -0.52),
+                p(-0.22, -0.78),
+                p(0.22, -0.78),
+                p(0.40, -0.52),
+            ];
+            painter.add(egui::Shape::line(shackle, stroke));
+            painter.circle_filled(p(0.0, 0.35), (s * 0.85).max(1.1), color);
+        }
+        UiIcon::FileText => {
+            let doc = vec![
+                p(-0.64, -0.84),
+                p(0.24, -0.84),
+                p(0.64, -0.44),
+                p(0.64, 0.84),
+                p(-0.64, 0.84),
+                p(-0.64, -0.84),
+            ];
+            painter.add(egui::Shape::line(doc, stroke));
+            painter.line_segment([p(0.24, -0.84), p(0.24, -0.44)], stroke);
+            painter.line_segment([p(0.24, -0.44), p(0.64, -0.44)], stroke);
+            painter.line_segment([p(-0.34, 0.04), p(0.34, 0.04)], stroke);
+            painter.line_segment([p(-0.34, 0.40), p(0.34, 0.40)], stroke);
+        }
+        UiIcon::Trash => {
+            painter.line_segment([p(-0.76, -0.48), p(0.76, -0.48)], stroke);
+            let lid = vec![
+                p(-0.28, -0.48),
+                p(-0.28, -0.78),
+                p(0.28, -0.78),
+                p(0.28, -0.48),
+            ];
+            painter.add(egui::Shape::line(lid, stroke));
+            let bin = vec![
+                p(-0.56, -0.48),
+                p(-0.46, 0.78),
+                p(0.46, 0.78),
+                p(0.56, -0.48),
+            ];
+            painter.add(egui::Shape::line(bin, stroke));
+            painter.line_segment([p(-0.16, -0.14), p(-0.14, 0.46)], stroke);
+            painter.line_segment([p(0.16, -0.14), p(0.14, 0.46)], stroke);
+        }
+        UiIcon::Plus => {
+            painter.line_segment([p(0.0, -0.68), p(0.0, 0.68)], stroke);
+            painter.line_segment([p(-0.68, 0.0), p(0.68, 0.0)], stroke);
+        }
+        UiIcon::Printer => {
+            let body = Rect::from_min_max(p(-0.82, -0.18), p(0.82, 0.44));
+            painter.rect_stroke(
+                body,
+                CornerRadius::same(2),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            let top = Rect::from_min_max(p(-0.48, -0.78), p(0.48, -0.18));
+            painter.rect_stroke(
+                top,
+                CornerRadius::same(1),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            let paper = Rect::from_min_max(p(-0.48, 0.24), p(0.48, 0.80));
+            painter.rect_stroke(
+                paper,
+                CornerRadius::same(1),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+        }
+        UiIcon::Clipboard => {
+            let board = Rect::from_min_max(p(-0.66, -0.58), p(0.66, 0.82));
+            painter.rect_stroke(
+                board,
+                CornerRadius::same(2),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            let clip = Rect::from_min_max(p(-0.30, -0.82), p(0.30, -0.44));
+            painter.rect_stroke(
+                clip,
+                CornerRadius::same(1),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            painter.line_segment([p(-0.34, 0.02), p(0.34, 0.02)], stroke);
+            painter.line_segment([p(-0.34, 0.38), p(0.20, 0.38)], stroke);
+        }
     }
 }
 
@@ -318,6 +548,17 @@ pub(crate) fn ui_icon_heading(ui: &mut egui::Ui, icon: UiIcon, title: &str) {
 /// 単色線画アイコン付きの標準ボタンを描画します。
 /// `label` が空文字の場合はアイコンのみのコンパクトなボタンになります。
 pub(crate) fn ui_icon_button(ui: &mut egui::Ui, icon: UiIcon, label: &str) -> egui::Response {
+    ui_icon_button_colored(ui, icon, label, None, None)
+}
+
+/// 単色線画アイコン付きのボタンを、任意の背景色・前景色指定で描画します。
+pub(crate) fn ui_icon_button_colored(
+    ui: &mut egui::Ui,
+    icon: UiIcon,
+    label: &str,
+    bg_override: Option<Color32>,
+    fg_override: Option<Color32>,
+) -> egui::Response {
     let pad = ui.spacing().button_padding;
     let icon_size = 14.0_f32;
     let gap = if label.is_empty() { 0.0 } else { 6.0 };
@@ -339,14 +580,21 @@ pub(crate) fn ui_icon_button(ui: &mut egui::Ui, icon: UiIcon, label: &str) -> eg
     let (rect, resp) = ui.allocate_exact_size(desired, egui::Sense::click());
     if ui.is_rect_visible(rect) {
         let visuals = ui.style().interact(&resp);
+        let bg = bg_override.unwrap_or(visuals.weak_bg_fill);
+        let stroke = if bg_override.is_some() && !resp.hovered() && !resp.is_pointer_button_down_on()
+        {
+            Stroke::NONE
+        } else {
+            visuals.bg_stroke
+        };
         ui.painter().rect(
             rect,
             visuals.corner_radius,
-            visuals.weak_bg_fill,
-            visuals.bg_stroke,
+            bg,
+            stroke,
             egui::StrokeKind::Inside,
         );
-        let fg = visuals.text_color();
+        let fg = fg_override.unwrap_or_else(|| visuals.text_color());
         let icon_center_x = if label.is_empty() {
             rect.center().x
         } else {

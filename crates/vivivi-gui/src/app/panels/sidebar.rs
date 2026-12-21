@@ -207,7 +207,13 @@ fn attach_file_context_menu(
         }
         if can_stage {
             ui.separator();
-            if ui.button("➕ Git ステージング (git add)").clicked() {
+            if super::ui_icons::ui_icon_button(
+                ui,
+                super::ui_icons::UiIcon::Plus,
+                "Git ステージング (git add)",
+            )
+            .clicked()
+            {
                 *file_to_stage = Some(path.to_path_buf());
                 ui.close();
             }
@@ -310,15 +316,24 @@ impl ViviviGuiApp {
                 if self.async_tree.is_silent_refreshing() {
                     ui.add(egui::Spinner::new().size(12.0));
                 } else {
-                    let btn = ui
-                        .add(
-                            egui::Button::new(
-                                egui::RichText::new("🔄").size(12.0).color(pal.fg_dimmed),
-                            )
-                            .frame(false),
-                        )
+                    let (icon_rect, resp) =
+                        ui.allocate_exact_size(egui::Vec2::splat(18.0), egui::Sense::click());
+                    let btn = resp
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
                         .on_hover_text("ファイル一覧を更新 (裏での追加・削除を反映)");
+                    if ui.is_rect_visible(icon_rect) {
+                        let color = if btn.hovered() {
+                            pal.fg_text
+                        } else {
+                            pal.fg_dimmed
+                        };
+                        super::ui_icons::paint_ui_icon(
+                            ui.painter(),
+                            icon_rect,
+                            super::ui_icons::UiIcon::Sync,
+                            color,
+                        );
+                    }
                     if btn.clicked() {
                         manual_refresh_clicked = true;
                     }
@@ -403,7 +418,9 @@ impl ViviviGuiApp {
                             .color(pal.fg_dimmed)
                             .size(10.0),
                     );
-                    if ui.button("🔄 再試行").clicked() {
+                    if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Sync, "再試行")
+                        .clicked()
+                    {
                         self.async_tree.request_scan(self.current_dir.clone());
                     }
                     ui.add_space(4.0);
@@ -414,7 +431,9 @@ impl ViviviGuiApp {
                             .color(pal.accent_red)
                             .size(11.0),
                     );
-                    if ui.button("🔄 再試行").clicked() {
+                    if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Sync, "再試行")
+                        .clicked()
+                    {
                         self.async_tree.request_scan(self.current_dir.clone());
                     }
                     ui.add_space(4.0);

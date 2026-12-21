@@ -31,7 +31,13 @@ impl ViviviGuiApp {
                     ui.label(egui::RichText::new("(履歴はありません)").color(pal.fg_dimmed));
                 } else {
                     ui.horizontal(|ui| {
-                        if ui.button("📋 貼り付け (Enter)").clicked() {
+                        if crate::app::panels::ui_icons::ui_icon_button(
+                            ui,
+                            crate::app::panels::ui_icons::UiIcon::Clipboard,
+                            "貼り付け (Enter)",
+                        )
+                        .clicked()
+                        {
                             paste_idx = Some(self.core.selected_cb_idx);
                         }
                         ui.label(
@@ -248,7 +254,7 @@ impl ViviviGuiApp {
         if self.core.filer_confirm_delete {
             let mut do_delete = false;
             let mut do_cancel = false;
-            egui::Window::new("🗑 ファイル削除の確認")
+            egui::Window::new("ファイル削除の確認")
                 .id(egui::Id::unique("vivivi_filer_confirm_delete_modal"))
                 .collapsible(false)
                 .resizable(false)
@@ -264,10 +270,24 @@ impl ViviviGuiApp {
                     );
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
-                        if ui.button("🗑 削除する (y)").clicked() {
+                        if crate::app::panels::ui_icons::ui_icon_button_colored(
+                            ui,
+                            crate::app::panels::ui_icons::UiIcon::Trash,
+                            "削除する (y)",
+                            None,
+                            Some(pal.accent_red),
+                        )
+                        .clicked()
+                        {
                             do_delete = true;
                         }
-                        if ui.button("キャンセル (n)").clicked() {
+                        if crate::app::panels::ui_icons::ui_icon_button(
+                            ui,
+                            crate::app::panels::ui_icons::UiIcon::Close,
+                            "キャンセル (n)",
+                        )
+                        .clicked()
+                        {
                             do_cancel = true;
                         }
                     });

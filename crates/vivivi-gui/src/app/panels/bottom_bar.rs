@@ -66,8 +66,9 @@ impl ViviviGuiApp {
 
         if self.core.is_read_only {
             ui.add_space(4.0);
+            super::ui_icons::ui_icon(ui, super::ui_icons::UiIcon::Lock, 11.0, pal.accent_red);
             ui.label(
-                egui::RichText::new("🔒 [RO]")
+                egui::RichText::new("[RO]")
                     .color(pal.accent_red)
                     .strong()
                     .size(11.0),
@@ -201,9 +202,9 @@ impl ViviviGuiApp {
             ui.add_space(6.0);
             let sum = self.core.git_diff_summary;
             let git_label = if sum.added > 0 || sum.deleted > 0 {
-                format!("🔀 {} (+{} -{})", snap.branch, sum.added, sum.deleted)
+                format!("{} (+{} -{})", snap.branch, sum.added, sum.deleted)
             } else {
-                format!("🔀 {}", snap.branch)
+                snap.branch.clone()
             };
             let git_color = if sum.added > 0 || sum.deleted > 0 {
                 pal.accent_yellow
@@ -211,11 +212,21 @@ impl ViviviGuiApp {
                 pal.accent_purple
             };
             let resp = ui
-                .add(
-                    egui::Label::new(egui::RichText::new(git_label).color(git_color).size(11.0))
-                        .selectable(false)
-                        .sense(egui::Sense::click()),
-                )
+                .horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 3.0;
+                    super::ui_icons::ui_icon(
+                        ui,
+                        super::ui_icons::UiIcon::GitBranch,
+                        12.0,
+                        git_color,
+                    );
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(git_label).color(git_color).size(11.0))
+                            .selectable(false)
+                            .sense(egui::Sense::click()),
+                    )
+                })
+                .inner
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text("クリックで現在位置の Git Hunk Diff を表示 (:gitdiff)");
             if resp.clicked() {
@@ -229,8 +240,9 @@ impl ViviviGuiApp {
         // 自動アップデートバッジ (moult-update)
         match self.core.update_status() {
             moult_update::UpdateStatus::Checking => {
+                super::ui_icons::ui_icon(ui, super::ui_icons::UiIcon::Sync, 11.0, pal.fg_dimmed);
                 ui.label(
-                    egui::RichText::new("🔄 更新確認中...")
+                    egui::RichText::new("更新確認中...")
                         .color(pal.fg_dimmed)
                         .size(11.0),
                 );
@@ -260,7 +272,13 @@ impl ViviviGuiApp {
                         self.core.download_update();
                         ui.close();
                     }
-                    if ui.button("🌐 リリースページを開く").clicked() {
+                    if super::ui_icons::ui_icon_button(
+                        ui,
+                        super::ui_icons::UiIcon::ExternalLink,
+                        "リリースページを開く",
+                    )
+                    .clicked()
+                    {
                         if let Err(e) = self.core.open_release_page() {
                             self.core.status_message = Some(e);
                         }
@@ -278,17 +296,22 @@ impl ViviviGuiApp {
             moult_update::UpdateStatus::Downloading { downloaded, total } => {
                 let text = if let Some(tot) = total {
                     let pct = downloaded.saturating_mul(100).checked_div(tot).unwrap_or(0);
-                    format!("🔄 DL中... {pct}%")
+                    format!("DL中... {pct}%")
                 } else {
-                    "🔄 DL中...".to_string()
+                    "DL中...".to_string()
                 };
-                if ui
-                    .small_button("✕")
+                if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Close, "")
                     .on_hover_text("ダウンロードをキャンセル")
                     .clicked()
                 {
                     self.core.cancel_update_download();
                 }
+                super::ui_icons::ui_icon(
+                    ui,
+                    super::ui_icons::UiIcon::Sync,
+                    11.0,
+                    pal.accent_yellow,
+                );
                 ui.label(
                     egui::RichText::new(text)
                         .color(pal.accent_yellow)
@@ -297,18 +320,16 @@ impl ViviviGuiApp {
                 ui.separator();
             }
             moult_update::UpdateStatus::ReadyToApply { ref release, .. } => {
-                let label = format!("✨ v{} 準備完了 [再起動]", release.version);
-                let btn = egui::Button::new(
-                    egui::RichText::new(label)
-                        .color(pal.bg_panel)
-                        .strong()
-                        .size(11.0),
+                let label = format!("v{} 準備完了 [再起動]", release.version);
+                if super::ui_icons::ui_icon_button_colored(
+                    ui,
+                    super::ui_icons::UiIcon::CheckCircle,
+                    &label,
+                    Some(pal.accent_green),
+                    Some(pal.bg_panel),
                 )
-                .fill(pal.accent_green);
-                if ui
-                    .add(btn)
-                    .on_hover_text("クリックして新バージョンを反映し再起動")
-                    .clicked()
+                .on_hover_text("クリックして新バージョンを反映し再起動")
+                .clicked()
                     && let Err(e) = self.core.apply_update_and_restart()
                 {
                     self.core.status_message = Some(e);
@@ -316,28 +337,40 @@ impl ViviviGuiApp {
                 ui.separator();
             }
             moult_update::UpdateStatus::Failed(ref err) => {
-                let btn = egui::Button::new(
-                    egui::RichText::new("⚠ 更新エラー")
-                        .color(pal.bg_panel)
-                        .strong()
-                        .size(11.0),
+                let resp = super::ui_icons::ui_icon_button_colored(
+                    ui,
+                    super::ui_icons::UiIcon::AlertTriangle,
+                    "更新エラー",
+                    Some(pal.accent_red),
+                    Some(pal.bg_panel),
                 )
-                .fill(pal.accent_red);
-                let resp = ui.add(btn).on_hover_text(format!(
+                .on_hover_text(format!(
                     "アップデートエラー: {err}\n(右クリックで手動ダウンロードページを開く)"
                 ));
                 if resp.clicked() {
                     self.core.status_message = Some(format!("アップデートエラー: {err}"));
                 }
                 resp.context_menu(|ui| {
-                    if ui.button("🌐 手動ダウンロードページを開く").clicked() {
+                    if super::ui_icons::ui_icon_button(
+                        ui,
+                        super::ui_icons::UiIcon::ExternalLink,
+                        "手動ダウンロードページを開く",
+                    )
+                    .clicked()
+                    {
                         if let Err(e) = self.core.open_release_page() {
                             self.core.status_message = Some(e);
                         }
                         ui.close();
                     }
-                    if ui.button("🔄 再確認 (:checkupdate)").clicked() {
-                        self.core.status_message = Some("🔄 アップデートを確認中...".to_string());
+                    if super::ui_icons::ui_icon_button(
+                        ui,
+                        super::ui_icons::UiIcon::Refresh,
+                        "再確認 (:checkupdate)",
+                    )
+                    .clicked()
+                    {
+                        self.core.status_message = Some("アップデートを確認中...".to_string());
                         self.core.check_for_updates(true);
                         ui.close();
                     }

@@ -4,6 +4,22 @@
 
 ---
 
+## [1.10.0] - 2026-12-21
+
+### Added
+- **UI 単色線画アイコンの全面統一（`vivivi-gui`）**:
+  - `UiIcon` に `Save` / `Zap` / `Close` / `Sync` / `GitBranch` / `Lock` / `Unlock` / `FileText` / `Trash` / `Plus` / `Printer` / `Clipboard` を追加し、`ui_icon_button_colored` を新設。
+  - 設定画面フッター 3 ボタン（保存して閉じる／適用／キャンセル）、Files 更新・再試行ボタン、下部ステータスラインの Git ブランチ・`[RO]`・アップデートバッジ、読み込み専用バナー、主要モーダル・サブモーダル（Save As / Git Hunk Diff / Help / Preview / OnePointTips / 履歴・削除確認）、右クリックメニューを単色線画アイコンへ統一。
+
+### Changed
+- **トップバー Sidebar / Minimap トグル表示**: OFF 時の `"(Off)"` ラベル表記を廃止し、ラベル固定のままアクティブ／非アクティブ状態で切り替えるよう統一。
+
+### Fixed
+- **サイドバー「検索」タブの入力欄フォーカス喪失を修正**: 通常編集時の `surrender_focus` ガードから `SidebarTab::Search` 表示中を除外し、文字入力が可能になるよう修正。
+- **TUI 設定画面の説明テキストを修正**: 設定ダイアログを開くコマンド表記を `:preferences / :set` から `:preferences / :settings` へ修正。
+
+---
+
 ## [1.9.0] - 2026-12-21
 
 ### Added

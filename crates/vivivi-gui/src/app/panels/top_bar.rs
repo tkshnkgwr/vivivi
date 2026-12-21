@@ -283,18 +283,13 @@ impl ViviviGuiApp {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    let minimap_label = if self.minimap_open {
-                                        "Minimap"
-                                    } else {
-                                        "(Off)"
-                                    };
                                     if super::ui_icons::ui_icon_selectable(
                                         ui,
                                         self.minimap_open,
                                         super::ui_icons::UiIcon::Minimap {
                                             active: self.minimap_open,
                                         },
-                                        minimap_label,
+                                        "Minimap",
                                     )
                                     .clicked()
                                     {
@@ -303,18 +298,13 @@ impl ViviviGuiApp {
                                             self.minimap_open;
                                     }
 
-                                    let sidebar_label = if self.sidebar_open {
-                                        "Sidebar"
-                                    } else {
-                                        "(Off)"
-                                    };
                                     if super::ui_icons::ui_icon_selectable(
                                         ui,
                                         self.sidebar_open,
                                         super::ui_icons::UiIcon::Sidebar {
                                             active: self.sidebar_open,
                                         },
-                                        sidebar_label,
+                                        "Sidebar",
                                     )
                                     .clicked()
                                     {
@@ -516,25 +506,29 @@ impl ViviviGuiApp {
                 )
                 .show(ui, |ui| {
                     ui.horizontal_centered(|ui| {
+                        super::ui_icons::ui_icon(
+                            ui,
+                            super::ui_icons::UiIcon::Lock,
+                            13.0,
+                            banner_fg,
+                        );
                         ui.label(
                             egui::RichText::new(
-                                "🔒 読み込み専用モード (READ-ONLY) — 編集は保護されています（解除: :set noro / 強制保存: :w!）",
+                                "読み込み専用モード (READ-ONLY) — 編集は保護されています（解除: :set noro / 強制保存: :w!）",
                             )
                             .color(banner_fg)
                             .strong()
                             .size(12.0),
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui
-                                .add(
-                                    egui::Button::new(
-                                        egui::RichText::new("🔓 編集を許可")
-                                            .color(banner_fg)
-                                            .size(11.0),
-                                    )
-                                    .frame(true),
-                                )
-                                .clicked()
+                            if super::ui_icons::ui_icon_button_colored(
+                                ui,
+                                super::ui_icons::UiIcon::Unlock,
+                                "編集を許可",
+                                None,
+                                Some(banner_fg),
+                            )
+                            .clicked()
                             {
                                 self.core.set_read_only(false);
                                 self.core.status_message = Some(

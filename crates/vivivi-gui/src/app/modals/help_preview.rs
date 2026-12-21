@@ -29,17 +29,25 @@ impl ViviviGuiApp {
                 .default_size([help_width, help_height])
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
-                        if ui
-                            .selectable_label(self.core.help_markdown_preview, "📖 プレビュー")
-                            .clicked()
+                        if crate::app::panels::ui_icons::ui_icon_selectable(
+                            ui,
+                            self.core.help_markdown_preview,
+                            crate::app::panels::ui_icons::UiIcon::Eye,
+                            "プレビュー",
+                        )
+                        .clicked()
                         {
                             self.core.help_markdown_preview = true;
                             self.core.help_scroll = 0;
                             self.core.help_max_scroll = None;
                         }
-                        if ui
-                            .selectable_label(!self.core.help_markdown_preview, "📝 生Markdown")
-                            .clicked()
+                        if crate::app::panels::ui_icons::ui_icon_selectable(
+                            ui,
+                            !self.core.help_markdown_preview,
+                            crate::app::panels::ui_icons::UiIcon::FileText,
+                            "生Markdown",
+                        )
+                        .clicked()
                         {
                             self.core.help_markdown_preview = false;
                             self.core.help_scroll = 0;
@@ -135,12 +143,22 @@ impl ViviviGuiApp {
                 .default_size([preview_width, preview_height])
                 .show(ctx, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button("🖨 印刷 (OSダイアログ)").clicked()
+                        if crate::app::panels::ui_icons::ui_icon_button(
+                            ui,
+                            crate::app::panels::ui_icons::UiIcon::Printer,
+                            "印刷 (OSダイアログ)",
+                        )
+                        .clicked()
                             && let Err(e) = self.core.open_os_print_dialog()
                         {
                             self.core.status_message = Some(format!("印刷起動エラー: {e}"));
                         }
-                        if ui.button("📄 PDF出力 (p)").clicked()
+                        if crate::app::panels::ui_icons::ui_icon_button(
+                            ui,
+                            crate::app::panels::ui_icons::UiIcon::FileText,
+                            "PDF出力 (p)",
+                        )
+                        .clicked()
                             && let Err(e) = self.core.export_pdf(None)
                         {
                             self.core.status_message = Some(format!("PDF出力エラー: {e}"));

@@ -22,7 +22,7 @@ impl ViviviGuiApp {
         let mut go_next = false;
         let mut close_clicked = false;
 
-        egui::Window::new(format!("💡 OnePointTips ({} / {})", current_idx + 1, total))
+        egui::Window::new(format!("OnePointTips ({} / {})", current_idx + 1, total))
             .id(egui::Id::unique("vivivi_one_point_tips_modal"))
             .open(&mut open)
             .collapsible(false)

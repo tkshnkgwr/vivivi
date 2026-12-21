@@ -334,29 +334,37 @@ impl ViviviGuiApp {
                 } else {
                     egui::Color32::WHITE
                 };
-                let save_btn = ui
-                    .add(
-                        egui::Button::new(egui::RichText::new("💾 保存して閉じる").color(save_fg))
-                            .fill(pal.accent_blue),
-                    )
-                    .on_hover_cursor(egui::CursorIcon::PointingHand);
+                let save_btn = crate::app::panels::ui_icons::ui_icon_button_colored(
+                    ui,
+                    crate::app::panels::ui_icons::UiIcon::Save,
+                    "保存して閉じる",
+                    Some(pal.accent_blue),
+                    Some(save_fg),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
                 if save_btn.clicked() {
                     *should_save = true;
                 }
 
                 // [適用] (即時プレビュー)
-                let apply_btn = ui
-                    .button("⚡ 適用")
-                    .on_hover_cursor(egui::CursorIcon::PointingHand);
+                let apply_btn = crate::app::panels::ui_icons::ui_icon_button(
+                    ui,
+                    crate::app::panels::ui_icons::UiIcon::Zap,
+                    "適用",
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
                 if apply_btn.clicked() {
                     self.apply_dialog_config(ctx);
                     self.core.status_message = Some("設定を一時適用しました".to_string());
                 }
 
                 // [キャンセル]
-                let cancel_btn = ui
-                    .button("❌ キャンセル")
-                    .on_hover_cursor(egui::CursorIcon::PointingHand);
+                let cancel_btn = crate::app::panels::ui_icons::ui_icon_button(
+                    ui,
+                    crate::app::panels::ui_icons::UiIcon::Close,
+                    "キャンセル",
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
                 if cancel_btn.clicked() {
                     *should_cancel = true;
                 }

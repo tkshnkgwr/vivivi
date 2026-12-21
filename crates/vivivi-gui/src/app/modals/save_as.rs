@@ -161,7 +161,7 @@ impl ViviviGuiApp {
             trigger_cancel = true;
         }
 
-        egui::Window::new("💾 名前を付けて保存 (Save As)")
+        egui::Window::new("名前を付けて保存 (Save As)")
             .id(egui::Id::unique("vivivi_save_as_modal"))
             .open(&mut open)
             .collapsible(false)
@@ -196,7 +196,13 @@ impl ViviviGuiApp {
                     if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         trigger_save = true;
                     }
-                    if ui.button("📁 参照...").clicked() {
+                    if crate::app::panels::ui_icons::ui_icon_button(
+                        ui,
+                        crate::app::panels::ui_icons::UiIcon::Folder,
+                        "参照...",
+                    )
+                    .clicked()
+                    {
                         trigger_browse = true;
                     }
                 });
@@ -252,7 +258,15 @@ impl ViviviGuiApp {
                 // 3. エラー表示
                 if let Some(ref err) = self.save_as_dialog.error_message {
                     ui.add_space(8.0);
-                    ui.label(egui::RichText::new(format!("⚠ {err}")).color(pal.accent_red));
+                    ui.horizontal(|ui| {
+                        crate::app::panels::ui_icons::ui_icon(
+                            ui,
+                            crate::app::panels::ui_icons::UiIcon::AlertTriangle,
+                            13.0,
+                            pal.accent_red,
+                        );
+                        ui.label(egui::RichText::new(err).color(pal.accent_red));
+                    });
                 }
 
                 ui.add_space(12.0);
@@ -261,16 +275,14 @@ impl ViviviGuiApp {
 
                 // 4. アクションボタン
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .add(
-                            egui::Button::new(
-                                egui::RichText::new("💾 保存")
-                                    .strong()
-                                    .color(pal.accent_green),
-                            )
-                            .min_size(egui::vec2(92.0, 28.0)),
-                        )
-                        .clicked()
+                    if crate::app::panels::ui_icons::ui_icon_button_colored(
+                        ui,
+                        crate::app::panels::ui_icons::UiIcon::Save,
+                        "保存",
+                        None,
+                        Some(pal.accent_green),
+                    )
+                    .clicked()
                     {
                         trigger_save = true;
                     }
