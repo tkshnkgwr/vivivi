@@ -656,6 +656,32 @@ fn test_two_pane_filer_delete_with_d_key() {
 }
 
 #[test]
+fn test_open_filer_unnamed_and_relative_file_falls_back_to_cwd() {
+    let cwd = std::env::current_dir().expect("current_dir");
+
+    // 1. 無名バッファ（file_path == None）
+    let mut app = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+    app.open_filer(None);
+    assert!(app.show_filer);
+    let filer = app.filer.as_ref().expect("filer should be initialized");
+    assert_eq!(filer.left.current_dir, cwd);
+    assert!(!filer.left.entries.is_empty());
+
+    // 2. 親ディレクトリが空となる相対ファイル名のみの場合
+    let mut rel_app = App::new(
+        "",
+        Some(PathBuf::from("untitled.txt")),
+        CharEncoding::Utf8,
+        NewlineType::Lf,
+    );
+    rel_app.open_filer(None);
+    assert!(rel_app.show_filer);
+    let rel_filer = rel_app.filer.as_ref().expect("filer should be initialized");
+    assert_eq!(rel_filer.left.current_dir, cwd);
+    assert!(!rel_filer.left.entries.is_empty());
+}
+
+#[test]
 fn test_export_pdf_ex_command_and_preview_p_key() {
     let temp_dir = std::env::temp_dir().join(format!(
         "vivivi_test_pdf_{}_{}",

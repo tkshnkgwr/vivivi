@@ -395,6 +395,17 @@ impl ViviviGuiApp {
         }
 
         let is_modal_active = self.is_any_modal_open();
+        // モーダル非表示でも、サイドバー検索欄等の egui テキスト入力ウィジェットにフォーカスがある場合は
+        // キー・テキスト・IME イベントをエディタ本体へ横取りしない。
+        if !is_modal_active && self.egui_wants_keyboard {
+            for event in events {
+                if matches!(event, Event::WindowFocused(false)) {
+                    self.ime_preedit.clear();
+                    self.mouse_drag_window = None;
+                }
+            }
+            return;
+        }
         let ime_was_active_at_frame_start = !self.ime_preedit.is_empty();
         let is_text_widget_modal = self.core.show_cmd_exec_dialog
             || self.settings_dialog.is_open
@@ -977,4 +988,35 @@ pub fn egui_key_to_app_key(key: Key, modifiers: Modifiers) -> Option<AppKeyEvent
     };
 
     Some(AppKeyEvent::new(KeyCode::Char(final_ch), mods))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vivivi_core::{CharEncoding, NewlineType};
+
+    /// サイドバー検索欄等の egui テキスト入力ウィジェットにフォーカスがあるとき、
+    /// エディタ本体へキー・テキストイベントが横取りされないことを検証する。
+    #[test]
+    fn test_egui_wants_keyboard_blocks_editor_capture() {
+        let app = vivivi_app::App::new("hello", None, CharEncoding::Utf8, NewlineType::Lf);
+        let mut gui = ViviviGuiApp::from_core(app);
+        gui.egui_wants_keyboard = true;
+        gui.ime_preedit = "変換中".to_string();
+
+        // 文字入力・Enter・i キーなどがエディタ本体へ横取りされないこと
+        gui.process_egui_events(
+            &[
+                Event::Text("i".to_string()),
+                Event::Text("abc".to_string()),
+            ],
+            Modifiers::NONE,
+        );
+        assert_eq!(gui.core.mode(), ViMode::Normal);
+        assert_eq!(gui.core.buffer.to_string(), "hello");
+
+        // WindowFocused(false) のクリーンアップは行われること
+        gui.process_egui_events(&[Event::WindowFocused(false)], Modifiers::NONE);
+        assert!(gui.ime_preedit.is_empty());
+    }
 }

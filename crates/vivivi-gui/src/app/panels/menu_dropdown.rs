@@ -133,23 +133,16 @@ impl ViviviGuiApp {
                                 self.core.keisen_mode.toggle();
                                 should_close = true;
                             }
-                            let mut csv_mode = self.core.is_csv_active;
+                            let mut csv_mode = self.core.is_csv_active
+                                && self.core.csv_mode.options.delimiter
+                                    == vivivi_modes::Delimiter::Comma;
                             if menu_ctx.toggle_item(
                                 ui,
                                 &mut csv_mode,
                                 tr("CSV モード切替", "Toggle CSV Mode"),
                                 ":csv",
                             ) {
-                                let is_tsv = self
-                                    .core
-                                    .file_path
-                                    .as_ref()
-                                    .and_then(|p| p.extension())
-                                    .and_then(|e| e.to_str())
-                                    .is_some_and(|e| e.eq_ignore_ascii_case("tsv"))
-                                    || self.core.csv_mode.options.delimiter
-                                        == vivivi_modes::Delimiter::Tab;
-                                self.core.execute_ex(if is_tsv { "tsv" } else { "csv" });
+                                self.core.execute_ex("csv");
                                 should_close = true;
                             }
                             let mut tsv_mode = self.core.is_csv_active

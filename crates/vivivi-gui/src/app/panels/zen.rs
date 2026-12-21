@@ -144,6 +144,9 @@ impl ViviviGuiApp {
 
     /// Zen モード時にエディタ本文を中央寄せするための左右余白パネルを描画します。
     pub(crate) fn render_zen_margins(&self, ui: &mut egui::Ui, pal: &GuiPalette) {
+        if !self.zen_max_width.is_finite() || self.zen_max_width <= 0.0 {
+            return;
+        }
         let total_w = ui.ctx().content_rect().width();
         let margin_w = ((total_w - self.zen_max_width) * 0.5).max(0.0);
         if margin_w < 24.0 {

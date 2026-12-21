@@ -170,7 +170,7 @@ pub struct ViviviGuiApp {
     pub grep_focus_input: bool,
     /// Zen モード（集中執筆モード）が有効かどうか
     pub zen_mode: bool,
-    /// Zen モード時の最大エディタ表示幅 (px)
+    /// Zen モード時の最大エディタ表示幅 (px)。`f32::INFINITY` の場合はウィンドウ幅いっぱいに表示。
     pub zen_max_width: f32,
     /// ポモドーロタイマー状態
     pub pomodoro: panels::PomodoroTimerState,
@@ -308,7 +308,7 @@ impl ViviviGuiApp {
             grep_has_searched: false,
             grep_focus_input: false,
             zen_mode: false,
-            zen_max_width: 820.0,
+            zen_max_width: f32::INFINITY,
             pomodoro: panels::PomodoroTimerState::default(),
             diff_viewer: modals::DiffViewerState::default(),
         }
@@ -333,13 +333,31 @@ impl ViviviGuiApp {
 
     /// サイドバーのファイルツリーが参照するディレクトリを変更し、エントリ一覧を再読み込みします。
     pub fn navigate_sidebar_dir(&mut self, target_dir: PathBuf) {
-        if target_dir.is_dir() {
-            self.cached_files = Self::read_directory_entries(&target_dir);
-            self.async_tree.navigate_to(target_dir.clone());
-            self.current_dir = target_dir.clone();
-            #[cfg(not(test))]
-            self.core.request_git_refresh(Some(target_dir));
+        if !target_dir.is_dir() {
+            return;
         }
+        if let Err(e) = std::fs::read_dir(&target_dir) {
+            let msg = match e.kind() {
+                std::io::ErrorKind::PermissionDenied => {
+                    if async_tree::is_junction_or_symlink(&target_dir) {
+                        format!(
+                            "保護されたシステムジャンクションのため開けません: {}",
+                            target_dir.display()
+                        )
+                    } else {
+                        format!("アクセス権限がありません: {}", target_dir.display())
+                    }
+                }
+                _ => format!("フォルダを開けません: {} ({e})", target_dir.display()),
+            };
+            self.core.status_message = Some(msg);
+            return;
+        }
+        self.cached_files = Self::read_directory_entries(&target_dir);
+        self.async_tree.navigate_to(target_dir.clone());
+        self.current_dir = target_dir.clone();
+        #[cfg(not(test))]
+        self.core.request_git_refresh(Some(target_dir));
     }
 
     /// サイドバーを開き、Grep 検索タブへ切り替えて入力欄へフォーカスを移します。
@@ -561,6 +579,9 @@ impl eframe::App for ViviviGuiApp {
         // 非同期ツリーの完了・タイムアウト監視と再描画要求
         if self.async_tree.poll() {
             ctx.request_repaint();
+        }
+        if let Some(err) = self.async_tree.take_last_child_error() {
+            self.core.status_message = Some(err);
         }
 
         // LSP バックグラウンドメッセージのポーリングと定期再描画スケジュール

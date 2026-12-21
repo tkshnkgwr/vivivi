@@ -8,20 +8,27 @@ use vivivi_core::{CharEncoding, NewlineType};
 impl App {
     /// 2ペインファイラーを開きます (`:filer`)。
     pub fn open_filer(&mut self, path: Option<&std::path::Path>) {
+        let valid_parent_dir = |p: &std::path::Path| -> Option<PathBuf> {
+            let parent = p.parent()?;
+            if !parent.as_os_str().is_empty() && parent.is_dir() {
+                Some(parent.to_path_buf())
+            } else {
+                None
+            }
+        };
+
         let target_dir = if let Some(p) = path {
             if p.is_dir() {
                 p.to_path_buf()
             } else {
-                p.parent()
-                    .unwrap_or(std::path::Path::new("."))
-                    .to_path_buf()
+                valid_parent_dir(p)
+                    .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
             }
         } else if let Some(ref fp) = self.file_path {
-            fp.parent()
-                .unwrap_or(std::path::Path::new("."))
-                .to_path_buf()
+            valid_parent_dir(fp)
+                .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
         } else {
-            std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."))
+            std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
         };
 
         let filer = vivivi_modes::TwoPaneFiler::new(&target_dir);

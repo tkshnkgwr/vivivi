@@ -113,6 +113,8 @@ pub struct AsyncFileTree {
     is_silent_refresh: bool,
     /// リフレッシュ完了時に再展開・再走査するディレクトリパス集合
     pending_restore_expanded: HashSet<PathBuf>,
+    /// 子ディレクトリ展開時に発生した直近のエラーメッセージ
+    last_child_error: Option<String>,
 }
 
 impl AsyncFileTree {
@@ -129,9 +131,15 @@ impl AsyncFileTree {
             last_refresh_at: Instant::now(),
             is_silent_refresh: false,
             pending_restore_expanded: HashSet::new(),
+            last_child_error: None,
         };
         tree.request_scan(initial_dir);
         tree
+    }
+
+    /// 子ディレクトリ展開時に発生した直近のエラーメッセージを取り出します。
+    pub fn take_last_child_error(&mut self) -> Option<String> {
+        self.last_child_error.take()
     }
 
     /// ディレクトリ走査をバックグラウンドワーカースレッドに要求します。
@@ -285,7 +293,14 @@ impl AsyncFileTree {
                             node.is_loading_children = false;
                         }
                     }
-                    Ok(Err(_)) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    Ok(Err(err_msg)) => {
+                        self.last_child_error = Some(err_msg);
+                        if let Some(node) = find_node_mut(&mut self.entries, &scan.dir_path) {
+                            node.is_loading_children = false;
+                            node.is_expanded = false;
+                        }
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                         if let Some(node) = find_node_mut(&mut self.entries, &scan.dir_path) {
                             node.is_loading_children = false;
                             node.is_expanded = false;
@@ -456,6 +471,12 @@ fn collect_visible_rows(nodes: &[FileEntryNode], depth: usize, out: &mut Vec<Vis
 }
 
 /// 安全なディレクトリ走査関数（シンボリックリンク循環やリパースポイントを考慮）
+pub(crate) fn is_junction_or_symlink(path: &Path) -> bool {
+    std::fs::symlink_metadata(path)
+        .map(|meta| is_reparse_point_or_cloud(&meta) || meta.file_type().is_symlink())
+        .unwrap_or(false)
+}
+
 fn scan_directory_safe(dir: &Path) -> Result<Vec<FileEntryNode>, String> {
     if !dir.exists() {
         return Err(format!("パスが存在しません: {}", dir.display()));
@@ -463,10 +484,17 @@ fn scan_directory_safe(dir: &Path) -> Result<Vec<FileEntryNode>, String> {
 
     let read_dir = std::fs::read_dir(dir).map_err(|e| match e.kind() {
         std::io::ErrorKind::PermissionDenied => {
-            format!(
-                "アクセス権限がありません (Permission Denied): {}",
-                dir.display()
-            )
+            if is_junction_or_symlink(dir) {
+                format!(
+                    "保護されたシステムジャンクションのためアクセスできません: {}",
+                    dir.display()
+                )
+            } else {
+                format!(
+                    "アクセス権限がありません (Permission Denied): {}",
+                    dir.display()
+                )
+            }
         }
         std::io::ErrorKind::NotFound => {
             format!("ディレクトリが見つかりません: {}", dir.display())
@@ -690,5 +718,17 @@ mod tests {
         assert!(!rows.iter().any(|r| r.name == "old_sub.txt"));
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn test_take_last_child_error() {
+        let mut tree = AsyncFileTree::new(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+        assert!(tree.take_last_child_error().is_none());
+        tree.last_child_error = Some("保護されたシステムジャンクション".to_string());
+        assert_eq!(
+            tree.take_last_child_error().as_deref(),
+            Some("保護されたシステムジャンクション")
+        );
+        assert!(tree.take_last_child_error().is_none());
     }
 }
