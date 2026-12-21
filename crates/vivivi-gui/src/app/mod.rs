@@ -637,8 +637,7 @@ impl eframe::App for ViviviGuiApp {
         }
         // テキスト入力系モーダル・サイドバー検索タブが開いていない通常編集時は、
         // egui ウィジェット（ボタン等）のフォーカスを解放し、矢印キーや Tab キーが奪われるのを防止する
-        let is_sidebar_search =
-            self.sidebar_open && self.sidebar_tab == SidebarTab::Search;
+        let is_sidebar_search = self.sidebar_open && self.sidebar_tab == SidebarTab::Search;
         if !self.settings_dialog.is_open
             && !self.core.show_cmd_exec_dialog
             && !self.core.show_preview

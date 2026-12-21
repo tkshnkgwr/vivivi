@@ -486,12 +486,7 @@ pub(crate) fn paint_ui_icon(painter: &egui::Painter, rect: Rect, icon: UiIcon, c
                 egui::StrokeKind::Inside,
             );
             let top = Rect::from_min_max(p(-0.48, -0.78), p(0.48, -0.18));
-            painter.rect_stroke(
-                top,
-                CornerRadius::same(1),
-                stroke,
-                egui::StrokeKind::Inside,
-            );
+            painter.rect_stroke(top, CornerRadius::same(1), stroke, egui::StrokeKind::Inside);
             let paper = Rect::from_min_max(p(-0.48, 0.24), p(0.48, 0.80));
             painter.rect_stroke(
                 paper,
@@ -581,12 +576,12 @@ pub(crate) fn ui_icon_button_colored(
     if ui.is_rect_visible(rect) {
         let visuals = ui.style().interact(&resp);
         let bg = bg_override.unwrap_or(visuals.weak_bg_fill);
-        let stroke = if bg_override.is_some() && !resp.hovered() && !resp.is_pointer_button_down_on()
-        {
-            Stroke::NONE
-        } else {
-            visuals.bg_stroke
-        };
+        let stroke =
+            if bg_override.is_some() && !resp.hovered() && !resp.is_pointer_button_down_on() {
+                Stroke::NONE
+            } else {
+                visuals.bg_stroke
+            };
         ui.painter().rect(
             rect,
             visuals.corner_radius,

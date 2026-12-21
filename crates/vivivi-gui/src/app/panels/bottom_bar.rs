@@ -221,9 +221,11 @@ impl ViviviGuiApp {
                         git_color,
                     );
                     ui.add(
-                        egui::Label::new(egui::RichText::new(git_label).color(git_color).size(11.0))
-                            .selectable(false)
-                            .sense(egui::Sense::click()),
+                        egui::Label::new(
+                            egui::RichText::new(git_label).color(git_color).size(11.0),
+                        )
+                        .selectable(false)
+                        .sense(egui::Sense::click()),
                     )
                 })
                 .inner
