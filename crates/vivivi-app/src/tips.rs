@@ -138,6 +138,54 @@ pub const ONE_POINT_TIPS: &[OnePointTip] = &[
         shortcut: "F1 / :help",
         body: "操作に迷ったら F1 キーまたは :help を入力してください。機能別のトピックヘルプや Vi キーバインド一覧をエディタ内ですぐに参照できます。",
     },
+    OnePointTip {
+        title: "サイドバー Grep 検索でプロジェクト内を非同期横断検索",
+        category: "検索",
+        shortcut: "Ctrl+Shift+F",
+        body: "GUI 版では Ctrl+Shift+F でサイドバー検索タブを開けます。バックグラウンド非同期実行と「中止」ボタンに対応しており、結果クリックで対象ファイル・該当行へ直接ジャンプできます（拡張子フィルタ既定: md,txt）。",
+    },
+    OnePointTip {
+        title: "コマンド・検索履歴を上下キーで呼び出し",
+        category: "操作",
+        shortcut: ": / / + ↑ / ↓",
+        body: "Ex コマンド（:）や検索（/・?）の入力中に上下キーを押すと、過去に実行したコマンドや検索語を呼び出せます。履歴は history.toml に自動保存され、再起動後もそのまま再利用できます。",
+    },
+    OnePointTip {
+        title: "Zen モードと集中音響で執筆に没頭",
+        category: "表示 / 集中",
+        shortcut: "F11",
+        body: "GUI 版で F11 を押すと UI を隠した Zen モードへ切り替わります。右上のフローティングバーからポモドーロタイマー（25:00/05:00）や 5 種のカラーノイズ（既定音量 20%）を利用できます。",
+    },
+    OnePointTip {
+        title: "Git 変更ハンクをその場で比較・巻き戻し",
+        category: "Git 連携",
+        shortcut: "]c / [c / :gitdiff / :gitrevert",
+        body: "]c / [c で前後の Git 変更ハンクへ移動し、:gitdiff で HEAD との差分をプレビュー、:gitrevert でカーソル位置の変更だけを素早く元に戻せます。",
+    },
+    OnePointTip {
+        title: "2 ファイル・タブを並べて文書比較 (Diff)",
+        category: "ツール",
+        shortcut: "ツール > 文書比較 (Diff)...",
+        body: "GUI 版の文書比較ビューアでは、開いているタブ同士や任意の 2 ファイルを左右に並べて差分確認できます。左右入替や文字コード自動判定にも対応しています。",
+    },
+    OnePointTip {
+        title: "圧縮ファイル (.zip) の中身をそのまま閲覧",
+        category: "ファイル操作",
+        shortcut: "Enter / ダブルクリック",
+        body: ".zip ファイルを開くと一覧バッファとして表示されます。エントリを選んで Enter（GUI はダブルクリック）すると、中身を新しい読み取り専用タブとしてメモリ展開して閲覧できます。",
+    },
+    OnePointTip {
+        title: "最近使ったファイル & お気に入りに素早くアクセス",
+        category: "ファイル操作",
+        shortcut: "F7 / :recent / :fav",
+        body: "F7 キー（または :recent）で最近使ったファイルとお気に入りの一覧を開けます。よく編集するファイルは :fav でお気に入り登録しておくと便利です。",
+    },
+    OnePointTip {
+        title: "ファイル情報の確認と画面再描画",
+        category: "ナビゲーション",
+        shortcut: "Ctrl+G / Ctrl+L",
+        body: "Normal モードで Ctrl+G を押すと現在のファイル名・総行数・バイトサイズ・現在位置をステータスラインに表示します。表示を整理したい時は Ctrl+L で画面を再描画できます。",
+    },
 ];
 
 /// 登録されている OnePointTips の総数を返します。
