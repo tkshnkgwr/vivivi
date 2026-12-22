@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.11.0] - 2026-12-22
+
+### Added
+- **Clickable Help TOC Links & Embedded Fallback for All Topics (`vivivi-app`, `vivivi-gui`)**:
+  - Made Markdown links in the GUI help viewer clickable to navigate directly to target help topics (external URLs open in the default browser), and added a "Contents" button in the toolbar to return to `index.md`.
+  - Embedded all 22 `doc/help/*.md` files via `include_str!` (`App::embedded_help_doc`) so topics such as `:help zen` remain available even after binary-only self-updates or standalone launches.
+- **Expanded OnePointTips (`vivivi-app`, `vivivi-gui`)**:
+  - Added 8 new tips (total 28) covering sidebar Grep search, command/search history, Zen mode, Git hunks, side-by-side Diff viewer, `.zip` browsing, recent/favorite files, and `Ctrl+G`/`Ctrl+L`.
+  - Enriched all 28 tip descriptions with concrete examples and related `:help` references, enlarged the modal (`600×360`), and made the body scrollable.
+- **Updated Built-in Help Documentation (`doc/help/`)**:
+  - Updated `index.md`, `basic.md`, `tools.md`, and `zen.md` for async Grep, side-by-side Diff, Git hunks, `.zip` browsing, large-file editing, and Zen mode default volume (20%).
+
+### Fixed
+- **Prevented UI Freeze During Grep Search (`vivivi-modes`, `vivivi-gui`)**:
+  - Moved Grep execution to a cancellable background thread with safety limits, symlink/cloud-placeholder guards, and virtual scrolling. Defaulted the target folder to the current root folder and the extension filter to `md,txt`.
+- **Fixed Flickering in History, Filer, and Outline Lists (`vivivi-gui`)**:
+  - Applied `auto_shrink([false, false])` to scroll areas and invoked `scroll_to_me` only when the selected row changes in clipboard history (F6), recent files (F7), the 2-pane filer, and the Outline tab.
+- **Applied Paper Layout Settings to Print Preview (`vivivi-app`, `vivivi-gui`)**:
+  - Reflected paper size (A4 / B5 / Letter), orientation (Portrait / Landscape), and margin (Narrow / Normal / Wide) changes immediately in print preview column/line counts.
+
+---
+
 ## [1.10.2] - 2026-12-21
 
 ### Added
