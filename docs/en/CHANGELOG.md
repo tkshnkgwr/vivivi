@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.12.0] - 2026-12-22
+
+### Added
+- **Sidebar Git Panel (Read-only) (`vivivi-gui`)**:
+  - Extended the left sidebar to 4 tabs (`Files` / `Search` / `Outline` / `Git`) and added `sidebar_git.rs`.
+  - Designed strictly as **read-only** (no stage / commit / revert commands): the upper pane lists modified, added, untracked, deleted, renamed, and conflicted files (with branch name, change count, and refresh button), and the lower pane displays a quick Diff preview for the selected file (3 context lines with red/green highlights and clickable hunk headers to jump to that line).
+  - Includes binary detection (first 8 KiB), >2 MiB size guard, 200-line cap for untracked/deleted files, and diff caching keyed by `(file, status, generation)`.
+  - Works alongside the existing editor left-gutter diff bars (green: added, blue: modified, red: deleted).
+- **Documentation, Built-in Help & OnePointTips Sync**:
+  - Updated `docs/{ja,en}/TODO.md`, `ARCHITECTURE.md`, `SPECIFICATION.md`, `USER_GUIDE.md`, and `doc/help/{index,tools}.md` documenting the read-only Git panel.
+  - Added a OnePointTip for the sidebar Git panel in `crates/vivivi-app/src/tips.rs` (total 29 tips).
+
+---
+
 ## [1.11.0] - 2026-12-22
 
 ### Added

@@ -4,10 +4,12 @@ mod bottom_bar;
 pub(crate) mod icon_renderer;
 mod menu_dropdown;
 mod sidebar;
+mod sidebar_git;
 mod top_bar;
 pub(crate) mod ui_icons;
 pub mod zen;
 
+pub(crate) use sidebar_git::GitPanelState;
 pub use zen::{PomodoroPhase, PomodoroTimerState};
 
 use eframe::egui;

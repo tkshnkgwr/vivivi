@@ -370,9 +370,11 @@ cargo run -p vivivi-gui -- -R file1.rs file2.rs
 - **Top Menu Bar & Multi-Tab Bar**:
   - Access common operations via `File`, `Edit`, `View`, `Mode`, `Tools`, and `Help` menus (Save, Split/Vsplit, Character Conversions, Keisen Mode, CSV Mode, ToDo Extraction, PDF Export, Help viewer).
   - Click any tab in the tab bar to switch buffers, or click `+` to open a new tab page (`:tabnew`).
-- **Collapsible Left Sidebar (`Files` / `Outline`)**:
-  - `📁 Files` tab: Browse directory contents in a Zed-style indented, collapsible tree. Background asynchronous loading ensures that cloud folders (OneDrive, Dropbox) or network shares never freeze the GUI, while an isolated scroll container prevents sidebar wheel bleed-through. Click `📁 ..` to move up, or click any file to open it immediately. Toggle sidebar via `Ctrl+e` or Ex commands `:tree`, `:explore`.
-  - `🌲 Outline` tab: Displays extracted Markdown headings and code symbols (`fn`, `struct`, `impl`, etc.); click any symbol to jump directly to its line.
+- **Collapsible Left Sidebar (`Files` / `Search` / `Outline` / `Git`)**:
+  - `Files` tab: Browse directory contents in a Zed-style indented, collapsible tree. Background asynchronous loading ensures that cloud folders (OneDrive, Dropbox) or network shares never freeze the GUI, while an isolated scroll container prevents sidebar wheel bleed-through. Click `..` to move up, or click any file to open it immediately. Toggle sidebar via `Ctrl+e` or Ex commands `:tree`, `:explore`.
+  - `Search` tab (`Ctrl+Shift+F`): Asynchronous project-wide regex Grep search with a cancel button, safety limits, and click-to-jump results.
+  - `Outline` tab: Displays extracted Markdown headings and code symbols (`fn`, `struct`, `impl`, etc.); click any symbol to jump directly to its line.
+  - `Git` tab (read-only): Lists only modified, added, untracked, and deleted files, showing a red/green quick Diff preview (with 3 context lines) on click. Double-click a file or click a hunk header (`@@ line XX @@`) to jump straight to that line in the editor. No write-capable Git commands (stage / commit / revert) are exposed.
 - **Project Visualizer Graph (`Visualize` / `:visualize`, `:graph`)**:
   - Activating View -> `Visualize (Project Graph)` or running `:visualize`, `:graph` switches the central editor canvas into an interactive 2D Force-Directed Graph.
   - Project files appear as nodes with radius reflecting file size and glow intensity encoding edit freshness. Dependency edges (`use`, `mod`, `#include`) pull related files together via simulated spring forces.

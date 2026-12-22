@@ -165,7 +165,7 @@ fn render_sidebar_tree_row(
 }
 
 /// Git ステータスに応じたテキスト色と右端バッジを返します。
-fn git_row_style(
+pub(super) fn git_row_style(
     pal: &crate::theme::GuiPalette,
     status: Option<vivivi_modes::GitFileStatus>,
 ) -> (Color32, Option<(&'static str, Color32)>) {
@@ -253,7 +253,9 @@ impl ViviviGuiApp {
             .resizable(true)
             .show(ui, |ui| {
                 ui.style_mut().interaction.selectable_labels = false;
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    ui.spacing_mut().button_padding.x = 2.0;
                     if super::ui_icons::ui_icon_selectable(
                         ui,
                         self.sidebar_tab == SidebarTab::Files,
@@ -290,6 +292,20 @@ impl ViviviGuiApp {
                         self.sidebar_tab = SidebarTab::Outline;
                         self.core.sync_outline_if_dirty();
                     }
+                    if super::ui_icons::ui_icon_selectable(
+                        ui,
+                        self.sidebar_tab == SidebarTab::Git,
+                        super::ui_icons::UiIcon::GitBranch,
+                        "Git",
+                    )
+                    .clicked()
+                    {
+                        self.sidebar_tab = SidebarTab::Git;
+                        if self.core.git_snapshot.is_none() {
+                            self.core
+                                .request_git_refresh(Some(self.current_dir.clone()));
+                        }
+                    }
                 });
 
                 ui.separator();
@@ -303,6 +319,7 @@ impl ViviviGuiApp {
                         egui::ScrollArea::vertical()
                             .show(ui, |ui| self.render_outline_tab(ui, &pal));
                     }
+                    SidebarTab::Git => self.render_git_tab(ui, &pal),
                 }
             });
     }

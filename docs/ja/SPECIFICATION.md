@@ -607,7 +607,7 @@ stateDiagram-v2
 ### 15.3 4ペイン画面骨格 ＆ カスタム等幅レンダリング (`app/panels/`, `app/canvas/` / OpenViVi準拠・viviviオリジナル)
 - **4ペイン構成**:
   1. `TopBottomPanel::top`: メニューバー（File / Edit / View / Mode / Tools / Help）およびマルチタブバー（`+` 新規タブ追加・タブ切替）。
-  2. `SidePanel::left`: 折りたたみ可能な左サイドバー（`Files` Zed風インデント・ツリー展開/折りたたみファイルエクスプローラー：独立スクロール領域・親ディレクトリ `..` 移動・クリックオープン ／ `Outline` シンボルツリー＆行ジャンプ）。
+  2. `SidePanel::left`: 折りたたみ可能な左サイドバー（`Files` Zed風インデント・ツリー展開/折りたたみファイルエクスプローラー：独立スクロール領域・親ディレクトリ `..` 移動・クリックオープン ／ `検索 (Search)` 非同期 Grep 検索 ／ `Outline` シンボルツリー＆行ジャンプ ／ `Git` 閲覧専用：変更ファイル一覧＋前後 3 行コンテキスト付き赤緑簡易 Diff プレビュー）。
   3. `TopBottomPanel::bottom`: モードバッジ、罫線/CSV/マクロ状態、文字コード・改行・行/列番号を表示するステータスラインと、最下段の Ex コマンドライン / Migemo 検索バー。
   4. `CentralPanel`: `WindowTreeNode::compute_logical_rects` に基づく分割エディタビュー（アクティブペイン独立ホイールスクロール対応）と、右端のミニマップ領域（Viewport Culling による可視構造俯瞰＆実コード割合に同期したクリック/ドラッグスクロールジャンプ）。
 - **`ui.painter()` カスタム描画と日本語 IME インライン統合**:

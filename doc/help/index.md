@@ -109,7 +109,7 @@
 - `:gitdiff`: カーソル位置の Git 変更ハンク（`HEAD` 差分）をインライン展開・プレビュー
 - `:gitrevert`: カーソル位置の Git 変更ハンクを `HEAD` の状態へ巻き戻し
 - `:gitadd` / `:gitunstage`: 現在のファイルを Git ステージング / アンステージ
-- `:gitstatus`: 現在の Git リポジトリ変更ファイル一覧をプレビュー表示
+- `:gitstatus`: 現在の Git リポジトリ変更ファイル一覧をプレビュー表示（GUI 版は左サイドバー `Git` タブで閲覧専用の一覧＋赤／緑簡易 Diff プレビューを表示）
 - `:preview [幅]` / `:print [幅]`: A4ページ分割印刷プレビュー画面の表示（40〜240桁、`p` でPDF保存、`-`/`+` で幅変更、GUI は用紙サイズ・縦横・余白変更を即時反映）
 - `:mdpreview` / `:mdp`: 編集中の Markdown バッファをリアルタイムプレビュー表示（Mermaid 図レンダリング対応）
 - `:pdf [path]`: 現在のバッファ内容を直接 A4 PDF 形式でファイル出力（Markdown 内 Mermaid 図の SVG 埋め込み対応）

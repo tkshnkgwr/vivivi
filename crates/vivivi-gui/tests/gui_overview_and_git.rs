@@ -639,3 +639,65 @@ fn test_gui_all_nine_icon_themes_render_and_serialize() {
         out.textures_delta.clear();
     }
 }
+
+/// サイドバー Git パネル（閲覧専用）の変更ファイル一覧・簡易 Diff プレビュー描画検証。
+#[test]
+fn test_gui_sidebar_git_panel_renders_changed_files_and_quick_diff() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "vivivi_gui_sidebar_git_test_{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    std::fs::create_dir_all(&temp_dir).expect("一時テストディレクトリ作成に失敗");
+
+    let run_git = |args: &[&str]| {
+        let status = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&temp_dir)
+            .env("GIT_AUTHOR_NAME", "Test")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .status()
+            .expect("git 実行に失敗");
+        assert!(status.success(), "git {args:?} failed");
+    };
+
+    run_git(&["init", "-q"]);
+    let file = temp_dir.join("hello.txt");
+    std::fs::write(&file, "line1\nline2\nline3\n").expect("元ファイル書込");
+    run_git(&["add", "hello.txt"]);
+    run_git(&["commit", "-q", "-m", "initial"]);
+
+    // 1行変更して差分を発生させる
+    std::fs::write(&file, "line1\nline2_edited\nline3\n").expect("編集後ファイル書込");
+
+    let mut core = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+    core.open_file(file.clone()).expect("ファイル読込");
+    core.refresh_git_sync(Some(temp_dir.clone()));
+
+    let mut gui = ViviviGuiApp::from_core(core);
+    gui.sidebar_open = true;
+    gui.sidebar_tab = SidebarTab::Git;
+    gui.sidebar_width = 280.0;
+    gui.current_dir = temp_dir.clone();
+
+    let ctx = egui::Context::default();
+    let mut out = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(1280.0, 800.0),
+            )),
+            ..Default::default()
+        },
+        |ui| {
+            gui.render_sidebar(ui);
+        },
+    );
+    out.textures_delta.clear();
+
+    assert!(gui.core.git_snapshot.is_some());
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+}

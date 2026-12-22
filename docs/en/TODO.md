@@ -35,6 +35,15 @@
   - [ ] **Step 2 (Usability)**: Scrollback buffer, mouse text selection & copy/paste, and Japanese IME input refinement
   - [ ] **Step 3 (Extensions)**: Multiple terminal tabs, shell selector (`pwsh` / `cmd`, etc.), and clickable URL navigation
 
+- [x] **Sidebar Git Panel (Read-only) (`vivivi-gui`)**
+  - Implemented as **read-only** with no write-capable Git commands (no stage / commit / revert buttons)
+  - Lists only modified, added, untracked, deleted, renamed, and conflicted files without traversing the file tree
+  - Displays a quick Diff preview for the selected file (3 context lines with red/green highlights, clickable hunk headers to jump to the line, and binary / >2 MiB safety guards)
+  - Works alongside the existing editor left-gutter diff bars (green: added, blue: modified, red: deleted)
+
+- [ ] **Dark Mode Contrast & Color Tuning for Restart Badge (`vivivi-gui`)**
+  - On the update-ready badge (`vX.Y.Z 準備完了 [再起動]`), light text over a bright green background has poor readability in dark mode; adjust foreground/background colors for clear contrast (matching the icon color) and review similar accent-colored badges/buttons.
+
 ### ⚡ Core & Performance
 
 - [x] **Gigabyte File (1GB+) Handling: Lv.3 (Full Editing Support)**

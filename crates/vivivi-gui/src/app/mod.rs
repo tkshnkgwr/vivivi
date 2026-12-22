@@ -46,6 +46,8 @@ pub enum SidebarTab {
     Search,
     /// シンボル・見出しアウトライン
     Outline,
+    /// Git 変更ファイル一覧・簡易 Diff プレビュー（閲覧専用）
+    Git,
 }
 
 /// `vivivi-gui` デスクトップアプリケーションの全体状態。
@@ -188,6 +190,8 @@ pub struct ViviviGuiApp {
     pub ambient_audio: crate::ambient_audio::AmbientAudioController,
     /// 文書比較（2ファイル並列 Diff）モーダル状態
     pub diff_viewer: modals::DiffViewerState,
+    /// サイドバー Git パネル状態（閲覧専用・簡易 Diff キャッシュ）
+    pub(crate) git_panel: panels::GitPanelState,
 }
 
 impl ViviviGuiApp {
@@ -331,6 +335,7 @@ impl ViviviGuiApp {
             pomodoro: panels::PomodoroTimerState::default(),
             ambient_audio: crate::ambient_audio::AmbientAudioController::default(),
             diff_viewer: modals::DiffViewerState::default(),
+            git_panel: panels::GitPanelState::default(),
         }
     }
 
@@ -787,6 +792,7 @@ impl eframe::App for ViviviGuiApp {
         }
         // バックグラウンドの Git 状態変化およびバッファ編集に伴う Git Diff を同期
         if self.core.poll_git() {
+            self.git_panel.invalidate();
             ctx.request_repaint();
         } else if self.core.is_git_refresh_pending() {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));

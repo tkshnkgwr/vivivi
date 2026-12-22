@@ -558,7 +558,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 ### 15.3 4-Pane Layout & Custom `ui.painter()` Rendering (`app/panels/`, `app/canvas/` / OpenViVi Base & vivivi Original)
 - **4-Pane Workspace**:
   1. `TopBottomPanel::top`: Menu bar (File / Edit / View / Mode / Tools / Help) and interactive multi-tab bar (`+` new tab button & tab switching).
-  2. `SidePanel::left`: Collapsible left sidebar switching between `Files` (Zed-style indented & collapsible File Explorer with isolated wheel scrolling, `..` parent traversal & directory navigation) and `Outline` (symbol tree with one-click line jump).
+  2. `SidePanel::left`: Collapsible left sidebar switching between `Files` (Zed-style indented & collapsible File Explorer with isolated wheel scrolling, `..` parent traversal & directory navigation), `Search` (asynchronous Grep search), `Outline` (symbol tree with one-click line jump), and `Git` (read-only changed-file list with red/green quick Diff preview).
   3. `TopBottomPanel::bottom`: 2-row footer comprising the status bar (mode badge, Keisen/CSV/Macro indicators, encoding/newline badges, line/col coordinates) and the bottom Ex command / Migemo search line.
   4. `CentralPanel`: Nested split editor views computed via `WindowTreeNode::compute_logical_rects` (with independent per-pane wheel scrolling) alongside a right-side Minimap with Viewport Culling and height-proportional click/drag scrolling.
 - **Custom Grid Painting & Inline Japanese IME Integration**:
