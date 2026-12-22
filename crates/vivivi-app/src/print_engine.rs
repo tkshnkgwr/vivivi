@@ -39,6 +39,15 @@ impl PaperSize {
             Self::Letter => "letter",
         }
     }
+
+    /// 縦向き時の用紙寸法 `(幅mm, 高さmm)` を返します。
+    pub const fn dimensions_mm(self) -> (f64, f64) {
+        match self {
+            Self::A4 => (210.0, 297.0),
+            Self::B5 => (176.0, 250.0),
+            Self::Letter => (215.9, 279.4),
+        }
+    }
 }
 
 /// 用紙の向き。
@@ -99,6 +108,15 @@ impl PrintMargin {
             Self::Wide => "25mm",
         }
     }
+
+    /// 余白幅（mm）を返します。
+    pub const fn mm(self) -> f64 {
+        match self {
+            Self::Narrow => 10.0,
+            Self::Normal => 15.0,
+            Self::Wide => 25.0,
+        }
+    }
 }
 
 /// 本格印刷・PDF 出力オプション。
@@ -118,6 +136,30 @@ pub struct PrintOptions {
     pub show_line_numbers: bool,
     /// カラー構文ハイライトを有効にするか（false の場合はモノクロ）
     pub color_syntax: bool,
+}
+
+impl PrintOptions {
+    /// 用紙サイズ・向き・余白から、テキストプレビュー向けの推奨 `(桁数, 1ページ行数)` を算出します。
+    ///
+    /// 標準等幅 9pt 相当（1桁 ≈ 2.25mm、1行 ≈ 4.45mm）を目安とし、
+    /// A4 縦・標準余白 (15mm) では既存デフォルトと一致する `(80, 60)` を返します。
+    pub fn preview_grid_dimensions(&self) -> (usize, usize) {
+        const CHAR_WIDTH_MM: f64 = 2.25;
+        const LINE_HEIGHT_MM: f64 = 4.45;
+
+        let (raw_w, raw_h) = self.paper_size.dimensions_mm();
+        let (paper_w, paper_h) = match self.orientation {
+            PaperOrientation::Portrait => (raw_w, raw_h),
+            PaperOrientation::Landscape => (raw_h, raw_w),
+        };
+        let margin = self.margin.mm();
+        let printable_w = (paper_w - 2.0 * margin).max(10.0);
+        let printable_h = (paper_h - 2.0 * margin).max(10.0);
+
+        let cols = (printable_w / CHAR_WIDTH_MM).round().clamp(40.0, 240.0) as usize;
+        let lines = (printable_h / LINE_HEIGHT_MM).round().clamp(12.0, 120.0) as usize;
+        (cols, lines)
+    }
 }
 
 impl Default for PrintOptions {
@@ -609,5 +651,43 @@ mod tests {
             html.contains("```mermaid"),
             "空の Mermaid ブロックは生コードフェンスへフォールバックすべき"
         );
+    }
+
+    #[test]
+    fn test_preview_grid_dimensions_reflects_paper_orientation_and_margin() {
+        let a4_portrait = PrintOptions::default();
+        assert_eq!(a4_portrait.preview_grid_dimensions(), (80, 60));
+
+        let a4_landscape = PrintOptions {
+            orientation: PaperOrientation::Landscape,
+            ..PrintOptions::default()
+        };
+        let (land_cols, land_lines) = a4_landscape.preview_grid_dimensions();
+        assert!(land_cols > 80);
+        assert!(land_lines < 60);
+
+        let b5_portrait = PrintOptions {
+            paper_size: PaperSize::B5,
+            ..PrintOptions::default()
+        };
+        let (b5_cols, b5_lines) = b5_portrait.preview_grid_dimensions();
+        assert!(b5_cols < 80);
+        assert!(b5_lines < 60);
+
+        let wide_margin = PrintOptions {
+            margin: PrintMargin::Wide,
+            ..PrintOptions::default()
+        };
+        let (wide_cols, wide_lines) = wide_margin.preview_grid_dimensions();
+        assert!(wide_cols < 80);
+        assert!(wide_lines < 60);
+
+        let narrow_margin = PrintOptions {
+            margin: PrintMargin::Narrow,
+            ..PrintOptions::default()
+        };
+        let (narrow_cols, narrow_lines) = narrow_margin.preview_grid_dimensions();
+        assert!(narrow_cols > 80);
+        assert!(narrow_lines > 60);
     }
 }

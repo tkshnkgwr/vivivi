@@ -633,6 +633,18 @@ impl ViviviGuiApp {
                     .iter()
                     .rposition(|item| item.line_idx <= cursor_line)
             };
+            let outline_sel_id = egui::Id::unique("vivivi_outline_last_sel");
+            let outline_cur_sel = self
+                .core
+                .outline_focus
+                .then_some(self.core.selected_outline_idx);
+            let outline_prev_sel = ui.ctx().data_mut(|d| {
+                let prev = d.get_temp::<Option<usize>>(outline_sel_id).flatten();
+                d.insert_temp(outline_sel_id, outline_cur_sel);
+                prev
+            });
+            let should_scroll_outline =
+                outline_cur_sel.is_some() && outline_cur_sel != outline_prev_sel;
             let mut jump_line = None;
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
@@ -666,7 +678,7 @@ impl ViviviGuiApp {
                             badge: None,
                         },
                     );
-                    if active_outline_idx == Some(idx) && self.core.outline_focus {
+                    if active_outline_idx == Some(idx) && should_scroll_outline {
                         row_resp.scroll_to_me(None);
                     }
                     if row_resp.clicked() {

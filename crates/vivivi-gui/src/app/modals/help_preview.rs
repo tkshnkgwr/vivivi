@@ -204,6 +204,7 @@ impl ViviviGuiApp {
                             PaperOrientation, PaperSize, PrintMargin,
                         };
                         let mut changed = false;
+                        let mut layout_changed = false;
                         ui.horizontal_wrapped(|ui| {
                             ui.label("用紙:");
                             for ps in [PaperSize::A4, PaperSize::B5, PaperSize::Letter] {
@@ -215,6 +216,7 @@ impl ViviviGuiApp {
                                     .clicked()
                                 {
                                     self.core.print_options.paper_size = ps;
+                                    layout_changed = true;
                                     changed = true;
                                 }
                             }
@@ -228,6 +230,7 @@ impl ViviviGuiApp {
                                     .clicked()
                                 {
                                     self.core.print_options.orientation = ori;
+                                    layout_changed = true;
                                     changed = true;
                                 }
                             }
@@ -242,6 +245,7 @@ impl ViviviGuiApp {
                                     .clicked()
                                 {
                                     self.core.print_options.margin = m;
+                                    layout_changed = true;
                                     changed = true;
                                 }
                             }
@@ -270,6 +274,9 @@ impl ViviviGuiApp {
                                 "カラー構文ハイライト",
                             );
                         });
+                        if layout_changed {
+                            self.core.sync_preview_columns_from_print_options();
+                        }
                         if changed {
                             self.core.regenerate_print_preview();
                         }

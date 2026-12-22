@@ -55,7 +55,9 @@ impl App {
     /// 現在の印刷プレビュー横幅設定（`preview_columns`）と `PrintOptions` を反映した
     /// [`vivivi_modes::PrintSettings`] を生成します。
     pub fn current_print_settings(&self) -> vivivi_modes::PrintSettings {
+        let (_, lines_per_page) = self.print_options.preview_grid_dimensions();
         let mut settings = vivivi_modes::PrintSettings {
+            lines_per_page,
             columns_per_line: self
                 .preview_columns
                 .clamp(Self::PREVIEW_MIN_COLUMNS, Self::PREVIEW_MAX_COLUMNS),
@@ -69,6 +71,12 @@ impl App {
             settings.footer_format.clear();
         }
         settings
+    }
+
+    /// 現在の `print_options`（用紙サイズ・向き・余白）から算出した推奨桁数を `preview_columns` へ同期します。
+    pub fn sync_preview_columns_from_print_options(&mut self) {
+        let (cols, _) = self.print_options.preview_grid_dimensions();
+        self.preview_columns = cols.clamp(Self::PREVIEW_MIN_COLUMNS, Self::PREVIEW_MAX_COLUMNS);
     }
 
     /// 印刷プレビュー画面を開きます（`:preview [幅]` / `:print [幅]`）。

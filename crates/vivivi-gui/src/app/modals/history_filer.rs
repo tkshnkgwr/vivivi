@@ -47,8 +47,18 @@ impl ViviviGuiApp {
                         );
                     });
                     ui.separator();
+                    let sel_state_id = egui::Id::unique("vivivi_cb_hist_last_sel");
+                    let cur_sel = Some(self.core.selected_cb_idx);
+                    let prev_sel = ctx.data_mut(|d| {
+                        let prev = d.get_temp::<Option<usize>>(sel_state_id).flatten();
+                        d.insert_temp(sel_state_id, cur_sel);
+                        prev
+                    });
+                    let should_scroll = cur_sel != prev_sel;
+
                     egui::ScrollArea::vertical()
                         .id_salt("vivivi_cb_hist_scroll")
+                        .auto_shrink([false, false])
                         .show(ui, |ui| {
                             for (idx, preview) in items.iter().enumerate() {
                                 let is_sel = idx == self.core.selected_cb_idx;
@@ -56,7 +66,7 @@ impl ViviviGuiApp {
                                     is_sel,
                                     format!("{}: {}", idx + 1, preview),
                                 );
-                                if is_sel {
+                                if is_sel && should_scroll {
                                     resp.scroll_to_me(None);
                                 }
                                 if resp.double_clicked() {
@@ -108,15 +118,25 @@ impl ViviviGuiApp {
                         .color(pal.fg_dimmed),
                     );
                     ui.separator();
+                    let sel_state_id = egui::Id::unique("vivivi_recent_last_sel");
+                    let cur_sel = Some(self.core.selected_recent_idx);
+                    let prev_sel = ctx.data_mut(|d| {
+                        let prev = d.get_temp::<Option<usize>>(sel_state_id).flatten();
+                        d.insert_temp(sel_state_id, cur_sel);
+                        prev
+                    });
+                    let should_scroll = cur_sel != prev_sel;
+
                     egui::ScrollArea::vertical()
                         .id_salt("vivivi_recent_scroll")
+                        .auto_shrink([false, false])
                         .show(ui, |ui| {
                             for (idx, (is_fav, path)) in all_entries.iter().enumerate() {
                                 let icon = if *is_fav { "★" } else { "📄" };
                                 let label = format!("{} {}", icon, path.display());
                                 let is_sel = idx == self.core.selected_recent_idx;
                                 let resp = ui.selectable_label(is_sel, label);
-                                if is_sel {
+                                if is_sel && should_scroll {
                                     resp.scroll_to_me(None);
                                 }
                                 if resp.clicked() {
@@ -174,9 +194,19 @@ impl ViviviGuiApp {
                             .strong(),
                         );
                         cols[0].separator();
-                        egui::ScrollArea::vertical().id_salt("filer_left").show(
-                            &mut cols[0],
-                            |ui| {
+                        let left_sel_id = egui::Id::unique("vivivi_filer_left_last_sel");
+                        let left_cur_sel = is_left_active.then_some(filer.left.cursor);
+                        let left_prev_sel = ctx.data_mut(|d| {
+                            let prev = d.get_temp::<Option<usize>>(left_sel_id).flatten();
+                            d.insert_temp(left_sel_id, left_cur_sel);
+                            prev
+                        });
+                        let left_should_scroll = left_cur_sel.is_some() && left_cur_sel != left_prev_sel;
+
+                        egui::ScrollArea::vertical()
+                            .id_salt("filer_left")
+                            .auto_shrink([false, false])
+                            .show(&mut cols[0], |ui| {
                                 for (i, entry) in filer.left.entries.iter().enumerate() {
                                     let sel_mark = if entry.is_selected { "[✓] " } else { "" };
                                     let prefix = if entry.is_dir { "📁" } else { "📄" };
@@ -185,7 +215,7 @@ impl ViviviGuiApp {
                                         is_cur,
                                         format!("{sel_mark}{prefix} {}", entry.name),
                                     );
-                                    if is_cur {
+                                    if is_cur && left_should_scroll {
                                         resp.scroll_to_me(None);
                                     }
                                     if resp.double_clicked() {
@@ -202,8 +232,7 @@ impl ViviviGuiApp {
                                         ));
                                     }
                                 }
-                            },
-                        );
+                            });
 
                         let is_right_active =
                             filer.active == vivivi_modes::filer::ActiveFilerPane::Right;
@@ -216,9 +245,20 @@ impl ViviviGuiApp {
                             .strong(),
                         );
                         cols[1].separator();
-                        egui::ScrollArea::vertical().id_salt("filer_right").show(
-                            &mut cols[1],
-                            |ui| {
+                        let right_sel_id = egui::Id::unique("vivivi_filer_right_last_sel");
+                        let right_cur_sel = is_right_active.then_some(filer.right.cursor);
+                        let right_prev_sel = ctx.data_mut(|d| {
+                            let prev = d.get_temp::<Option<usize>>(right_sel_id).flatten();
+                            d.insert_temp(right_sel_id, right_cur_sel);
+                            prev
+                        });
+                        let right_should_scroll =
+                            right_cur_sel.is_some() && right_cur_sel != right_prev_sel;
+
+                        egui::ScrollArea::vertical()
+                            .id_salt("filer_right")
+                            .auto_shrink([false, false])
+                            .show(&mut cols[1], |ui| {
                                 for (i, entry) in filer.right.entries.iter().enumerate() {
                                     let sel_mark = if entry.is_selected { "[✓] " } else { "" };
                                     let prefix = if entry.is_dir { "📁" } else { "📄" };
@@ -227,7 +267,7 @@ impl ViviviGuiApp {
                                         is_cur,
                                         format!("{sel_mark}{prefix} {}", entry.name),
                                     );
-                                    if is_cur {
+                                    if is_cur && right_should_scroll {
                                         resp.scroll_to_me(None);
                                     }
                                     if resp.double_clicked() {
@@ -244,8 +284,7 @@ impl ViviviGuiApp {
                                         ));
                                     }
                                 }
-                            },
-                        );
+                            });
                     });
                 }
             });
