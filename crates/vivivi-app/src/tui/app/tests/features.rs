@@ -261,6 +261,17 @@ fn test_open_help() {
             .any(|l| l.contains("視覚・編集支援機能"))
     );
 
+    // トピック指定ヘルプ (zen) と内蔵フォールバック確認
+    app.open_help(Some("zen"));
+    assert!(app.show_help);
+    assert!(app.help_lines.iter().any(|l| l.contains("Zen モード")));
+    assert!(
+        App::embedded_help_doc("zen.md")
+            .expect("zen.md が内蔵されていること")
+            .contains("カラーノイズ")
+    );
+    assert!(App::embedded_help_doc("non_existent_topic_12345.md").is_none());
+
     // 存在しないトピック（フォールバック動作）
     app.open_help(Some("non_existent_topic_12345"));
     assert!(app.show_help);

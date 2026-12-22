@@ -135,15 +135,18 @@ impl ViviviGuiApp {
 }
 
 /// ヘルプ・編集中バッファ用 Markdown 行配列を `egui` のリッチプレビュー UI として描画します。
+///
+/// リンクがクリックされた場合は、遷移先の URL または相対パス（例: `basic.md`）を返します。
 pub(super) fn render_gui_markdown_preview(
     ui: &mut egui::Ui,
     lines: &[String],
     pal: &GuiPalette,
     mermaid_cache: &mut crate::mermaid::MermaidCache,
     max_diagram_width: f32,
-) {
+) -> Option<String> {
     use vivivi_app::tui::ui::markdown::{MdBlock, parse_markdown};
 
+    let mut clicked_link: Option<String> = None;
     let blocks = parse_markdown(lines);
     for (block_idx, block) in blocks.iter().enumerate() {
         match block {
@@ -161,8 +164,17 @@ pub(super) fn render_gui_markdown_preview(
                     3 => (14.5, pal.accent_green, false),
                     _ => (13.5, pal.accent_blue, false),
                 };
-                let job = build_inline_layout_job(spans, font_size, color, true, underline, pal);
-                ui.add(egui::Label::new(job).selectable(true));
+                render_inline_spans(
+                    ui,
+                    spans,
+                    font_size,
+                    color,
+                    true,
+                    underline,
+                    pal,
+                    true,
+                    &mut clicked_link,
+                );
                 if *level == 1 {
                     ui.separator();
                 }
@@ -198,36 +210,32 @@ pub(super) fn render_gui_markdown_preview(
                             .spacing([16.0, 5.0])
                             .show(ui, |ui| {
                                 for cell in headers {
-                                    let job = build_inline_layout_job(
+                                    render_inline_spans(
+                                        ui,
                                         cell,
                                         13.0,
                                         pal.accent_yellow,
                                         true,
                                         false,
                                         pal,
-                                    );
-                                    ui.add(
-                                        egui::Label::new(job)
-                                            .wrap_mode(egui::TextWrapMode::Extend)
-                                            .selectable(true),
+                                        false,
+                                        &mut clicked_link,
                                     );
                                 }
                                 ui.end_row();
 
                                 for row in rows {
                                     for cell in row {
-                                        let job = build_inline_layout_job(
+                                        render_inline_spans(
+                                            ui,
                                             cell,
                                             13.0,
                                             pal.fg_text,
                                             false,
                                             false,
                                             pal,
-                                        );
-                                        ui.add(
-                                            egui::Label::new(job)
-                                                .wrap_mode(egui::TextWrapMode::Extend)
-                                                .selectable(true),
+                                            false,
+                                            &mut clicked_link,
                                         );
                                     }
                                     ui.end_row();
@@ -247,8 +255,17 @@ pub(super) fn render_gui_markdown_preview(
                             .strong()
                             .color(pal.accent_yellow),
                     );
-                    let job = build_inline_layout_job(spans, 13.0, pal.fg_text, false, false, pal);
-                    ui.add(egui::Label::new(job).selectable(true));
+                    render_inline_spans(
+                        ui,
+                        spans,
+                        13.0,
+                        pal.fg_text,
+                        false,
+                        false,
+                        pal,
+                        true,
+                        &mut clicked_link,
+                    );
                 });
             }
             MdBlock::Quote { spans } => {
@@ -256,19 +273,158 @@ pub(super) fn render_gui_markdown_preview(
                     .fill(GuiPalette::blend(pal.bg_editor, pal.bg_statusline, 0.5))
                     .inner_margin(egui::Margin::symmetric(10, 4))
                     .show(ui, |ui| {
-                        let job =
-                            build_inline_layout_job(spans, 13.0, pal.fg_dimmed, false, false, pal);
-                        ui.add(egui::Label::new(job).selectable(true));
+                        render_inline_spans(
+                            ui,
+                            spans,
+                            13.0,
+                            pal.fg_dimmed,
+                            false,
+                            false,
+                            pal,
+                            true,
+                            &mut clicked_link,
+                        );
                     });
             }
             MdBlock::Paragraph { spans } => {
-                let job = build_inline_layout_job(spans, 13.0, pal.fg_text, false, false, pal);
-                ui.add(egui::Label::new(job).selectable(true));
+                render_inline_spans(
+                    ui,
+                    spans,
+                    13.0,
+                    pal.fg_text,
+                    false,
+                    false,
+                    pal,
+                    true,
+                    &mut clicked_link,
+                );
             }
             MdBlock::Blank => {
                 ui.add_space(4.0);
             }
         }
+    }
+
+    clicked_link
+}
+
+/// インライン Markdown 要素列を描画します。
+///
+/// リンクを含まない場合は高速な単一 `LayoutJob` で描画し、リンクを含む場合は
+/// リンク部分をクリック可能なウィジェットとして描画して遷移先を記録します。
+#[allow(clippy::too_many_arguments)]
+fn render_inline_spans(
+    ui: &mut egui::Ui,
+    spans: &[vivivi_app::tui::ui::markdown::MdInline],
+    font_size: f32,
+    base_color: egui::Color32,
+    is_heading: bool,
+    underline: bool,
+    pal: &GuiPalette,
+    wrap: bool,
+    clicked_link: &mut Option<String>,
+) {
+    use vivivi_app::tui::ui::markdown::MdInline;
+
+    let has_link = spans.iter().any(|s| matches!(s, MdInline::Link { .. }));
+    if !has_link {
+        let job = build_inline_layout_job(spans, font_size, base_color, is_heading, underline, pal);
+        let mut label = egui::Label::new(job).selectable(true);
+        if !wrap {
+            label = label.wrap_mode(egui::TextWrapMode::Extend);
+        }
+        ui.add(label);
+        return;
+    }
+
+    let draw_items = |ui: &mut egui::Ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let code_bg = GuiPalette::blend(pal.bg_editor, pal.bg_statusline, 0.85);
+        for span in spans {
+            match span {
+                MdInline::Text(text) => {
+                    let mut rich = egui::RichText::new(text).size(font_size).color(base_color);
+                    if underline {
+                        rich = rich.underline();
+                    }
+                    ui.add(
+                        egui::Label::new(rich)
+                            .wrap_mode(if wrap {
+                                egui::TextWrapMode::Wrap
+                            } else {
+                                egui::TextWrapMode::Extend
+                            })
+                            .selectable(true),
+                    );
+                }
+                MdInline::Bold(text) => {
+                    let bold_color = if is_heading {
+                        base_color
+                    } else {
+                        pal.accent_yellow
+                    };
+                    let mut rich = egui::RichText::new(text)
+                        .size(font_size)
+                        .color(bold_color)
+                        .strong();
+                    if underline {
+                        rich = rich.underline();
+                    }
+                    ui.add(
+                        egui::Label::new(rich)
+                            .wrap_mode(if wrap {
+                                egui::TextWrapMode::Wrap
+                            } else {
+                                egui::TextWrapMode::Extend
+                            })
+                            .selectable(true),
+                    );
+                }
+                MdInline::Code(code) => {
+                    let rich = egui::RichText::new(format!(" {code} "))
+                        .size((font_size - 0.5).max(11.0))
+                        .family(egui::FontFamily::Monospace)
+                        .color(pal.accent_cyan)
+                        .background_color(code_bg);
+                    ui.add(
+                        egui::Label::new(rich)
+                            .wrap_mode(if wrap {
+                                egui::TextWrapMode::Wrap
+                            } else {
+                                egui::TextWrapMode::Extend
+                            })
+                            .selectable(true),
+                    );
+                }
+                MdInline::Link { label, target } => {
+                    let rich = egui::RichText::new(label)
+                        .size(font_size)
+                        .color(pal.accent_blue)
+                        .underline();
+                    let resp = ui
+                        .add(
+                            egui::Label::new(rich)
+                                .wrap_mode(if wrap {
+                                    egui::TextWrapMode::Wrap
+                                } else {
+                                    egui::TextWrapMode::Extend
+                                })
+                                .sense(egui::Sense::click()),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(target);
+                    if resp.clicked() && clicked_link.is_none() {
+                        *clicked_link = Some(target.clone());
+                    }
+                }
+            }
+        }
+    };
+
+    if wrap {
+        ui.horizontal_wrapped(draw_items);
+    } else {
+        ui.horizontal(draw_items);
     }
 }
 

@@ -53,6 +53,18 @@ impl ViviviGuiApp {
                             self.core.help_scroll = 0;
                             self.core.help_max_scroll = None;
                         }
+                        ui.separator();
+                        if crate::app::panels::ui_icons::ui_icon_button(
+                            ui,
+                            crate::app::panels::ui_icons::UiIcon::FileText,
+                            "目次",
+                        )
+                        .on_hover_text("ヘルプ目次 (index.md) を表示")
+                        .clicked()
+                        {
+                            self.core.open_help(None);
+                            self.last_help_scroll = None;
+                        }
                         ui.add_space(8.0);
                         ui.label(
                             egui::RichText::new("（m キーでも表示切替）")
@@ -75,15 +87,17 @@ impl ViviviGuiApp {
                         scroll_area = scroll_area
                             .vertical_scroll_offset(self.core.help_scroll as f32 * row_height);
                     }
+                    let mut clicked_help_link: Option<String> = None;
                     let scroll_out = scroll_area.show(ui, |ui| {
                         if self.core.help_markdown_preview {
-                            super::markdown_preview::render_gui_markdown_preview(
-                                ui,
-                                &self.core.help_lines,
-                                pal,
-                                &mut self.mermaid_cache,
-                                (avail_w - 28.0).max(240.0),
-                            );
+                            clicked_help_link =
+                                super::markdown_preview::render_gui_markdown_preview(
+                                    ui,
+                                    &self.core.help_lines,
+                                    pal,
+                                    &mut self.mermaid_cache,
+                                    (avail_w - 28.0).max(240.0),
+                                );
                         } else {
                             let joined = self.core.help_lines.join("\n");
                             ui.add(
@@ -103,7 +117,18 @@ impl ViviviGuiApp {
                         (scroll_out.content_size.y - scroll_out.inner_rect.height()).max(0.0);
                     let max_scroll_lines = (max_offset_y / row_height).ceil().max(0.0) as usize;
                     self.core.help_max_scroll = Some(max_scroll_lines);
-                    if scroll_changed {
+                    if let Some(target) = clicked_help_link {
+                        if target.starts_with("http://") || target.starts_with("https://") {
+                            ctx.open_url(egui::OpenUrl::new_tab(target));
+                        } else {
+                            let path_part = target.split('#').next().unwrap_or(&target).trim();
+                            let topic = path_part.strip_prefix("./").unwrap_or(path_part);
+                            if !topic.is_empty() {
+                                self.core.open_help(Some(topic));
+                                self.last_help_scroll = None;
+                            }
+                        }
+                    } else if scroll_changed {
                         self.last_help_scroll = Some(self.core.help_scroll);
                     } else {
                         let synced_line = ((scroll_out.state.clamped_offset().y / row_height)

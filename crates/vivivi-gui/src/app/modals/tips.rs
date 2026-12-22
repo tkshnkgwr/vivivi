@@ -27,7 +27,7 @@ impl ViviviGuiApp {
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
-            .fixed_size(egui::vec2(520.0, 260.0))
+            .fixed_size(egui::vec2(600.0, 360.0))
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .frame(
                 Frame::window(&ctx.global_style())
@@ -71,8 +71,17 @@ impl ViviviGuiApp {
                 ui.separator();
                 ui.add_space(8.0);
 
-                // 本文
-                ui.label(egui::RichText::new(tip.body).size(13.0));
+                // 本文（スクロール対応でフォント拡大時や長文時もフッターと重ならない）
+                egui::ScrollArea::vertical()
+                    .id_salt("vivivi_tips_body_scroll")
+                    .max_height(205.0)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(tip.body).size(13.0))
+                                .wrap_mode(egui::TextWrapMode::Wrap),
+                        );
+                    });
 
                 // 下部フッター（起動時表示チェックボックス ＆ ナビゲーションボタン）
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {

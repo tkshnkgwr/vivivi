@@ -628,12 +628,23 @@ impl App {
             }
         }
 
-        let text = content.unwrap_or_else(|| {
-            // 外部ファイルが見つからない場合のフォールバック（埋め込みインデックス）
-            include_str!("../../../../../../doc/help/index.md").to_string()
-        });
+        let (text, title) = match (content, loaded_path) {
+            (Some(text), Some(path)) => (text, path),
+            _ => {
+                // 外部ファイルが見つからない場合（自動アップデート後や単体バイナリ起動時）は
+                // バイナリ内蔵ヘルプを参照し、未知のトピックのみ index.md へフォールバックする
+                if let Some(embedded) = Self::embedded_help_doc(&file_name) {
+                    (embedded.to_string(), format!("ヘルプ: {file_name} (内蔵)"))
+                } else {
+                    (
+                        include_str!("../../../../../../doc/help/index.md").to_string(),
+                        format!("ヘルプ: {topic_name}"),
+                    )
+                }
+            }
+        };
 
-        self.help_title = loaded_path.unwrap_or_else(|| format!("ヘルプ: {topic_name}"));
+        self.help_title = title;
         self.help_lines = text.lines().map(|s| s.to_string()).collect();
         self.help_scroll = 0;
         self.help_max_scroll = None;
@@ -641,6 +652,38 @@ impl App {
         self.status_message = Some(format!(
             "ヘルプを開きました (j/k:スクロール, q/Esc:閉じる): {topic_name}"
         ));
+    }
+
+    /// バイナリに内蔵された `doc/help/*.md` をファイル名から取得します。
+    ///
+    /// 自動アップデートで実行バイナリのみ差し替わった場合や、別ディレクトリから
+    /// 単体起動した場合でも、全ヘルプトピックと目次リンクを確実に閲覧できるようにします。
+    pub fn embedded_help_doc(file_name: &str) -> Option<&'static str> {
+        match file_name {
+            "basic.md" => Some(include_str!("../../../../../../doc/help/basic.md")),
+            "calc.md" => Some(include_str!("../../../../../../doc/help/calc.md")),
+            "cbhist.md" => Some(include_str!("../../../../../../doc/help/cbhist.md")),
+            "clipboard.md" => Some(include_str!("../../../../../../doc/help/clipboard.md")),
+            "config.md" => Some(include_str!("../../../../../../doc/help/config.md")),
+            "conv.md" => Some(include_str!("../../../../../../doc/help/conv.md")),
+            "csv.md" => Some(include_str!("../../../../../../doc/help/csv.md")),
+            "dabbrev.md" => Some(include_str!("../../../../../../doc/help/dabbrev.md")),
+            "expr_subst.md" => Some(include_str!("../../../../../../doc/help/expr_subst.md")),
+            "index.md" => Some(include_str!("../../../../../../doc/help/index.md")),
+            "keisen.md" => Some(include_str!("../../../../../../doc/help/keisen.md")),
+            "migemo.md" => Some(include_str!("../../../../../../doc/help/migemo.md")),
+            "outline.md" => Some(include_str!("../../../../../../doc/help/outline.md")),
+            "recovery.md" => Some(include_str!("../../../../../../doc/help/recovery.md")),
+            "split.md" => Some(include_str!("../../../../../../doc/help/split.md")),
+            "syntax.md" => Some(include_str!("../../../../../../doc/help/syntax.md")),
+            "tab.md" => Some(include_str!("../../../../../../doc/help/tab.md")),
+            "theme.md" => Some(include_str!("../../../../../../doc/help/theme.md")),
+            "tools.md" => Some(include_str!("../../../../../../doc/help/tools.md")),
+            "visual.md" => Some(include_str!("../../../../../../doc/help/visual.md")),
+            "vivi_cmd.md" => Some(include_str!("../../../../../../doc/help/vivi_cmd.md")),
+            "zen.md" => Some(include_str!("../../../../../../doc/help/zen.md")),
+            _ => None,
+        }
     }
 
     /// 現在編集中のバッファ内容を Markdown プレビューモーダルとして開きます (`:mdpreview` / `:mdp` 相当)。
