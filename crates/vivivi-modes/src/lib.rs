@@ -80,7 +80,9 @@ pub use git::{
     find_hunk_at_or_nearest, find_next_hunk_index, find_prev_hunk_index, normalize_git_path,
     parse_porcelain_z, stage_file, unstage_file,
 };
-pub use grep::{GrepMatch, GrepSession, execute_grep};
+pub use grep::{
+    GrepMatch, GrepOptions, GrepRunResult, GrepSession, execute_grep, execute_grep_cancellable,
+};
 pub use gutter::{ChangeTracker, LineChangeState};
 pub use hex::{
     BYTES_PER_ROW, HexAction, HexCursor, HexDocument, HexPane, HexRow, Nibble, calculate_row_count,

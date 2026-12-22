@@ -154,11 +154,11 @@ pub struct ViviviGuiApp {
     pub(crate) last_window_focused: bool,
     /// Grep 検索クエリ（文字列または正規表現）
     pub grep_query: String,
-    /// Grep 検索対象ディレクトリ（空欄時は `current_dir` を使用）
+    /// Grep 検索対象ディレクトリ（既定値は現在のルートフォルダ `current_dir`）
     pub grep_dir: String,
     /// Grep 検索で大文字小文字を区別しないか
     pub grep_ignore_case: bool,
-    /// Grep 検索の拡張子フィルタ（カンマ区切り、例: `rs,toml`）
+    /// Grep 検索の拡張子フィルタ（カンマ区切り、既定値: `md,txt`）
     pub grep_ext_filter: String,
     /// Grep 検索結果一覧
     pub grep_results: Vec<vivivi_modes::GrepMatch>,
@@ -166,6 +166,16 @@ pub struct ViviviGuiApp {
     pub grep_error: Option<String>,
     /// Grep 検索を実行済みか
     pub grep_has_searched: bool,
+    /// Grep 検索が上限件数／ファイル数で打ち切られたか
+    pub grep_truncated: bool,
+    /// Grep 検索がバックグラウンド実行中か
+    pub grep_in_progress: bool,
+    /// Grep 検索キャンセルフラグ
+    grep_cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// Grep 検索結果受信チャネル
+    grep_rx: Option<std::sync::mpsc::Receiver<Result<vivivi_modes::GrepRunResult, String>>>,
+    /// 直近の Grep 検索のルートディレクトリ（相対パス表示用）
+    pub grep_active_dir: PathBuf,
     /// Grep 検索入力欄へフォーカスを当てる要求フラグ
     pub grep_focus_input: bool,
     /// Zen モード（集中執筆モード）が有効かどうか
@@ -245,6 +255,8 @@ impl ViviviGuiApp {
     /// ```
     pub fn from_core(core: App) -> Self {
         let current_dir = Self::resolve_initial_dir(core.file_path.as_deref());
+        let initial_grep_dir = current_dir.to_string_lossy().into_owned();
+        let initial_grep_active_dir = current_dir.clone();
         let cached_files = Self::read_directory_entries(&current_dir);
         let active_theme = vivivi_app::theme::Theme::load_by_name(&core.config.appearance.theme);
         let initial_config = core.config.clone();
@@ -302,12 +314,17 @@ impl ViviviGuiApp {
             mermaid_cache: crate::mermaid::MermaidCache::new(),
             last_window_focused: true,
             grep_query: String::new(),
-            grep_dir: String::new(),
+            grep_dir: initial_grep_dir,
             grep_ignore_case: true,
-            grep_ext_filter: String::new(),
+            grep_ext_filter: "md,txt".to_string(),
             grep_results: Vec::new(),
             grep_error: None,
             grep_has_searched: false,
+            grep_truncated: false,
+            grep_in_progress: false,
+            grep_cancel: None,
+            grep_rx: None,
+            grep_active_dir: initial_grep_active_dir,
             grep_focus_input: false,
             zen_mode: false,
             zen_max_width: f32::INFINITY,
@@ -356,6 +373,12 @@ impl ViviviGuiApp {
             self.core.status_message = Some(msg);
             return;
         }
+        let prev_dir = self.current_dir.clone();
+        if self.grep_dir.trim().is_empty()
+            || std::path::Path::new(self.grep_dir.trim()) == prev_dir.as_path()
+        {
+            self.grep_dir = target_dir.to_string_lossy().into_owned();
+        }
         self.cached_files = Self::read_directory_entries(&target_dir);
         self.async_tree.navigate_to(target_dir.clone());
         self.current_dir = target_dir.clone();
@@ -367,16 +390,89 @@ impl ViviviGuiApp {
     pub fn open_grep_search(&mut self) {
         self.sidebar_open = true;
         self.sidebar_tab = SidebarTab::Search;
+        if self.grep_dir.trim().is_empty() {
+            self.grep_dir = self.current_dir.to_string_lossy().into_owned();
+        }
         self.grep_focus_input = true;
     }
 
-    /// 現在の入力条件で Grep 検索を実行し、結果一覧を更新します。
+    /// 進行中の Grep 検索を中止します。
+    pub fn cancel_grep_search(&mut self) {
+        if let Some(cancel) = self.grep_cancel.take() {
+            cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        self.grep_rx = None;
+        self.grep_in_progress = false;
+        self.core.status_message = Some("Grep 検索を中止しました".to_string());
+    }
+
+    /// バックグラウンド実行中の Grep 検索結果をポーリングし、完了していれば UI 状態へ反映します。
+    pub fn poll_grep_search(&mut self) -> bool {
+        let Some(ref rx) = self.grep_rx else {
+            return false;
+        };
+        match rx.try_recv() {
+            Ok(result) => {
+                self.grep_rx = None;
+                self.grep_cancel = None;
+                self.grep_in_progress = false;
+                match result {
+                    Ok(run_result) => {
+                        if run_result.cancelled {
+                            self.core.status_message = Some("Grep 検索を中止しました".to_string());
+                            return true;
+                        }
+                        let count = run_result.session.matches.len();
+                        self.grep_results = run_result.session.matches.clone();
+                        self.grep_truncated = run_result.truncated;
+                        self.core.vi.grep_session = Some(run_result.session);
+                        self.grep_error = None;
+                        if run_result.truncated {
+                            self.core.status_message = Some(format!(
+                                "Grep 完了 ({count} 件・上限打ち切り): {}",
+                                self.grep_active_dir.display()
+                            ));
+                        } else {
+                            self.core.status_message = Some(format!(
+                                "Grep 完了 ({count} 件): {}",
+                                self.grep_active_dir.display()
+                            ));
+                        }
+                    }
+                    Err(err) => {
+                        self.grep_error = Some(err.clone());
+                        self.grep_results.clear();
+                        self.grep_truncated = false;
+                        self.core.status_message = Some(format!("Grep エラー: {err}"));
+                    }
+                }
+                true
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => false,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.grep_rx = None;
+                self.grep_cancel = None;
+                self.grep_in_progress = false;
+                self.grep_error = Some("Grep 検索スレッドが予期せず終了しました".to_string());
+                true
+            }
+        }
+    }
+
+    /// 現在の入力条件で Grep 検索をバックグラウンドスレッドにて開始します。
     pub fn run_grep_search(&mut self) {
-        let query = self.grep_query.trim();
+        if let Some(prev_cancel) = self.grep_cancel.take() {
+            prev_cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        self.grep_rx = None;
+
+        let query = self.grep_query.trim().to_string();
         if query.is_empty() {
             self.grep_error = Some("検索パターンを入力してください".to_string());
             self.grep_results.clear();
             self.grep_has_searched = false;
+            self.grep_truncated = false;
+            self.grep_in_progress = false;
             return;
         }
 
@@ -385,32 +481,41 @@ impl ViviviGuiApp {
         } else {
             PathBuf::from(self.grep_dir.trim())
         };
-        let exts: Vec<&str> = self
+        let exts: Vec<String> = self
             .grep_ext_filter
             .split(',')
-            .map(|s| s.trim().trim_start_matches('.'))
+            .map(|s| s.trim().trim_start_matches('.').to_string())
             .filter(|s| !s.is_empty())
             .collect();
+        let ignore_case = self.grep_ignore_case;
+
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let thread_cancel = std::sync::Arc::clone(&cancel);
+        let thread_dir = search_dir.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
 
         self.grep_has_searched = true;
-        match vivivi_modes::execute_grep(&search_dir, query, self.grep_ignore_case, &exts) {
-            Ok(session) => {
-                let count = session.matches.len();
-                self.grep_results = session.matches.clone();
-                self.core.vi.grep_session = Some(session);
-                self.grep_error = None;
-                self.core.status_message = Some(format!(
-                    "Grep 完了 ({} 件): {}",
-                    count,
-                    search_dir.display()
-                ));
-            }
-            Err(err) => {
-                self.grep_error = Some(err.clone());
-                self.grep_results.clear();
-                self.core.status_message = Some(format!("Grep エラー: {err}"));
-            }
-        }
+        self.grep_error = None;
+        self.grep_truncated = false;
+        self.grep_results.clear();
+        self.grep_active_dir = search_dir.clone();
+        self.grep_cancel = Some(cancel);
+        self.grep_rx = Some(rx);
+        self.grep_in_progress = true;
+        self.core.status_message = Some(format!("Grep 検索中...: {}", search_dir.display()));
+
+        std::thread::spawn(move || {
+            let ext_refs: Vec<&str> = exts.iter().map(|s| s.as_str()).collect();
+            let result = vivivi_modes::execute_grep_cancellable(
+                &thread_dir,
+                &query,
+                ignore_case,
+                &ext_refs,
+                &vivivi_modes::GrepOptions::default(),
+                Some(&thread_cancel),
+            );
+            let _ = tx.send(result);
+        });
     }
 
     /// Grep 検索結果から対象ファイルを開き、該当行・列へジャンプします。
@@ -585,6 +690,13 @@ impl eframe::App for ViviviGuiApp {
         }
         if let Some(err) = self.async_tree.take_last_child_error() {
             self.core.status_message = Some(err);
+        }
+
+        // バックグラウンド Grep 検索の完了ポーリングと実行中再描画要求
+        if self.poll_grep_search() {
+            ctx.request_repaint();
+        } else if self.grep_in_progress {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
 
         // LSP バックグラウンドメッセージのポーリングと定期再描画スケジュール

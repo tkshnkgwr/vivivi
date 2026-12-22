@@ -4,6 +4,57 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.10.2] - 2026-12-21
+
+### Added
+- **Normal Mode `Ctrl+G` / `Ctrl+L` (`vivivi-app`)**:
+  - `Ctrl+G`: Displays the current file name, total line count, byte size, and cursor position (percentage, line, column) on the status line.
+  - `Ctrl+L`: Redraws the screen and shows a confirmation message on the status line.
+
+---
+
+## [1.10.1] - 2026-12-21
+
+### Changed
+- **Version Bump & CI Formatting Fix**:
+  - Ran `cargo fmt --all` to resolve the GitHub Actions CI `Format check` failures in `mod.rs`, `bottom_bar.rs`, and `ui_icons.rs`.
+
+---
+
+## [1.10.0] - 2026-12-21
+
+### Added
+- **Unified Monochrome Line Icons Across GUI (`vivivi-gui`)**:
+  - Added `Save`, `Zap`, `Close`, `Sync`, `GitBranch`, `Lock`, `Unlock`, `FileText`, `Trash`, `Plus`, `Printer`, and `Clipboard` to `UiIcon`, along with `ui_icon_button_colored`.
+  - Unified icons for the Settings footer buttons (Save & Close / Apply / Cancel), Files refresh and retry buttons, bottom status bar Git branch / `[RO]` / updater badges, read-only banner, primary and secondary modals (Save As, Git Hunk Diff, Help, Preview, OnePointTips, History/Delete confirmation), and context menus.
+
+### Changed
+- **Top Bar Sidebar / Minimap Toggle Labels**: Removed the `"(Off)"` text suffix when inactive, switching strictly by active/inactive visual state while keeping labels fixed.
+
+### Fixed
+- **Sidebar Search Tab Input Focus Loss**: Excluded `SidebarTab::Search` from the per-frame `surrender_focus` guard during normal editing so text input works reliably.
+- **TUI Settings Dialog Help Text**: Corrected the documented command for opening the settings dialog from `:preferences / :set` to `:preferences / :settings`.
+
+---
+
+## [1.9.0] - 2026-12-21
+
+### Added
+- **Large File Support Lv.3 (`PieceTreeBuffer` + `memmap2` Full Editing & Streaming Save)**:
+  - Added `PieceTreeBuffer` to `vivivi-core` and integrated it transparently into `TextBuffer` with lazy loading, editing, and full Undo/Redo support.
+  - Files exceeding 100 MB now open in editable `[LargeFile/PieceTree]` mode with safe streaming save via temporary files (avoiding Windows file-locking issues).
+- **Monochrome Line Icon Unification (`vivivi-gui`)**:
+  - Introduced `ui_icons.rs` and unified icons across the sidebar, top bar (Sidebar / Minimap), Zen mode (stopwatch / speaker), and Settings dialog (while preserving icon-theme previews).
+- **Persistent Command & Search History (`history.toml`)**:
+  - Automatically saves and restores Ex command (`:`) and search (`/`・`?`) histories in `history.toml`, navigable with Up/Down keys across restarts.
+
+### Changed
+- **Top Bar Layout Adjustments**: Vertically centered menu items and Sidebar / Minimap controls, keeping transparent borders and spacing to prevent neighboring items from shifting on hover/selection.
+- **Zen Mode Adjustments**: Set the default ambient noise volume to `20%` and switched play/stop controls to icon-only buttons.
+- **TODO.md Cleanup (JA/EN)**: Removed 4 obsolete items (multi-cursor editing, COM automation/IPC external control, C/C++-specific features, and document encryption).
+
+---
+
 ## [1.8.0] - 2026-12-18 (updated 2026-12-21)
 
 ### Added
