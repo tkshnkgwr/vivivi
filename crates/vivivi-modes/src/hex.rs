@@ -398,21 +398,17 @@ pub fn format_hex_row(data: &[u8], row_index: usize) -> Option<HexRow> {
 
     // 16進文字列の生成 (8バイトごとに余分なスペース1文字)
     let mut hex_dump = String::with_capacity(50);
-    #[allow(clippy::needless_range_loop)]
     for i in 0..BYTES_PER_ROW {
         if i == 8 {
             hex_dump.push(' ');
         }
-        if i < byte_count {
-            if i > 0 && i != 8 {
-                hex_dump.push(' ');
-            }
-            hex_dump.push_str(&format!("{:02x}", slice[i]));
+        if i > 0 && i != 8 {
+            hex_dump.push(' ');
+        }
+        if let Some(&b) = slice.get(i) {
+            hex_dump.push_str(&format!("{:02x}", b));
         } else {
             // パディング
-            if i > 0 && i != 8 {
-                hex_dump.push(' ');
-            }
             hex_dump.push_str("  ");
         }
     }

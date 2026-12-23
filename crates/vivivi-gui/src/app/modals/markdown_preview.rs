@@ -167,12 +167,14 @@ pub(super) fn render_gui_markdown_preview(
                 render_inline_spans(
                     ui,
                     spans,
-                    font_size,
-                    color,
-                    true,
-                    underline,
+                    InlineRenderStyle {
+                        font_size,
+                        base_color: color,
+                        is_heading: true,
+                        underline,
+                        wrap: true,
+                    },
                     pal,
-                    true,
                     &mut clicked_link,
                 );
                 if *level == 1 {
@@ -213,12 +215,14 @@ pub(super) fn render_gui_markdown_preview(
                                     render_inline_spans(
                                         ui,
                                         cell,
-                                        13.0,
-                                        pal.accent_yellow,
-                                        true,
-                                        false,
+                                        InlineRenderStyle {
+                                            font_size: 13.0,
+                                            base_color: pal.accent_yellow,
+                                            is_heading: true,
+                                            underline: false,
+                                            wrap: false,
+                                        },
                                         pal,
-                                        false,
                                         &mut clicked_link,
                                     );
                                 }
@@ -229,12 +233,14 @@ pub(super) fn render_gui_markdown_preview(
                                         render_inline_spans(
                                             ui,
                                             cell,
-                                            13.0,
-                                            pal.fg_text,
-                                            false,
-                                            false,
+                                            InlineRenderStyle {
+                                                font_size: 13.0,
+                                                base_color: pal.fg_text,
+                                                is_heading: false,
+                                                underline: false,
+                                                wrap: false,
+                                            },
                                             pal,
-                                            false,
                                             &mut clicked_link,
                                         );
                                     }
@@ -258,12 +264,14 @@ pub(super) fn render_gui_markdown_preview(
                     render_inline_spans(
                         ui,
                         spans,
-                        13.0,
-                        pal.fg_text,
-                        false,
-                        false,
+                        InlineRenderStyle {
+                            font_size: 13.0,
+                            base_color: pal.fg_text,
+                            is_heading: false,
+                            underline: false,
+                            wrap: true,
+                        },
                         pal,
-                        true,
                         &mut clicked_link,
                     );
                 });
@@ -276,12 +284,14 @@ pub(super) fn render_gui_markdown_preview(
                         render_inline_spans(
                             ui,
                             spans,
-                            13.0,
-                            pal.fg_dimmed,
-                            false,
-                            false,
+                            InlineRenderStyle {
+                                font_size: 13.0,
+                                base_color: pal.fg_dimmed,
+                                is_heading: false,
+                                underline: false,
+                                wrap: true,
+                            },
                             pal,
-                            true,
                             &mut clicked_link,
                         );
                     });
@@ -290,12 +300,14 @@ pub(super) fn render_gui_markdown_preview(
                 render_inline_spans(
                     ui,
                     spans,
-                    13.0,
-                    pal.fg_text,
-                    false,
-                    false,
+                    InlineRenderStyle {
+                        font_size: 13.0,
+                        base_color: pal.fg_text,
+                        is_heading: false,
+                        underline: false,
+                        wrap: true,
+                    },
                     pal,
-                    true,
                     &mut clicked_link,
                 );
             }
@@ -308,23 +320,40 @@ pub(super) fn render_gui_markdown_preview(
     clicked_link
 }
 
+/// インライン Markdown 描画時のテキストスタイル設定。
+#[derive(Clone, Copy)]
+struct InlineRenderStyle {
+    /// フォントサイズ（pt）。
+    font_size: f32,
+    /// 基本文字色。
+    base_color: egui::Color32,
+    /// 見出し行かどうか。
+    is_heading: bool,
+    /// 下線を付与するかどうか。
+    underline: bool,
+    /// 自動折り返しを有効にするかどうか。
+    wrap: bool,
+}
+
 /// インライン Markdown 要素列を描画します。
 ///
 /// リンクを含まない場合は高速な単一 `LayoutJob` で描画し、リンクを含む場合は
 /// リンク部分をクリック可能なウィジェットとして描画して遷移先を記録します。
-#[allow(clippy::too_many_arguments)]
 fn render_inline_spans(
     ui: &mut egui::Ui,
     spans: &[vivivi_app::tui::ui::markdown::MdInline],
-    font_size: f32,
-    base_color: egui::Color32,
-    is_heading: bool,
-    underline: bool,
+    style: InlineRenderStyle,
     pal: &GuiPalette,
-    wrap: bool,
     clicked_link: &mut Option<String>,
 ) {
     use vivivi_app::tui::ui::markdown::MdInline;
+    let InlineRenderStyle {
+        font_size,
+        base_color,
+        is_heading,
+        underline,
+        wrap,
+    } = style;
 
     let has_link = spans.iter().any(|s| matches!(s, MdInline::Link { .. }));
     if !has_link {

@@ -93,7 +93,11 @@ fn test_tui_theme_synchronization_and_colors() {
         NewlineType::Lf,
     );
 
-    // 初期テーマは tokyo-night (表示名: Tokyo Night)
+    // 初期テーマが読み込まれていること（ユーザー config.toml に依存しない検証）
+    assert!(!app.active_theme.meta.name.is_empty());
+
+    // Exコマンドで tokyo-night に切り替え
+    vivivi_app::tui::event::ex::execute_ex_command(&mut app, "colorscheme tokyo-night");
     assert_eq!(app.active_theme.meta.name, "Tokyo Night");
 
     // Exコマンドで openvivi に切り替え

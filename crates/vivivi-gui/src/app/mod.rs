@@ -882,7 +882,8 @@ mod tests {
 
     #[test]
     fn test_internal_mode_badge_and_syntax_colors() {
-        let core = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+        let mut core = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+        vivivi_app::tui::event::ex::execute_ex_command(&mut core, "colorscheme tokyo-night");
         let gui = ViviviGuiApp::from_core(core);
 
         assert_eq!(gui.mode_badge_color(ViMode::Normal).0, colors::ACCENT_BLUE);

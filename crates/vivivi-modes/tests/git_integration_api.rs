@@ -35,6 +35,38 @@ fn test_parse_porcelain_z_statuses_ignored_and_dirty_dirs() {
 }
 
 #[test]
+fn test_status_for_path_inherits_untracked_from_parent_dir() {
+    let repo_root = std::env::temp_dir().join("vivivi_untracked_dir_dummy_repo");
+    let raw = b"?? src/updater/\0";
+
+    let (file_statuses, ignored_paths, dirty_dirs) = parse_porcelain_z(&repo_root, raw);
+    let snap = vivivi_modes::git::GitRepoSnapshot {
+        repo_root: normalize_git_path(&repo_root),
+        branch: String::new(),
+        file_statuses,
+        ignored_paths,
+        dirty_dirs,
+    };
+
+    assert_eq!(
+        snap.status_for_path(&repo_root.join("src/updater")),
+        Some(GitFileStatus::Untracked)
+    );
+    assert_eq!(
+        snap.status_for_path(&repo_root.join("src/updater/check.rs")),
+        Some(GitFileStatus::Untracked)
+    );
+    assert_eq!(
+        snap.status_for_path(&repo_root.join("src/updater/nested/mod.rs")),
+        Some(GitFileStatus::Untracked)
+    );
+    assert_eq!(
+        snap.status_for_path(&repo_root.join("src")),
+        Some(GitFileStatus::Modified)
+    );
+}
+
+#[test]
 fn test_compute_git_diff_hunk_navigation_and_revert() {
     let head: Vec<String> = vec!["a", "b", "c", "d", "e"]
         .into_iter()

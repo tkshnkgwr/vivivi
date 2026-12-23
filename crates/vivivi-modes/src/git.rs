@@ -120,11 +120,17 @@ impl GitRepoSnapshot {
         if self.ignored_paths.contains(&key) {
             return Some(GitFileStatus::Ignored);
         }
-        // 親ディレクトリが ignored の場合も Ignored とみなす
+        // 親ディレクトリが ignored / untracked の場合も子へ継承する
         let mut cur = key.parent();
         while let Some(parent) = cur {
             if self.ignored_paths.contains(parent) {
                 return Some(GitFileStatus::Ignored);
+            }
+            if matches!(
+                self.file_statuses.get(parent),
+                Some(GitFileStatus::Untracked)
+            ) {
+                return Some(GitFileStatus::Untracked);
             }
             if parent == self.repo_root {
                 break;
