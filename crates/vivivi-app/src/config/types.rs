@@ -157,6 +157,9 @@ pub struct GeneralConfig {
     /// GUI メニューの表示言語 ("ja" または "en"、既定 "ja")
     #[serde(default = "default_menu_language")]
     pub menu_language: String,
+    /// 前回終了時のワークスペース／セッション（タブ・分割・カーソル・ツリー展開）を復元するか
+    #[serde(default = "default_true")]
+    pub restore_session: bool,
 }
 
 impl Default for GeneralConfig {
@@ -171,6 +174,7 @@ impl Default for GeneralConfig {
             update_prerelease: false,
             skipped_update_version: None,
             menu_language: default_menu_language(),
+            restore_session: true,
         }
     }
 }

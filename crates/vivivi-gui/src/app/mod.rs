@@ -192,6 +192,8 @@ pub struct ViviviGuiApp {
     pub diff_viewer: modals::DiffViewerState,
     /// サイドバー Git パネル状態（閲覧専用・簡易 Diff キャッシュ）
     pub(crate) git_panel: panels::GitPanelState,
+    /// 直近のアクティブファイル外部変更チェック時刻
+    pub(crate) last_external_check_at: std::time::Instant,
 }
 
 impl ViviviGuiApp {
@@ -336,6 +338,7 @@ impl ViviviGuiApp {
             ambient_audio: crate::ambient_audio::AmbientAudioController::default(),
             diff_viewer: modals::DiffViewerState::default(),
             git_panel: panels::GitPanelState::default(),
+            last_external_check_at: std::time::Instant::now(),
         }
     }
 
@@ -358,6 +361,15 @@ impl ViviviGuiApp {
 
     /// サイドバーのファイルツリーが参照するディレクトリを変更し、エントリ一覧を再読み込みします。
     pub fn navigate_sidebar_dir(&mut self, target_dir: PathBuf) {
+        #[cfg(not(test))]
+        if target_dir != self.current_dir && target_dir.is_dir() {
+            self.save_workspace_session();
+        }
+        self.navigate_sidebar_dir_inner(target_dir);
+    }
+
+    /// セッション保存を伴わずにサイドバーの参照ディレクトリを切り替えます（セッション復元・テスト用）。
+    pub(crate) fn navigate_sidebar_dir_inner(&mut self, target_dir: PathBuf) {
         if !target_dir.is_dir() {
             return;
         }
@@ -389,6 +401,23 @@ impl ViviviGuiApp {
         self.current_dir = target_dir.clone();
         #[cfg(not(test))]
         self.core.request_git_refresh(Some(target_dir));
+    }
+
+    /// アクティブファイルの外部変更を検知し、必要に応じてキャッシュ無効化と再描画要求を行います。
+    fn poll_external_file_change(&mut self, ctx: &egui::Context) {
+        self.last_external_check_at = std::time::Instant::now();
+        match self.core.check_external_file_change() {
+            vivivi_app::tui::app::ExternalChangeOutcome::AutoReloaded => {
+                self.syntax_cache.clear();
+                self.git_panel.invalidate();
+                ctx.request_repaint();
+            }
+            vivivi_app::tui::app::ExternalChangeOutcome::PendingConfirm
+            | vivivi_app::tui::app::ExternalChangeOutcome::DeletedOnDisk => {
+                ctx.request_repaint();
+            }
+            vivivi_app::tui::app::ExternalChangeOutcome::Unchanged => {}
+        }
     }
 
     /// サイドバーを開き、Grep 検索タブへ切り替えて入力欄へフォーカスを移します。
@@ -672,8 +701,8 @@ impl eframe::App for ViviviGuiApp {
 
         // ウィンドウフォーカス復帰時に裏でのファイル追加・削除を自動反映（クールダウン 1.5 秒）
         let is_window_focused = ctx.input(|i| i.focused);
-        if !self.last_window_focused
-            && is_window_focused
+        let focus_regained = !self.last_window_focused && is_window_focused;
+        if focus_regained
             && self
                 .async_tree
                 .refresh_if_stale(std::time::Duration::from_millis(1500))
@@ -681,6 +710,12 @@ impl eframe::App for ViviviGuiApp {
             #[cfg(not(test))]
             self.core
                 .request_git_refresh(Some(self.current_dir.clone()));
+        }
+        if focus_regained
+            || (is_window_focused
+                && self.last_external_check_at.elapsed() >= std::time::Duration::from_secs(2))
+        {
+            self.poll_external_file_change(ctx);
         }
         self.last_window_focused = is_window_focused;
 
@@ -825,6 +860,7 @@ impl eframe::App for ViviviGuiApp {
         } else {
             // 1. トップパネル（メニューバー ＆ マルチタブバー）
             self.render_top_panel(ui);
+            self.render_external_change_banner(ui);
 
             // 2. ボトムパネル（ステータスバー ＆ コマンドライン行）
             self.render_bottom_panel(ui);
@@ -862,6 +898,8 @@ impl eframe::App for ViviviGuiApp {
                 );
             } else {
                 let _ = self.window_state.save();
+                #[cfg(not(test))]
+                self.save_workspace_session();
                 self.core.remove_swap_file();
                 self.core.should_quit = true;
             }
@@ -870,6 +908,8 @@ impl eframe::App for ViviviGuiApp {
         // 7. :q 等で終了フラグが立った場合は OS ウィンドウを閉じる
         if self.core.should_quit {
             let _ = self.window_state.save();
+            #[cfg(not(test))]
+            self.save_workspace_session();
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }

@@ -558,12 +558,13 @@ pub(crate) fn ui_icon_button_colored(
     let icon_size = 14.0_f32;
     let gap = if label.is_empty() { 0.0 } else { 6.0 };
     let font_id = egui::TextStyle::Button.resolve(ui.style());
+    let galley_color = fg_override.unwrap_or_else(|| ui.visuals().text_color());
     let galley = if label.is_empty() {
         None
     } else {
         Some(
             ui.painter()
-                .layout_no_wrap(label.to_string(), font_id, ui.visuals().text_color()),
+                .layout_no_wrap(label.to_string(), font_id, galley_color),
         )
     };
     let text_w = galley.as_ref().map(|g| g.size().x).unwrap_or(0.0);

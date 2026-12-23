@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.13.0] - 2026-12-23
+
+### Added
+- **External File Change Detection & Auto-Reload (`vivivi-app`, `vivivi-gui`)**:
+  - Lightweight `mtime` + file size (`FileDiskStamp`) tracking to detect external edits and deletions.
+  - Clean buffers auto-reload while preserving cursor/scroll/split state; dirty buffers display a confirmation banner (Reload / Ignore) to prevent data loss.
+- **Workspace / Session Persistence & Restore (`vivivi-gui`)**:
+  - Saves and restores tabs, split layouts, cursor/scroll positions, sidebar visibility/width, and expanded folders per workspace (controlled by `[general].restore_session = true` in `config.toml`).
+
+### Changed
+- **Incremental Refactoring of Large Files & Long Functions (Waves 1–3)**:
+  - Split 11 core files across GUI, Vi engine, TUI, and core buffer/config/tools (production files >600 lines: `24→18`, functions ≥150 lines: `57→50`).
+
+### Fixed
+- **Untracked Parent Directory Git Status Inheritance (`vivivi-modes`)**:
+  - Inherit `Untracked` status from parent directories reported as `?? dir/` by `git status --porcelain=v1 -z` so nested files display the proper color in the file tree.
+- **Dark Mode Contrast Fix for Restart Badge & Colored Icon Buttons (`vivivi-gui`)**:
+  - Fixed `ui_icon_button_colored` passing `ui.visuals().text_color()` instead of `fg_override` to `layout_no_wrap`, improving readability on accent-colored badges and banners.
+
+---
+
 ## [1.12.0] - 2026-12-22
 
 ### Added

@@ -246,6 +246,7 @@ impl App {
             self.syntax_lang = SyntaxLang::from_path(&path);
             self.refresh_outline();
             self.sync_treesitter_if_dirty();
+            self.refresh_disk_stamp();
             self.sync_active_tab_state();
             self.request_file_tree_refresh();
             #[cfg(not(test))]
@@ -312,6 +313,7 @@ impl App {
         self.file_path = Some(path.clone());
         self.cursor = vivivi_core::TextCursor::new(0, 0);
         self.scroll = (0, 0);
+        self.refresh_disk_stamp();
         self.sync_active_tab_state();
         self.status_message = Some(if is_ro {
             format!(
@@ -436,6 +438,7 @@ impl App {
         self.reinit_treesitter();
         self.refresh_outline();
         self.current_smart_selection = None;
+        self.refresh_disk_stamp();
 
         self.status_message = Some(if is_ro && is_large {
             format!(

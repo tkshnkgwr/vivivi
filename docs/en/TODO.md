@@ -35,15 +35,6 @@
   - [ ] **Step 2 (Usability)**: Scrollback buffer, mouse text selection & copy/paste, and Japanese IME input refinement
   - [ ] **Step 3 (Extensions)**: Multiple terminal tabs, shell selector (`pwsh` / `cmd`, etc.), and clickable URL navigation
 
-- [ ] **Dark Mode Contrast & Color Tuning for Restart Badge (`vivivi-gui`)**
-  - On the update-ready badge (`vX.Y.Z 準備完了 [再起動]`), light text over a bright green background has poor readability in dark mode; adjust foreground/background colors for clear contrast (matching the icon color) and review similar accent-colored badges/buttons.
-
-- [ ] **File Watching (External Change Detection & Auto-Reload)**
-  - Detect external file modifications (e.g., from AI agents, `git checkout`, or `git pull`); auto-reload clean buffers and show a confirmation bar for dirty buffers to prevent conflicts.
-
-- [ ] **Workspace / Session Persistence & Restore**
-  - Save and restore open files, tabs, split layouts, cursor/scroll positions, and file-tree expansion state per project on startup.
-
 - [ ] **Unified Fuzzy Search for Command Palette**
   - Unify GUI `Ctrl+Shift+P`, Ex commands, recent commands, files, and settings under a fast fuzzy search palette.
 
@@ -52,8 +43,9 @@
 
 ### 🛠️ Quality & Refactoring
 
-- [ ] **Incremental Refactoring of Large Files & Long Functions**
-  - Gradually split production files over 600 lines (33 files) and functions over 150 lines (56 functions), starting with frequently touched areas such as GUI event handling and rendering.
+- [ ] **Incremental Refactoring of Large Files & Long Functions (Waves 1–3 Completed)**
+  - *(Note: 11 files across GUI core, Vi engine, TUI, and core buffer/config/tools have been split: production files >600 lines reduced 24→18, functions ≥150 lines reduced 57→50.)*
+  - Continue gradually splitting remaining large files and long functions starting from frequently touched areas.
 
 ### 📦 Distribution & Platforms
 
@@ -84,7 +76,7 @@ Ideas currently deferred based on binary lightweightness, practical alternatives
 
 ## 3. Completed Milestones Summary
 
-Summary of major completed milestones from `v0.0.1-alpha` through `v1.12.0` (see [CHANGELOG.md](./CHANGELOG.md) for details).
+Summary of major completed milestones from `v0.0.1-alpha` through `v1.13.0` (see [CHANGELOG.md](./CHANGELOG.md) for details).
 
 | Phase / Version           | Major Completed Highlights                                                                                                              |
 | :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------- |
@@ -95,3 +87,4 @@ Summary of major completed milestones from `v0.0.1-alpha` through `v1.12.0` (see
 | Phase 5 (v1.0–v1.5)       | Desktop GUI (`vivivi-gui`), Minimap, Gravity drop animation, Async file tree, Hex editor, Project visualizer, Tree-sitter (18 languages), LSP client, Large File Lv.2/Lv.2.5, RO mode, Markdown preview, `moult-update`, CI release |
 | Enhancements (v1.6–v1.8)  | Windows Explorer integration, Zed-style Git integration, Mermaid rendering & print SVG embedding, ZIP archive viewer, Zen Mode (Pomodoro + 5 color noises), Sidebar Grep, TSV mode, Japanese GUI menu, Side-by-Side Diff, Zed themes |
 | Growth & Opt (v1.9–v1.12) | Gigabyte File Lv.3 (`PieceTreeBuffer` + `memmap2` full editing), Sidebar Git Panel (read-only with quick Diff preview), auto-update UX improvements, bug fixes & quality refinements |
+| Usability & QA (v1.13)    | External file change detection & auto-reload (with confirmation banner), workspace/session persistence & restore (tabs, splits, cursors, expanded tree), dark mode contrast fix for restart badge & colored icon buttons, incremental refactoring (Waves 1–3) |

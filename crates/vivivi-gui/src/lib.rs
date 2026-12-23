@@ -19,6 +19,7 @@ pub mod fonts;
 pub mod ime_ctrl;
 pub mod mermaid;
 pub mod particles;
+pub mod session;
 pub mod shell_integration;
 pub mod theme;
 pub mod visualize;
@@ -30,6 +31,7 @@ pub use app::{
 };
 pub use fonts::setup_fonts;
 pub use particles::{Particle, ParticleManager, extract_deleted_line_segment};
+pub use session::WorkspaceSession;
 pub use theme::{GuiPalette, apply_theme, colors, setup_visuals, to_color32};
 pub use visualize::ForceGraph;
 pub use window_state::WindowState;

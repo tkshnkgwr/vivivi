@@ -543,4 +543,65 @@ impl ViviviGuiApp {
         // 展開中のトップメニュー・ドロップダウンを最前面レイヤーで描画
         self.render_menu_dropdown(ctx, top_menu_rects, top_bar_rect);
     }
+
+    /// 未保存編集中に外部変更が検知された場合の上部確認バナーを描画します。
+    pub(crate) fn render_external_change_banner(&mut self, ui: &mut egui::Ui) {
+        if !self.core.external_change_pending {
+            return;
+        }
+        let pal = self.palette();
+        let banner_bg = pal.accent_yellow;
+        let banner_fg = Color32::from_rgb(20, 20, 24);
+        egui::Panel::top("external_change_banner")
+            .frame(
+                Frame::NONE
+                    .fill(banner_bg)
+                    .inner_margin(Margin::symmetric(10, 4)),
+            )
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(
+                            "⚠ このファイルは外部で変更されています（未保存の編集があります）",
+                        )
+                        .color(banner_fg)
+                        .strong()
+                        .size(12.0),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .button(
+                                egui::RichText::new("無視して編集を続ける")
+                                    .color(banner_fg)
+                                    .size(11.5),
+                            )
+                            .clicked()
+                        {
+                            self.core.dismiss_external_change();
+                        }
+                        if super::ui_icons::ui_icon_button_colored(
+                            ui,
+                            super::ui_icons::UiIcon::Sync,
+                            "ディスクから再読込",
+                            None,
+                            Some(banner_fg),
+                        )
+                        .clicked()
+                        {
+                            match self.core.reload_active_file() {
+                                Ok(()) => {
+                                    self.syntax_cache.clear();
+                                    self.git_panel.invalidate();
+                                    self.core.status_message =
+                                        Some("🔄 ディスクの内容で再読込しました".to_string());
+                                }
+                                Err(e) => {
+                                    self.core.status_message = Some(format!("再読込エラー: {e}"));
+                                }
+                            }
+                        }
+                    });
+                });
+            });
+    }
 }

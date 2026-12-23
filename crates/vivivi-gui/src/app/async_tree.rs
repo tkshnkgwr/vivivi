@@ -406,6 +406,25 @@ impl AsyncFileTree {
         out
     }
 
+    /// 現在展開中（および復元待機中）のディレクトリ一覧をソート済みで返します。
+    pub fn expanded_dirs(&self) -> Vec<PathBuf> {
+        let mut out = HashSet::new();
+        collect_expanded_dirs(&self.entries, &mut out);
+        out.extend(self.pending_restore_expanded.iter().cloned());
+        let mut list: Vec<PathBuf> = out.into_iter().collect();
+        list.sort();
+        list
+    }
+
+    /// セッション復元時などに初期展開ディレクトリ集合を設定します。
+    /// 実在するディレクトリのみ保持し、既にルート読込済みの場合は即座に再帰展開を試みます。
+    pub fn set_initial_expanded_dirs(&mut self, dirs: impl IntoIterator<Item = PathBuf>) {
+        self.pending_restore_expanded = dirs.into_iter().filter(|p| p.is_dir()).collect();
+        if !self.entries.is_empty() {
+            self.schedule_restore_expanded_in_root();
+        }
+    }
+
     /// 指定されたディレクトリへ移動し、非同期スキャンを要求します。
     pub fn navigate_to(&mut self, target_dir: PathBuf) {
         if target_dir.is_dir() {

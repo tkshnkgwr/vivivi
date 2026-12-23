@@ -42,6 +42,12 @@ pub struct TabPage {
     pub archive_context: Option<vivivi_modes::ArchiveListingContext>,
     /// 仮想バッファ（アーカイブ内ファイル閲覧等）のカスタム表示タイトル
     pub virtual_title: Option<String>,
+    /// ディスク上のファイル変更検知用メタデータ指紋
+    pub disk_stamp: Option<crate::tui::app::FileDiskStamp>,
+    /// 未保存編集中に外部変更が検知され確認バー表示待ちか
+    pub external_change_pending: bool,
+    /// ディスク上からファイルが削除されたことを検知済みか
+    pub external_file_deleted: bool,
 }
 
 impl TabPage {
@@ -67,6 +73,10 @@ impl TabPage {
             .map(|m| m.permissions().readonly())
             .unwrap_or(false);
 
+        let disk_stamp = file_path
+            .as_deref()
+            .and_then(crate::tui::app::FileDiskStamp::from_path);
+
         Self {
             id,
             buffer,
@@ -84,6 +94,9 @@ impl TabPage {
             is_read_only,
             archive_context: None,
             virtual_title: None,
+            disk_stamp,
+            external_change_pending: false,
+            external_file_deleted: false,
         }
     }
 

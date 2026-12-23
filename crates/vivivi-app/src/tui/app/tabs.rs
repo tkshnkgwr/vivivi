@@ -22,6 +22,9 @@ impl App {
             tab.is_read_only = self.is_read_only;
             tab.archive_context = self.archive_context.clone();
             tab.virtual_title = self.virtual_title.clone();
+            tab.disk_stamp = self.disk_stamp;
+            tab.external_change_pending = self.external_change_pending;
+            tab.external_file_deleted = self.external_file_deleted;
         }
     }
 
@@ -43,6 +46,9 @@ impl App {
             self.is_read_only = tab.is_read_only;
             self.archive_context = tab.archive_context.clone();
             self.virtual_title = tab.virtual_title.clone();
+            self.disk_stamp = tab.disk_stamp;
+            self.external_change_pending = tab.external_change_pending;
+            self.external_file_deleted = tab.external_file_deleted;
             self.active_tab = index;
             if let Some(ref path) = self.file_path {
                 self.vi.current_file_path = path.to_string_lossy().to_string();

@@ -28,6 +28,8 @@ use vivivi_vi::{RegisterContent, ViEngine, ViMode};
 /// ```
 mod dialogs_and_config;
 mod editing_ops;
+pub mod file_watch;
+pub use file_watch::{ExternalChangeOutcome, FileDiskStamp};
 mod files;
 mod git;
 mod lsp_treesitter;
@@ -309,6 +311,12 @@ pub struct App {
     pub virtual_title: Option<String>,
     /// GUI サイドバー等のファイルツリー再走査を要求するワンショットフラグ
     pub file_tree_refresh_requested: bool,
+    /// ディスク上のファイル変更検知用メタデータ指紋
+    pub disk_stamp: Option<FileDiskStamp>,
+    /// 未保存編集中に外部変更が検知され確認バー表示待ちか
+    pub external_change_pending: bool,
+    /// ディスク上からファイルが削除されたことを検知済みか
+    pub external_file_deleted: bool,
 }
 
 impl App {
@@ -568,6 +576,9 @@ impl App {
             is_read_only,
             archive_context: None,
             virtual_title: None,
+            disk_stamp: file_path.as_deref().and_then(FileDiskStamp::from_path),
+            external_change_pending: false,
+            external_file_deleted: false,
         };
 
         let treesitter_revision = buffer.revision();
@@ -712,7 +723,11 @@ impl App {
             archive_context: None,
             virtual_title: None,
             file_tree_refresh_requested: false,
+            disk_stamp: None,
+            external_change_pending: false,
+            external_file_deleted: false,
         };
+        app.refresh_disk_stamp();
         app.refresh_outline();
         #[cfg(not(test))]
         app.load_command_history();

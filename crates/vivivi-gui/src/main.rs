@@ -126,8 +126,17 @@ fn main() -> eframe::Result {
             let mut app = ViviviGuiApp::new(core_app, cc);
             app.active_theme = theme;
             app.window_state = window_state;
+            let has_file_args = !file_args.is_empty();
             if let Some(dir) = initial_folder_opt {
-                app.open_folder_path(dir);
+                app.open_folder_path(dir.clone());
+                if !has_file_args {
+                    app.restore_workspace_session_for(&dir);
+                }
+            } else if !has_file_args
+                && let Some(last_dir) = vivivi_gui::session::load_last_workspace()
+                && last_dir.is_dir()
+            {
+                app.restore_workspace_session_for(&last_dir);
             }
             Ok(Box::new(app))
         }),
