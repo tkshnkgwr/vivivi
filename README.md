@@ -27,7 +27,7 @@ It would be a privilege if former ViVi or OpenViVi users find a home here, thoug
 * **Development Approach**:  
   The Rust implementation is developed in active collaboration with AI (Gemini). As I am relatively new to GitHub and open-source workflows, I appreciate your patience and understanding.
 * **Current Status**:  
-  Official Stable Release (`v1.10.2`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` (0.38) are implemented and share a unified headless core.
+  Official Stable Release (`v1.12.0`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` (0.38) are implemented and share a unified headless core.
 * **GUI & TUI Dual Architecture**:  
   Use `vivivi` for ultra-fast terminal/SSH workflows, or launch `vivivi-gui` for a modern desktop experience with PlemolJP typography, Zed-style color themes (`zed-one-dark` / `zed-one-light`), Japanese/English GUI menus, Zen Mode (`F11`) with Pomodoro timer & 5 procedural color noises, Side-by-Side Diff viewer, sidebar Grep search, offline Mermaid diagram preview & PDF embedding, read-only `.zip` archive browsing, inline Japanese IME, and gravity-drop deletion animations.
 
