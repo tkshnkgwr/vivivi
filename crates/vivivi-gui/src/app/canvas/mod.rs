@@ -3,6 +3,7 @@
 mod csv_grid;
 mod cursor;
 mod editor_pane;
+mod editor_pane_line;
 mod editor_pane_pointer;
 mod helpers;
 mod hex;

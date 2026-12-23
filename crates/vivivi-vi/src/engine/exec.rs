@@ -3,12 +3,11 @@
 //! 各種 Vi コマンドのディスパッチ、数値/真偽値トグル、タグジャンプ、
 //! 上行からの文字複製等の実行ロジックを統括します。
 
-use crate::command::{Operator, ViCommand, WordSearchKind};
+use crate::command::{FoldAction, Operator, ViCommand, WordSearchKind};
 use crate::mode::ViMode;
-use crate::register::RegisterContent;
 use vivivi_core::{TextBuffer, TextCursor};
 
-use super::{ViEngine, ViExecutionResult};
+use super::{RepeatableChange, ViEngine, ViExecutionResult};
 
 impl ViEngine {
     /// パースされた [`ViCommand`] をバッファとカーソルに適用して実行します。
@@ -39,277 +38,47 @@ impl ViEngine {
 
         match cmd {
             ViCommand::EnterMode(mode) => {
-                let prev_mode = self.mode;
-                self.mode = *mode;
-                buffer.prohibit_merge_undo();
-
-                if matches!(
-                    mode,
-                    ViMode::Visual | ViMode::VisualLine | ViMode::VisualBlock
-                ) {
-                    cursor.anchor = Some(cursor.pos);
-                } else if *mode == ViMode::Normal {
-                    cursor.clear_selection();
-
-                    // 挿入モードを抜けた際にドットリピート用変更操作として確定
-                    if prev_mode == ViMode::Insert
-                        && let Some(insert_cmd) = self.current_insert_cmd.take()
-                    {
-                        let text: String = self.current_insert_chars.drain(..).collect();
-                        self.last_change = Some(crate::engine::RepeatableChange::Insert {
-                            cmd: insert_cmd,
-                            text,
-                        });
-                    }
-
-                    // 矩形一括挿入セッションが完了した場合
-                    // ※ `feed_char('\x1b')` で先に `self.mode = ViMode::Normal` へ遷移しているため、
-                    //    `prev_mode` ではなくセッション有無で直接判定する
-                    if self.block_insert_session.is_some() {
-                        self.finish_block_insert(buffer);
-                    }
-                }
+                self.exec_enter_mode(*mode, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::Move(motion) => {
                 self.execute_motion(motion, buffer, cursor);
                 result.need_redraw = true;
             }
-
-            ViCommand::InsertBefore => {
-                self.current_insert_cmd = Some(cmd.clone());
-                self.current_insert_chars.clear();
-                self.mode = ViMode::Insert;
-                buffer.prohibit_merge_undo();
+            ViCommand::InsertBefore
+            | ViCommand::InsertAfter
+            | ViCommand::InsertLineStart
+            | ViCommand::InsertLineEnd
+            | ViCommand::OpenLineBelow
+            | ViCommand::OpenLineAbove
+            | ViCommand::SubstituteChar(_) => {
+                self.exec_insert_entry(cmd, buffer, cursor);
                 result.need_redraw = true;
             }
-
-            ViCommand::InsertAfter => {
-                self.current_insert_cmd = Some(cmd.clone());
-                self.current_insert_chars.clear();
-                self.mode = ViMode::Insert;
-                buffer.prohibit_merge_undo();
-                let line_len = buffer
-                    .line_text(cursor.pos.line)
-                    .map(|s| s.chars().count())
-                    .unwrap_or(0);
-                if cursor.pos.col < line_len {
-                    cursor.pos.col += 1;
-                }
-                result.need_redraw = true;
-            }
-
-            ViCommand::InsertLineStart => {
-                self.current_insert_cmd = Some(cmd.clone());
-                self.current_insert_chars.clear();
-                self.mode = ViMode::Insert;
-                buffer.prohibit_merge_undo();
-                cursor.pos.col = self.find_first_non_blank(buffer, cursor.pos.line);
-                result.need_redraw = true;
-            }
-
-            ViCommand::InsertLineEnd => {
-                self.current_insert_cmd = Some(cmd.clone());
-                self.current_insert_chars.clear();
-                self.mode = ViMode::Insert;
-                buffer.prohibit_merge_undo();
-                let line_len = buffer
-                    .line_text(cursor.pos.line)
-                    .map(|s| s.chars().count())
-                    .unwrap_or(0);
-                cursor.pos.col = line_len;
-                result.need_redraw = true;
-            }
-
-            ViCommand::OpenLineBelow => {
-                self.current_insert_cmd = Some(cmd.clone());
-                self.current_insert_chars.clear();
-                self.mode = ViMode::Insert;
-                buffer.open_undo_block();
-                if cursor.pos.line + 1 >= buffer.line_count() {
-                    let end_pos = buffer.len();
-                    buffer.insert_text(end_pos, "\n");
-                } else {
-                    let next_line_start = buffer.line_start_position(cursor.pos.line + 1);
-                    buffer.insert_text(next_line_start, "\n");
-                }
-                buffer.close_undo_block();
-                cursor.pos.line += 1;
-                cursor.pos.col = 0;
-                result.need_redraw = true;
-            }
-
-            ViCommand::OpenLineAbove => {
-                self.current_insert_cmd = Some(cmd.clone());
-                self.current_insert_chars.clear();
-                self.mode = ViMode::Insert;
-                buffer.open_undo_block();
-                let line_start_pos = buffer.line_start_position(cursor.pos.line);
-                buffer.insert_text(line_start_pos, "\n");
-                buffer.close_undo_block();
-                cursor.pos.col = 0;
-                result.need_redraw = true;
-            }
-
             ViCommand::ReplaceChar { ch, count } => {
-                self.last_change = Some(crate::engine::RepeatableChange::Command(cmd.clone()));
-                buffer.open_undo_block();
-                let line_len = buffer
-                    .line_text(cursor.pos.line)
-                    .map(|s| s.chars().count())
-                    .unwrap_or(0);
-                if line_len > 0 && cursor.pos.col < line_len {
-                    let start_col = cursor.pos.col;
-                    let replace_count = (*count).min(line_len - start_col);
-                    let pos = buffer.cursor_to_position(cursor.pos);
-                    buffer.delete_text(pos, replace_count, false);
-                    let replace_str: String = std::iter::repeat_n(*ch, replace_count).collect();
-                    buffer.insert_text(pos, &replace_str);
-                    // カーソルは置換した最後の文字へ
-                    cursor.pos.col = start_col + replace_count.saturating_sub(1);
-                }
-                buffer.close_undo_block();
+                self.exec_replace_char(cmd, *ch, *count, buffer, cursor);
                 result.need_redraw = true;
             }
-
-            ViCommand::SubstituteChar(count) => {
-                self.current_insert_cmd = Some(cmd.clone());
-                self.current_insert_chars.clear();
-                self.mode = ViMode::Insert;
-                buffer.open_undo_block();
-                let line_len = buffer
-                    .line_text(cursor.pos.line)
-                    .map(|s| s.chars().count())
-                    .unwrap_or(0);
-                if line_len > 0 && cursor.pos.col < line_len {
-                    let del_count = (*count).min(line_len - cursor.pos.col);
-                    let pos = buffer.cursor_to_position(cursor.pos);
-                    buffer.delete_text(pos, del_count, false);
-                }
-                buffer.close_undo_block();
-                result.need_redraw = true;
-            }
-
             ViCommand::JoinLines { count } => {
-                self.last_change = Some(crate::engine::RepeatableChange::Command(cmd.clone()));
-                let times = (*count).max(1);
-                buffer.open_undo_block();
-                for _ in 0..times {
-                    if cursor.pos.line + 1 < buffer.line_count() {
-                        let cur_line_len = buffer
-                            .line_text(cursor.pos.line)
-                            .map(|s| s.chars().count())
-                            .unwrap_or(0);
-                        let next_line_start = buffer.line_start_position(cursor.pos.line + 1);
-                        let next_line_text =
-                            buffer.line_text(cursor.pos.line + 1).unwrap_or_default();
-                        let indent_len = next_line_text
-                            .chars()
-                            .take_while(|c| c.is_whitespace())
-                            .count();
-
-                        // カレント行末の改行（1文字）＋次行のインデント文字を削除し、半角スペース1文字に置換
-                        let del_start = next_line_start.saturating_sub(1);
-                        let del_len = 1 + indent_len;
-                        buffer.delete_text(del_start, del_len, false);
-                        buffer.insert_text(del_start, " ");
-
-                        cursor.pos.col = cur_line_len;
-                    }
-                }
-                buffer.close_undo_block();
+                self.exec_join_lines(cmd, *count, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::SwapCase => {
-                self.last_change = Some(crate::engine::RepeatableChange::Command(cmd.clone()));
-                let pos = buffer.cursor_to_position(cursor.pos);
-                if let Some(ch) = buffer.char_at(pos)
-                    && ch != '\n'
-                {
-                    let swapped = if ch.is_uppercase() {
-                        ch.to_lowercase().next().unwrap_or(ch)
-                    } else {
-                        ch.to_uppercase().next().unwrap_or(ch)
-                    };
-                    buffer.open_undo_block();
-                    buffer.delete_text(pos, 1, false);
-                    buffer.insert_char(pos, swapped);
-                    buffer.close_undo_block();
-
-                    let line_len = buffer
-                        .line_text(cursor.pos.line)
-                        .map(|s| s.chars().count())
-                        .unwrap_or(0);
-                    if cursor.pos.col + 1 < line_len {
-                        cursor.pos.col += 1;
-                    }
-                }
+                self.exec_swap_case(cmd, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::DeleteChar(count) => {
-                self.last_change = Some(crate::engine::RepeatableChange::Command(cmd.clone()));
-                let line_len = buffer
-                    .line_text(cursor.pos.line)
-                    .map(|s| s.chars().count())
-                    .unwrap_or(0);
-                let rem = line_len.saturating_sub(cursor.pos.col);
-                let del_len = (*count).min(rem);
-                if del_len > 0 {
-                    buffer.open_undo_block();
-                    let pos = buffer.cursor_to_position(cursor.pos);
-                    let deleted = buffer.delete_text(pos, del_len, false);
-                    buffer.close_undo_block();
-                    if !deleted.is_empty() {
-                        self.registers
-                            .set(None, RegisterContent::CharacterWise(deleted));
-                    }
-                    self.last_edit_pos = Some(cursor.pos);
-                }
-                self.clamp_cursor(buffer, cursor);
+                self.exec_delete_char(cmd, *count, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::DeletePrevChar(count) => {
-                self.last_change = Some(crate::engine::RepeatableChange::Command(cmd.clone()));
-                let pos = buffer.cursor_to_position(cursor.pos);
-                let delete_len = (*count).min(cursor.pos.col);
-                if delete_len > 0 {
-                    buffer.open_undo_block();
-                    let start_pos = pos.saturating_sub(delete_len);
-                    let deleted = buffer.delete_text(start_pos, delete_len, true);
-                    buffer.close_undo_block();
-                    cursor.pos.col = cursor.pos.col.saturating_sub(delete_len);
-                    if !deleted.is_empty() {
-                        self.registers
-                            .set(None, RegisterContent::CharacterWise(deleted));
-                    }
-                }
+                self.exec_delete_prev_char(cmd, *count, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::DeleteToEol(reg) => {
-                self.last_change = Some(crate::engine::RepeatableChange::Command(cmd.clone()));
-                let pos = buffer.cursor_to_position(cursor.pos);
-                let next_line_start = buffer.line_start_position(cursor.pos.line + 1);
-                let end_pos = if cursor.pos.line + 1 < buffer.line_count() {
-                    next_line_start.saturating_sub(1)
-                } else {
-                    buffer.len()
-                };
-                if end_pos > pos {
-                    buffer.open_undo_block();
-                    let deleted = buffer.delete_text(pos, end_pos - pos, false);
-                    buffer.close_undo_block();
-                    self.registers
-                        .set(*reg, RegisterContent::CharacterWise(deleted));
-                }
-                self.clamp_cursor(buffer, cursor);
+                self.exec_delete_to_eol(cmd, *reg, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::ChangeToEol(reg) => {
                 self.current_insert_cmd = Some(cmd.clone());
                 self.current_insert_chars.clear();
@@ -317,7 +86,6 @@ impl ViEngine {
                 self.mode = ViMode::Insert;
                 result.need_redraw = true;
             }
-
             ViCommand::OperateLine {
                 op,
                 count,
@@ -327,12 +95,11 @@ impl ViEngine {
                     self.current_insert_cmd = Some(cmd.clone());
                     self.current_insert_chars.clear();
                 } else if op != &Operator::Yank {
-                    self.last_change = Some(crate::engine::RepeatableChange::Command(cmd.clone()));
+                    self.last_change = Some(RepeatableChange::Command(cmd.clone()));
                 }
                 self.execute_operate_line(*op, *count, *register, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::Operate {
                 op,
                 motion,
@@ -342,54 +109,46 @@ impl ViEngine {
                     self.current_insert_cmd = Some(cmd.clone());
                     self.current_insert_chars.clear();
                 } else if op != &Operator::Yank {
-                    self.last_change = Some(crate::engine::RepeatableChange::Command(cmd.clone()));
+                    self.last_change = Some(RepeatableChange::Command(cmd.clone()));
                 }
                 self.execute_operate(*op, motion, *register, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::PasteAfter { count, register } => {
-                self.last_change = Some(crate::engine::RepeatableChange::Command(cmd.clone()));
+                self.last_change = Some(RepeatableChange::Command(cmd.clone()));
                 self.execute_paste(true, *count, *register, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::PasteBefore { count, register } => {
-                self.last_change = Some(crate::engine::RepeatableChange::Command(cmd.clone()));
+                self.last_change = Some(RepeatableChange::Command(cmd.clone()));
                 self.execute_paste(false, *count, *register, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::Undo => {
                 buffer.undo();
                 self.clamp_cursor(buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::Redo => {
                 buffer.redo();
                 self.clamp_cursor(buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::SearchForward(pat) => {
                 self.last_search_pattern = Some(pat.clone());
                 self.last_search_forward = true;
                 self.search_pattern(pat, true, buffer, cursor, &mut result);
             }
-
             ViCommand::SearchBackward(pat) => {
                 self.last_search_pattern = Some(pat.clone());
                 self.last_search_forward = false;
                 self.search_pattern(pat, false, buffer, cursor, &mut result);
             }
-
             ViCommand::SearchNext => {
                 if let Some(ref pat) = self.last_search_pattern.clone() {
                     self.search_pattern(pat, self.last_search_forward, buffer, cursor, &mut result);
                 }
             }
-
             ViCommand::SearchPrev => {
                 if let Some(ref pat) = self.last_search_pattern.clone() {
                     self.search_pattern(
@@ -401,30 +160,15 @@ impl ViEngine {
                     );
                 }
             }
-
             ViCommand::SearchWordUnderCursor { forward, kind } => {
-                if let Some(word) = self.word_under_cursor(buffer, cursor) {
-                    let escaped = regex::escape(&word);
-                    let pat = match kind {
-                        WordSearchKind::ExactWord => format!(r"\b{escaped}\b"),
-                        WordSearchKind::Partial => escaped,
-                        WordSearchKind::Prefix => format!(r"\b{escaped}"),
-                        WordSearchKind::Suffix => format!(r"{escaped}\b"),
-                    };
-                    self.last_search_pattern = Some(pat.clone());
-                    self.last_search_forward = *forward;
-                    self.search_pattern(&pat, *forward, buffer, cursor, &mut result);
-                }
+                self.exec_search_word_under_cursor(*forward, *kind, buffer, cursor, &mut result);
             }
-
             ViCommand::Increment { delta } => {
                 self.execute_increment(*delta, buffer, cursor, &mut result);
             }
-
             ViCommand::ToggleBoolean => {
                 self.execute_toggle_boolean(buffer, cursor, &mut result);
             }
-
             ViCommand::JumpToLastEdit { line_only } => {
                 if let Some(pos) = self.last_edit_pos {
                     cursor.pos.line = pos.line.min(buffer.line_count().saturating_sub(1));
@@ -439,17 +183,14 @@ impl ViEngine {
                     result.message = Some("直前の編集位置が記録されていません".to_string());
                 }
             }
-
             ViCommand::CopyFromAboveLine { target } => {
                 self.execute_copy_from_above(*target, buffer, cursor, &mut result);
             }
-
             ViCommand::SetMark(mark) => {
                 self.marks
                     .insert(*mark, (self.current_file_path.clone(), cursor.pos));
                 result.message = Some(format!("マーク '{mark}' を設定しました"));
             }
-
             ViCommand::JumpMark { mark, line_only } => {
                 if let Some((_file, pos)) = self.marks.get(mark).cloned() {
                     cursor.pos.line = pos.line.min(buffer.line_count().saturating_sub(1));
@@ -464,24 +205,9 @@ impl ViEngine {
                     result.message = Some(format!("マーク '{mark}' は設定されていません"));
                 }
             }
-
             ViCommand::ListMarks => {
-                if self.marks.is_empty() {
-                    result.message = Some("登録されているマークはありません".to_string());
-                } else {
-                    let mut sorted: Vec<_> = self.marks.iter().collect();
-                    sorted.sort_by_key(|&(k, _)| *k);
-                    let list: Vec<String> = sorted
-                        .iter()
-                        .map(|(k, (file, pos))| {
-                            let f = if file.is_empty() { "<current>" } else { file };
-                            format!("'{k}': {}行{}列 ({f})", pos.line + 1, pos.col + 1)
-                        })
-                        .collect();
-                    result.message = Some(list.join("; "));
-                }
+                result.message = Some(self.exec_list_marks());
             }
-
             ViCommand::TagJump(target_opt) => {
                 let tag = target_opt
                     .clone()
@@ -492,7 +218,6 @@ impl ViEngine {
                     result.message = Some("カーソル位置にタグがありません".to_string());
                 }
             }
-
             ViCommand::TagPop => {
                 if let Some((_file, pos, tag)) = self.tag_stack.pop() {
                     cursor.pos = pos;
@@ -503,52 +228,43 @@ impl ViEngine {
                     result.message = Some("タグスタックが空です".to_string());
                 }
             }
-
             ViCommand::ListTags => {
-                if self.tag_stack.is_empty() {
-                    result.message = Some("タグスタックは空です".to_string());
+                result.message = Some(if self.tag_stack.is_empty() {
+                    "タグスタックは空です".to_string()
                 } else {
-                    let list: Vec<String> = self
-                        .tag_stack
+                    self.tag_stack
                         .iter()
                         .enumerate()
                         .map(|(i, (_f, pos, tag))| format!("{}: {tag} ({}行)", i + 1, pos.line + 1))
-                        .collect();
-                    result.message = Some(list.join("; "));
-                }
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                });
             }
-
             ViCommand::ExCommand(cmd_str) => {
                 self.execute_ex(cmd_str, buffer, cursor, &mut result);
             }
-
             ViCommand::VisualOperate { op, register } => {
                 self.execute_visual_operate(*op, *register, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::VisualSwapCase => {
                 self.execute_visual_swap_case(buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::VisualBlockInsert { at_end } => {
                 self.execute_visual_block_insert(*at_end, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::VisualReplaceChar(c) => {
                 self.execute_visual_replace_char(*c, buffer, cursor);
                 result.need_redraw = true;
             }
-
             ViCommand::RecordMacro(reg) => {
                 self.recording_register = Some(*reg);
                 self.recorded_macro_keys.clear();
                 result.message = Some(format!("recording @{reg}"));
                 result.need_redraw = true;
             }
-
             ViCommand::StopRecordMacro => {
                 if let Some(reg) = self.recording_register.take() {
                     self.macro_storage
@@ -557,113 +273,150 @@ impl ViEngine {
                     result.need_redraw = true;
                 }
             }
-
             ViCommand::ExecuteMacro(target_reg) => {
-                let reg = if *target_reg == '@' {
-                    match self.last_macro_reg {
-                        Some(last) => last,
-                        None => return result,
-                    }
-                } else {
-                    *target_reg
-                };
-                self.last_macro_reg = Some(reg);
-
-                if let Some(keys) = self.macro_storage.get(&reg).cloned() {
-                    for ch in keys {
-                        if let Some(cmd) = self.feed_char(ch) {
-                            self.execute(&cmd, buffer, cursor);
-                        } else if self.mode == ViMode::Insert {
-                            let pos = buffer.cursor_to_position(cursor.pos);
-                            buffer.insert_char(pos, ch);
-                            cursor.pos.col += 1;
-                        }
-                    }
+                if self.exec_macro(*target_reg, buffer, cursor) {
                     result.need_redraw = true;
                 }
             }
-
             ViCommand::Fold(action) => {
-                result.need_redraw = true;
-                if self.fold_manager.folds.is_empty() {
-                    self.fold_manager
-                        .compute_indent_folds(&buffer.to_string(), 4);
-                }
-                let line_1based = cursor.pos.line + 1;
-                match action {
-                    crate::command::FoldAction::Close => {
-                        let ok = self.fold_manager.close_fold(line_1based);
-                        result.message = if ok {
-                            Some("折り畳みを閉じました (zc)".to_string())
-                        } else {
-                            Some("この行に閉じられる折り畳みはありません (zc)".to_string())
-                        };
-                    }
-                    crate::command::FoldAction::Open => {
-                        let ok = self.fold_manager.open_fold(line_1based);
-                        result.message = if ok {
-                            Some("折り畳みを開きました (zo)".to_string())
-                        } else {
-                            Some("この行に開く折り畳みはありません (zo)".to_string())
-                        };
-                    }
-                    crate::command::FoldAction::Toggle => {
-                        let ok = self.fold_manager.toggle_fold(line_1based);
-                        result.message = if ok {
-                            Some("折り畳みをトグルしました (za)".to_string())
-                        } else {
-                            Some("この行に折り畳みはありません (za)".to_string())
-                        };
-                    }
-                    crate::command::FoldAction::CloseAll => {
-                        self.fold_manager.close_all();
-                        result.message = Some("すべての折り畳みを閉じました (zM)".to_string());
-                    }
-                    crate::command::FoldAction::OpenAll => {
-                        self.fold_manager.open_all();
-                        result.message = Some("すべての折り畳みを開きました (zR)".to_string());
-                    }
-                    crate::command::FoldAction::CloseLevel(lvl) => {
-                        self.fold_manager.close_to_level(*lvl);
-                        result.message = Some(format!("レベル {lvl} 以上の折り畳みを閉じました"));
-                    }
-                }
+                self.exec_fold(*action, buffer, cursor, &mut result);
             }
-
             ViCommand::ScrollAdjust(target) => {
                 result.scroll_adjust = Some(*target);
                 result.need_redraw = true;
             }
-
             ViCommand::RepeatLastChange => {
-                if let Some(change) = self.last_change.clone() {
-                    match change {
-                        crate::engine::RepeatableChange::Command(c) => {
-                            self.execute(&c, buffer, cursor);
-                        }
-                        crate::engine::RepeatableChange::Insert { cmd, text } => {
-                            self.execute(&cmd, buffer, cursor);
-                            if !text.is_empty() {
-                                buffer.open_undo_block();
-                                let cur = cursor.pos;
-                                let pos = buffer.cursor_to_position(cur);
-                                buffer.insert_text(pos, &text);
-                                let char_cnt = text.chars().count();
-                                cursor.pos =
-                                    buffer.position_to_cursor(pos + char_cnt.saturating_sub(1));
-                                buffer.close_undo_block();
-                            }
-                            self.current_insert_cmd = None;
-                            self.current_insert_chars.clear();
-                            self.mode = ViMode::Normal;
-                        }
-                    }
+                if self.exec_repeat_last_change(buffer, cursor) {
                     result.need_redraw = true;
                 }
             }
         }
 
         result
+    }
+
+    /// カーソル位置の単語検索（`*`, `#`, `g*`, `g#`, `g<`, `g=`）を実行します。
+    fn exec_search_word_under_cursor(
+        &mut self,
+        forward: bool,
+        kind: WordSearchKind,
+        buffer: &mut TextBuffer,
+        cursor: &mut TextCursor,
+        result: &mut ViExecutionResult,
+    ) {
+        if let Some(word) = self.word_under_cursor(buffer, cursor) {
+            let escaped = regex::escape(&word);
+            let pat = match kind {
+                WordSearchKind::ExactWord => format!(r"\b{escaped}\b"),
+                WordSearchKind::Partial => escaped,
+                WordSearchKind::Prefix => format!(r"\b{escaped}"),
+                WordSearchKind::Suffix => format!(r"{escaped}\b"),
+            };
+            self.last_search_pattern = Some(pat.clone());
+            self.last_search_forward = forward;
+            self.search_pattern(&pat, forward, buffer, cursor, result);
+        }
+    }
+
+    /// 登録されているマーク一覧の整形文字列を返します。
+    fn exec_list_marks(&self) -> String {
+        if self.marks.is_empty() {
+            return "登録されているマークはありません".to_string();
+        }
+        let mut sorted: Vec<_> = self.marks.iter().collect();
+        sorted.sort_by_key(|&(k, _)| *k);
+        sorted
+            .iter()
+            .map(|(k, (file, pos))| {
+                let f = if file.is_empty() { "<current>" } else { file };
+                format!("'{k}': {}行{}列 ({f})", pos.line + 1, pos.col + 1)
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+
+    /// 指定レジスタのマクロを実行します。再描画が必要な場合は `true` を返します。
+    fn exec_macro(
+        &mut self,
+        target_reg: char,
+        buffer: &mut TextBuffer,
+        cursor: &mut TextCursor,
+    ) -> bool {
+        let reg = if target_reg == '@' {
+            match self.last_macro_reg {
+                Some(last) => last,
+                None => return false,
+            }
+        } else {
+            target_reg
+        };
+        self.last_macro_reg = Some(reg);
+
+        if let Some(keys) = self.macro_storage.get(&reg).cloned() {
+            for ch in keys {
+                if let Some(cmd) = self.feed_char(ch) {
+                    self.execute(&cmd, buffer, cursor);
+                } else if self.mode == ViMode::Insert {
+                    let pos = buffer.cursor_to_position(cursor.pos);
+                    buffer.insert_char(pos, ch);
+                    cursor.pos.col += 1;
+                }
+            }
+            true
+        } else {
+            false
+        }
+    }
+
+    /// コード折り畳み操作（`zc`, `zo`, `za`, `zM`, `zR`, `z<N>`）を実行します。
+    fn exec_fold(
+        &mut self,
+        action: FoldAction,
+        buffer: &TextBuffer,
+        cursor: &TextCursor,
+        result: &mut ViExecutionResult,
+    ) {
+        result.need_redraw = true;
+        if self.fold_manager.folds.is_empty() {
+            self.fold_manager
+                .compute_indent_folds(&buffer.to_string(), 4);
+        }
+        let line_1based = cursor.pos.line + 1;
+        result.message = Some(match action {
+            FoldAction::Close => {
+                if self.fold_manager.close_fold(line_1based) {
+                    "折り畳みを閉じました (zc)".to_string()
+                } else {
+                    "この行に閉じられる折り畳みはありません (zc)".to_string()
+                }
+            }
+            FoldAction::Open => {
+                if self.fold_manager.open_fold(line_1based) {
+                    "折り畳みを開きました (zo)".to_string()
+                } else {
+                    "この行に開く折り畳みはありません (zo)".to_string()
+                }
+            }
+            FoldAction::Toggle => {
+                if self.fold_manager.toggle_fold(line_1based) {
+                    "折り畳みをトグルしました (za)".to_string()
+                } else {
+                    "この行に折り畳みはありません (za)".to_string()
+                }
+            }
+            FoldAction::CloseAll => {
+                self.fold_manager.close_all();
+                "すべての折り畳みを閉じました (zM)".to_string()
+            }
+            FoldAction::OpenAll => {
+                self.fold_manager.open_all();
+                "すべての折り畳みを開きました (zR)".to_string()
+            }
+            FoldAction::CloseLevel(lvl) => {
+                self.fold_manager.close_to_level(lvl);
+                format!("レベル {lvl} 以上の折り畳みを閉じました")
+            }
+        });
     }
 
     /// カーソルを現在の行の有効範囲内にクランプします。

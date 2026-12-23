@@ -7,24 +7,34 @@ use std::path::PathBuf;
 use super::super::{SidebarTab, ViviviGuiApp};
 
 /// サイドバーの 1 行（ファイルツリー／アウトライン共通）描画用パラメータ。
-struct SidebarTreeRowSpec<'a> {
-    depth: usize,
-    expanded: Option<bool>,
-    reserve_chevron_space: bool,
-    icon: &'a str,
-    file_icon: Option<(
+pub(super) struct SidebarTreeRowSpec<'a> {
+    /// ツリー階層の深さ
+    pub(super) depth: usize,
+    /// フォルダの展開状態（フォルダ以外は `None`）
+    pub(super) expanded: Option<bool>,
+    /// 非フォルダ行でも開閉シェブロン分の余白を確保するか
+    pub(super) reserve_chevron_space: bool,
+    /// 絵文字・記号アイコン文字列
+    pub(super) icon: &'a str,
+    /// ベクターファイルアイコン種別とテーマ
+    pub(super) file_icon: Option<(
         super::icon_renderer::FileIconKind,
         vivivi_app::config::IconTheme,
     )>,
-    label: &'a str,
-    text_color: Color32,
-    icon_color: Color32,
-    is_active: bool,
-    badge: Option<(&'a str, Color32)>,
+    /// 表示ラベル文字列
+    pub(super) label: &'a str,
+    /// ラベル文字色
+    pub(super) text_color: Color32,
+    /// アイコン文字色
+    pub(super) icon_color: Color32,
+    /// アクティブ行として強調表示するか
+    pub(super) is_active: bool,
+    /// 右端バッジ（文字列・色）
+    pub(super) badge: Option<(&'a str, Color32)>,
 }
 
 /// Zed 風のサイドバー 1 行（全幅ホバーハイライト・アクティブ上下枠線・縦インデントガイド・指カーソル・全幅クリック）を描画します。
-fn render_sidebar_tree_row(
+pub(super) fn render_sidebar_tree_row(
     ui: &mut egui::Ui,
     pal: &crate::theme::GuiPalette,
     spec: SidebarTreeRowSpec<'_>,
@@ -235,6 +245,16 @@ fn attach_folder_context_menu(
     });
 }
 
+/// Files タブ内のクリック・コンテキストメニュー操作を集約する一時構造体。
+#[derive(Default)]
+struct FilesTabActions {
+    dir_to_navigate: Option<PathBuf>,
+    dir_to_toggle: Option<PathBuf>,
+    file_to_open: Option<PathBuf>,
+    file_to_open_in_new_tab: Option<PathBuf>,
+    file_to_stage: Option<PathBuf>,
+}
+
 impl ViviviGuiApp {
     /// 2. ファイルツリー / アウトライン用折りたたみサイドバーの描画
     ///
@@ -324,8 +344,8 @@ impl ViviviGuiApp {
             });
     }
 
-    /// サイドバーの Files（ファイルツリー）タブを描画します。
-    fn render_files_tab(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
+    /// Files タブ上部の見出しと手動更新ボタンを描画します。
+    fn render_files_tab_header(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
         let mut manual_refresh_clicked = false;
         ui.horizontal(|ui| {
             ui.label(
@@ -364,6 +384,223 @@ impl ViviviGuiApp {
         if manual_refresh_clicked {
             self.refresh_sidebar_files();
         }
+    }
+
+    /// 非同期ツリー走査のステータス（読込中・タイムアウト・エラー）を描画します。
+    fn render_files_scan_status(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
+        match &self.async_tree.status {
+            crate::app::async_tree::ScanStatus::Scanning { .. }
+                if !self.async_tree.is_silent_refreshing() =>
+            {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(
+                        egui::RichText::new("読み込み中...")
+                            .color(pal.accent_blue)
+                            .size(11.0),
+                    );
+                });
+                ui.add_space(2.0);
+            }
+            crate::app::async_tree::ScanStatus::Scanning { .. } => {}
+            crate::app::async_tree::ScanStatus::Timeout => {
+                ui.label(
+                    egui::RichText::new("⚠️ 読込タイムアウト (2.0s)")
+                        .color(pal.accent_yellow)
+                        .size(11.0),
+                );
+                ui.label(
+                    egui::RichText::new("クラウド/SMB共有が遅延しています")
+                        .color(pal.fg_dimmed)
+                        .size(10.0),
+                );
+                if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Sync, "再試行")
+                    .clicked()
+                {
+                    self.async_tree.request_scan(self.current_dir.clone());
+                }
+                ui.add_space(4.0);
+            }
+            crate::app::async_tree::ScanStatus::Error(err) => {
+                ui.label(
+                    egui::RichText::new(format!("⚠️ {err}"))
+                        .color(pal.accent_red)
+                        .size(11.0),
+                );
+                if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Sync, "再試行")
+                    .clicked()
+                {
+                    self.async_tree.request_scan(self.current_dir.clone());
+                }
+                ui.add_space(4.0);
+            }
+            _ => {}
+        }
+    }
+
+    /// 非同期走査済みの可視ファイルツリー行一覧を描画します。
+    fn render_async_tree_rows(
+        &self,
+        ui: &mut egui::Ui,
+        pal: &crate::theme::GuiPalette,
+        visible_rows: Vec<crate::app::async_tree::VisibleTreeRow>,
+        in_git_repo: bool,
+        actions: &mut FilesTabActions,
+    ) {
+        let icon_theme = self.core.config.appearance.gui.icon_theme;
+        for row in visible_rows {
+            let icon = if row.is_dir {
+                if row.is_expanded { "📂" } else { "📁" }
+            } else if row.is_cloud_placeholder {
+                "☁"
+            } else if row.is_symlink {
+                "🔗"
+            } else {
+                super::file_icon_for_path(&row.path)
+            };
+            let file_icon = if row.is_cloud_placeholder || row.is_symlink {
+                None
+            } else {
+                Some((
+                    super::icon_renderer::classify_file_icon(
+                        &row.path,
+                        row.is_dir,
+                        row.is_expanded,
+                    ),
+                    icon_theme,
+                ))
+            };
+            let label = if row.is_loading {
+                format!("{} (読込中...)", row.name)
+            } else {
+                row.name
+            };
+            let is_active = !row.is_dir && self.core.file_path.as_ref() == Some(&row.path);
+            let git_st = self.core.git_status_for_path(&row.path);
+            let (row_text_color, row_badge) = git_row_style(pal, git_st);
+            let row_resp = ui
+                .push_id(&row.path, |ui| {
+                    render_sidebar_tree_row(
+                        ui,
+                        pal,
+                        SidebarTreeRowSpec {
+                            depth: row.depth,
+                            expanded: row.is_dir.then_some(row.is_expanded),
+                            reserve_chevron_space: true,
+                            icon,
+                            file_icon,
+                            label: &label,
+                            text_color: row_text_color,
+                            icon_color: if row.is_dir {
+                                pal.accent_blue
+                            } else {
+                                pal.fg_dimmed
+                            },
+                            is_active,
+                            badge: if row.is_dir { None } else { row_badge },
+                        },
+                    )
+                })
+                .inner;
+
+            if !row.is_dir {
+                attach_file_context_menu(
+                    &row_resp,
+                    &row.path,
+                    &mut actions.file_to_open,
+                    &mut actions.file_to_open_in_new_tab,
+                    &mut actions.file_to_stage,
+                    in_git_repo,
+                );
+            } else {
+                attach_folder_context_menu(&row_resp, &row.path, &mut actions.dir_to_navigate);
+            }
+
+            if row_resp.clicked() {
+                if row.is_dir {
+                    actions.dir_to_toggle = Some(row.path);
+                } else {
+                    actions.file_to_open = Some(row.path);
+                }
+            }
+        }
+    }
+
+    /// フォールバック用の同期キャッシュファイル一覧を描画します。
+    fn render_cached_file_rows(
+        &self,
+        ui: &mut egui::Ui,
+        pal: &crate::theme::GuiPalette,
+        in_git_repo: bool,
+        actions: &mut FilesTabActions,
+    ) {
+        let icon_theme = self.core.config.appearance.gui.icon_theme;
+        for path in &self.cached_files {
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("?");
+            let is_dir = path.is_dir();
+            let icon = if is_dir {
+                "📁"
+            } else {
+                super::file_icon_for_path(path)
+            };
+            let file_icon = Some((
+                super::icon_renderer::classify_file_icon(path, is_dir, false),
+                icon_theme,
+            ));
+            let is_active = !is_dir && self.core.file_path.as_ref() == Some(path);
+            let git_st = self.core.git_status_for_path(path);
+            let (row_text_color, row_badge) = git_row_style(pal, git_st);
+            let row_resp = ui
+                .push_id(path, |ui| {
+                    render_sidebar_tree_row(
+                        ui,
+                        pal,
+                        SidebarTreeRowSpec {
+                            depth: 0,
+                            expanded: is_dir.then_some(false),
+                            reserve_chevron_space: true,
+                            icon,
+                            file_icon,
+                            label: name,
+                            text_color: row_text_color,
+                            icon_color: if is_dir {
+                                pal.accent_blue
+                            } else {
+                                pal.fg_dimmed
+                            },
+                            is_active,
+                            badge: if is_dir { None } else { row_badge },
+                        },
+                    )
+                })
+                .inner;
+
+            if !is_dir {
+                attach_file_context_menu(
+                    &row_resp,
+                    path,
+                    &mut actions.file_to_open,
+                    &mut actions.file_to_open_in_new_tab,
+                    &mut actions.file_to_stage,
+                    in_git_repo,
+                );
+            } else {
+                attach_folder_context_menu(&row_resp, path, &mut actions.dir_to_navigate);
+            }
+
+            if row_resp.clicked() {
+                if is_dir {
+                    actions.dir_to_navigate = Some(path.clone());
+                } else {
+                    actions.file_to_open = Some(path.clone());
+                }
+            }
+        }
+    }
+
+    /// サイドバーの Files（ファイルツリー）タブを描画します。
+    fn render_files_tab(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
+        self.render_files_tab_header(ui, pal);
         ui.add_space(4.0);
 
         let current_dir_name = self
@@ -378,11 +615,7 @@ impl ViviviGuiApp {
                 .color(pal.fg_text),
         );
 
-        let mut dir_to_navigate: Option<PathBuf> = None;
-        let mut dir_to_toggle: Option<PathBuf> = None;
-        let mut file_to_open: Option<PathBuf> = None;
-        let mut file_to_open_in_new_tab: Option<PathBuf> = None;
-        let mut file_to_stage: Option<PathBuf> = None;
+        let mut actions = FilesTabActions::default();
         let in_git_repo = self.core.git_snapshot.is_some();
 
         ui.scope(|ui| {
@@ -408,491 +641,40 @@ impl ViviviGuiApp {
                     },
                 );
                 if up_resp.clicked() {
-                    dir_to_navigate = Some(parent_path);
+                    actions.dir_to_navigate = Some(parent_path);
                 }
             }
 
             // 非同期走査ステータスに応じた耐障害表示（サイレント更新中は既存リストをチラつきなく維持）
-            match &self.async_tree.status {
-                crate::app::async_tree::ScanStatus::Scanning { .. }
-                    if !self.async_tree.is_silent_refreshing() =>
-                {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(
-                            egui::RichText::new("読み込み中...")
-                                .color(pal.accent_blue)
-                                .size(11.0),
-                        );
-                    });
-                    ui.add_space(2.0);
-                }
-                crate::app::async_tree::ScanStatus::Scanning { .. } => {}
-                crate::app::async_tree::ScanStatus::Timeout => {
-                    ui.label(
-                        egui::RichText::new("⚠️ 読込タイムアウト (2.0s)")
-                            .color(pal.accent_yellow)
-                            .size(11.0),
-                    );
-                    ui.label(
-                        egui::RichText::new("クラウド/SMB共有が遅延しています")
-                            .color(pal.fg_dimmed)
-                            .size(10.0),
-                    );
-                    if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Sync, "再試行")
-                        .clicked()
-                    {
-                        self.async_tree.request_scan(self.current_dir.clone());
-                    }
-                    ui.add_space(4.0);
-                }
-                crate::app::async_tree::ScanStatus::Error(err) => {
-                    ui.label(
-                        egui::RichText::new(format!("⚠️ {err}"))
-                            .color(pal.accent_red)
-                            .size(11.0),
-                    );
-                    if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Sync, "再試行")
-                        .clicked()
-                    {
-                        self.async_tree.request_scan(self.current_dir.clone());
-                    }
-                    ui.add_space(4.0);
-                }
-                _ => {}
-            }
+            self.render_files_scan_status(ui, pal);
 
-            let icon_theme = self.core.config.appearance.gui.icon_theme;
             let visible_rows = self.async_tree.visible_rows();
             if !visible_rows.is_empty() {
-                for row in visible_rows {
-                    let icon = if row.is_dir {
-                        if row.is_expanded { "📂" } else { "📁" }
-                    } else if row.is_cloud_placeholder {
-                        "☁"
-                    } else if row.is_symlink {
-                        "🔗"
-                    } else {
-                        super::file_icon_for_path(&row.path)
-                    };
-                    let file_icon = if row.is_cloud_placeholder || row.is_symlink {
-                        None
-                    } else {
-                        Some((
-                            super::icon_renderer::classify_file_icon(
-                                &row.path,
-                                row.is_dir,
-                                row.is_expanded,
-                            ),
-                            icon_theme,
-                        ))
-                    };
-                    let label = if row.is_loading {
-                        format!("{} (読込中...)", row.name)
-                    } else {
-                        row.name
-                    };
-                    let is_active = !row.is_dir && self.core.file_path.as_ref() == Some(&row.path);
-                    let git_st = self.core.git_status_for_path(&row.path);
-                    let (row_text_color, row_badge) = git_row_style(pal, git_st);
-                    let row_resp = ui
-                        .push_id(&row.path, |ui| {
-                            render_sidebar_tree_row(
-                                ui,
-                                pal,
-                                SidebarTreeRowSpec {
-                                    depth: row.depth,
-                                    expanded: row.is_dir.then_some(row.is_expanded),
-                                    reserve_chevron_space: true,
-                                    icon,
-                                    file_icon,
-                                    label: &label,
-                                    text_color: row_text_color,
-                                    icon_color: if row.is_dir {
-                                        pal.accent_blue
-                                    } else {
-                                        pal.fg_dimmed
-                                    },
-                                    is_active,
-                                    badge: if row.is_dir { None } else { row_badge },
-                                },
-                            )
-                        })
-                        .inner;
-
-                    if !row.is_dir {
-                        attach_file_context_menu(
-                            &row_resp,
-                            &row.path,
-                            &mut file_to_open,
-                            &mut file_to_open_in_new_tab,
-                            &mut file_to_stage,
-                            in_git_repo,
-                        );
-                    } else {
-                        attach_folder_context_menu(&row_resp, &row.path, &mut dir_to_navigate);
-                    }
-
-                    if row_resp.clicked() {
-                        if row.is_dir {
-                            dir_to_toggle = Some(row.path);
-                        } else {
-                            file_to_open = Some(row.path);
-                        }
-                    }
-                }
+                self.render_async_tree_rows(ui, pal, visible_rows, in_git_repo, &mut actions);
             } else {
-                for path in &self.cached_files {
-                    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("?");
-                    let is_dir = path.is_dir();
-                    let icon = if is_dir {
-                        "📁"
-                    } else {
-                        super::file_icon_for_path(path)
-                    };
-                    let file_icon = Some((
-                        super::icon_renderer::classify_file_icon(path, is_dir, false),
-                        icon_theme,
-                    ));
-                    let is_active = !is_dir && self.core.file_path.as_ref() == Some(path);
-                    let git_st = self.core.git_status_for_path(path);
-                    let (row_text_color, row_badge) = git_row_style(pal, git_st);
-                    let row_resp = ui
-                        .push_id(path, |ui| {
-                            render_sidebar_tree_row(
-                                ui,
-                                pal,
-                                SidebarTreeRowSpec {
-                                    depth: 0,
-                                    expanded: is_dir.then_some(false),
-                                    reserve_chevron_space: true,
-                                    icon,
-                                    file_icon,
-                                    label: name,
-                                    text_color: row_text_color,
-                                    icon_color: if is_dir {
-                                        pal.accent_blue
-                                    } else {
-                                        pal.fg_dimmed
-                                    },
-                                    is_active,
-                                    badge: if is_dir { None } else { row_badge },
-                                },
-                            )
-                        })
-                        .inner;
-
-                    if !is_dir {
-                        attach_file_context_menu(
-                            &row_resp,
-                            path,
-                            &mut file_to_open,
-                            &mut file_to_open_in_new_tab,
-                            &mut file_to_stage,
-                            in_git_repo,
-                        );
-                    } else {
-                        attach_folder_context_menu(&row_resp, path, &mut dir_to_navigate);
-                    }
-
-                    if row_resp.clicked() {
-                        if is_dir {
-                            dir_to_navigate = Some(path.clone());
-                        } else {
-                            file_to_open = Some(path.clone());
-                        }
-                    }
-                }
+                self.render_cached_file_rows(ui, pal, in_git_repo, &mut actions);
             }
         });
 
-        if let Some(target_dir) = dir_to_toggle {
+        if let Some(target_dir) = actions.dir_to_toggle {
             self.async_tree.toggle_expand(&target_dir);
         }
-        if let Some(target_dir) = dir_to_navigate {
+        if let Some(target_dir) = actions.dir_to_navigate {
             self.navigate_sidebar_dir(target_dir);
         }
-        if let Some(target_path) = file_to_stage
+        if let Some(target_path) = actions.file_to_stage
             && let Err(e) = self.core.stage_file_path(&target_path)
         {
             self.core.status_message = Some(e);
         }
-        if let Some(target_path) = file_to_open_in_new_tab {
+        if let Some(target_path) = actions.file_to_open_in_new_tab {
             self.core.new_tab(Some(target_path));
-        } else if let Some(target_path) = file_to_open {
+        } else if let Some(target_path) = actions.file_to_open {
             if self.core.buffer.is_modified() {
                 self.core.new_tab(Some(target_path));
             } else if let Err(e) = self.core.open_file(target_path) {
                 self.core.status_message = Some(format!("ファイル読込エラー: {e}"));
             }
-        }
-    }
-
-    /// サイドバーの Outline（シンボルツリー）タブを描画します。
-    fn render_outline_tab(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
-        self.core.sync_outline_if_dirty();
-        ui.label(
-            egui::RichText::new("SYMBOLS / OUTLINE")
-                .color(pal.fg_dimmed)
-                .size(11.0),
-        );
-        ui.add_space(4.0);
-
-        if self.core.outline_items.is_empty() {
-            ui.label(egui::RichText::new("(No symbols detected)").color(pal.fg_dimmed));
-        } else {
-            let cursor_line = self.core.cursor.pos.line;
-            let active_outline_idx = if self.core.outline_focus {
-                Some(self.core.selected_outline_idx)
-            } else {
-                self.core
-                    .outline_items
-                    .iter()
-                    .rposition(|item| item.line_idx <= cursor_line)
-            };
-            let outline_sel_id = egui::Id::unique("vivivi_outline_last_sel");
-            let outline_cur_sel = self
-                .core
-                .outline_focus
-                .then_some(self.core.selected_outline_idx);
-            let outline_prev_sel = ui.ctx().data_mut(|d| {
-                let prev = d.get_temp::<Option<usize>>(outline_sel_id).flatten();
-                d.insert_temp(outline_sel_id, outline_cur_sel);
-                prev
-            });
-            let should_scroll_outline =
-                outline_cur_sel.is_some() && outline_cur_sel != outline_prev_sel;
-            let mut jump_line = None;
-            ui.scope(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                for (idx, item) in self.core.outline_items.iter().enumerate() {
-                    let depth = item.level.saturating_sub(1);
-                    let (icon, icon_color) = match item.kind {
-                        vivivi_modes::outline::OutlineKind::Heading(_) => ("#", pal.accent_blue),
-                        vivivi_modes::outline::OutlineKind::Function => ("fn", pal.accent_purple),
-                        vivivi_modes::outline::OutlineKind::Struct => ("S", pal.accent_yellow),
-                        vivivi_modes::outline::OutlineKind::Enum => ("E", pal.accent_yellow),
-                        vivivi_modes::outline::OutlineKind::Class => ("C", pal.accent_yellow),
-                        vivivi_modes::outline::OutlineKind::Impl => ("I", pal.accent_cyan),
-                        vivivi_modes::outline::OutlineKind::Trait => ("T", pal.accent_cyan),
-                        vivivi_modes::outline::OutlineKind::Module => ("m", pal.accent_green),
-                        vivivi_modes::outline::OutlineKind::Section => ("§", pal.fg_dimmed),
-                    };
-                    let symbol_label = format!("L{}: {}", item.line_idx + 1, item.title);
-                    let row_resp = render_sidebar_tree_row(
-                        ui,
-                        pal,
-                        SidebarTreeRowSpec {
-                            depth,
-                            expanded: None,
-                            reserve_chevron_space: false,
-                            icon,
-                            file_icon: None,
-                            label: &symbol_label,
-                            text_color: pal.fg_text,
-                            icon_color,
-                            is_active: active_outline_idx == Some(idx),
-                            badge: None,
-                        },
-                    );
-                    if active_outline_idx == Some(idx) && should_scroll_outline {
-                        row_resp.scroll_to_me(None);
-                    }
-                    if row_resp.clicked() {
-                        jump_line = Some(item.line_idx);
-                    }
-                }
-            });
-            if let Some(line) = jump_line {
-                self.core.outline_focus = false;
-                self.core.cursor.pos.line = line;
-                self.core.cursor.pos.col = 0;
-                self.core.clamp_cursor();
-                // 画面中央付近にジャンプ行が配置されるようスクロールを同期
-                self.core.scroll.0 = line.saturating_sub(12);
-            }
-        }
-    }
-
-    /// サイドバーの Search（Grep 検索）タブを描画します。
-    fn render_search_tab(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
-        ui.label(
-            egui::RichText::new("GREP SEARCH")
-                .color(pal.fg_dimmed)
-                .size(11.0),
-        );
-        ui.add_space(4.0);
-
-        let mut trigger_search = false;
-        let mut trigger_cancel = false;
-        let query_resp = ui.add(
-            egui::TextEdit::singleline(&mut self.grep_query)
-                .desired_width(f32::INFINITY)
-                .hint_text("検索文字列 / 正規表現..."),
-        );
-        if self.grep_focus_input {
-            query_resp.request_focus();
-            self.grep_focus_input = false;
-        }
-        if query_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-            trigger_search = true;
-        }
-
-        ui.add_space(4.0);
-        let dir_hint = format!("対象フォルダ (既定: {})", self.current_dir.display());
-        let dir_resp = ui.add(
-            egui::TextEdit::singleline(&mut self.grep_dir)
-                .desired_width(f32::INFINITY)
-                .hint_text(dir_hint),
-        );
-        if dir_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-            trigger_search = true;
-        }
-
-        ui.add_space(4.0);
-        let ext_resp = ui.add(
-            egui::TextEdit::singleline(&mut self.grep_ext_filter)
-                .desired_width(f32::INFINITY)
-                .hint_text("拡張子フィルタ (例: md,txt)"),
-        );
-        if ext_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-            trigger_search = true;
-        }
-
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.checkbox(&mut self.grep_ignore_case, "Aa 大小無視");
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if self.grep_in_progress {
-                    if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Close, "中止")
-                        .clicked()
-                    {
-                        trigger_cancel = true;
-                    }
-                    ui.add(egui::Spinner::new().size(14.0));
-                } else if super::ui_icons::ui_icon_button(
-                    ui,
-                    super::ui_icons::UiIcon::Search,
-                    "検索",
-                )
-                .clicked()
-                {
-                    trigger_search = true;
-                }
-            });
-        });
-
-        if trigger_cancel {
-            self.cancel_grep_search();
-        } else if trigger_search {
-            self.run_grep_search();
-        }
-
-        ui.separator();
-
-        if let Some(ref err) = self.grep_error {
-            ui.label(egui::RichText::new(err).color(pal.accent_red).size(11.5));
-            return;
-        }
-
-        if self.grep_in_progress {
-            ui.horizontal(|ui| {
-                ui.add(egui::Spinner::new().size(12.0));
-                ui.label(
-                    egui::RichText::new("検索中...")
-                        .color(pal.accent_blue)
-                        .size(11.0),
-                );
-            });
-            return;
-        }
-
-        if self.grep_has_searched {
-            let count_text = if self.grep_truncated {
-                format!("{} 件の一致（上限のため打ち切り）", self.grep_results.len())
-            } else {
-                format!("{} 件の一致", self.grep_results.len())
-            };
-            let count_color = if self.grep_truncated {
-                pal.accent_yellow
-            } else {
-                pal.fg_dimmed
-            };
-            ui.label(
-                egui::RichText::new(count_text)
-                    .color(count_color)
-                    .size(11.0),
-            );
-            ui.add_space(2.0);
-        }
-
-        let mut clicked_match: Option<vivivi_modes::GrepMatch> = None;
-        let base_dir = self.grep_active_dir.clone();
-        let total_rows = self.grep_results.len();
-        let row_height = 42.0;
-
-        egui::ScrollArea::vertical()
-            .id_salt("grep_results_scroll")
-            .auto_shrink([false, false])
-            .show_rows(ui, row_height, total_rows, |ui, row_range| {
-                for idx in row_range {
-                    let Some(m) = self.grep_results.get(idx) else {
-                        continue;
-                    };
-                    let rel_path = m
-                        .file_path
-                        .strip_prefix(&base_dir)
-                        .unwrap_or(&m.file_path)
-                        .to_string_lossy();
-                    let header = format!("{}:{}", rel_path, m.lineno);
-                    let preview: String = m.line_text.trim().chars().take(120).collect();
-
-                    let resp = ui
-                        .push_id(("grep_match", idx), |ui| {
-                            ui.allocate_ui_with_layout(
-                                Vec2::new(ui.available_width(), row_height),
-                                egui::Layout::top_down(egui::Align::Min),
-                                |ui| {
-                                    let btn = egui::Button::new(
-                                        egui::RichText::new(&header)
-                                            .color(pal.accent_blue)
-                                            .size(11.5),
-                                    )
-                                    .fill(Color32::TRANSPARENT)
-                                    .stroke(egui::Stroke::NONE)
-                                    .truncate()
-                                    .min_size(Vec2::new(ui.available_width(), 0.0));
-                                    let r = ui.add(btn);
-                                    ui.add(
-                                        egui::Label::new(
-                                            egui::RichText::new(&preview)
-                                                .color(pal.fg_text)
-                                                .size(11.0),
-                                        )
-                                        .truncate(),
-                                    );
-                                    ui.separator();
-                                    r
-                                },
-                            )
-                            .inner
-                        })
-                        .inner
-                        .on_hover_text(format!(
-                            "{}:{}\n{}",
-                            m.file_path.display(),
-                            m.lineno,
-                            preview
-                        ));
-
-                    if resp.clicked() {
-                        clicked_match = Some(m.clone());
-                    }
-                }
-            });
-
-        if let Some(matched) = clicked_match {
-            self.open_grep_match(&matched);
         }
     }
 }

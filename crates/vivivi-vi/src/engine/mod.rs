@@ -5,6 +5,7 @@
 
 mod ex;
 mod exec;
+mod exec_edit;
 mod helpers;
 mod motion;
 mod operate;

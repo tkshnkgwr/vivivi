@@ -1,13 +1,15 @@
 //! `egui` 入力イベント変換・IME Preedit 保護・削除パーティクル生成ディスパッチモジュール。
 
 use eframe::egui;
-use egui::{Event, ImeEvent, Key, Modifiers, Pos2};
+use egui::{Event, Key, Modifiers, Pos2};
 use unicode_width::UnicodeWidthChar;
-use vivivi_app::{AppKeyEvent, KeyCode, KeyModifiers};
+use vivivi_app::AppKeyEvent;
 use vivivi_vi::ViMode;
 
+mod event_handlers;
 mod keymap;
 
+use event_handlers::EventDispatchFlags;
 pub use keymap::egui_key_to_app_key;
 
 use super::ViviviGuiApp;
@@ -299,110 +301,13 @@ impl ViviviGuiApp {
     ) {
         // 設定ダイアログ・名前を付けて保存ダイアログ表示中は、エディタへのキー入力を完全に遮断
         if self.settings_dialog.is_open || self.save_as_dialog.open {
-            for event in events {
-                match event {
-                    #[allow(deprecated)]
-                    Event::Ime(ime_event) => match ime_event {
-                        ImeEvent::Enabled => {
-                            self.ime_enabled = true;
-                        }
-                        ImeEvent::Preedit { text, .. } => {
-                            if text != "\n" && text != "\r" {
-                                self.ime_enabled = true;
-                                self.ime_preedit = text.clone();
-                            }
-                        }
-                        ImeEvent::Commit(_) | ImeEvent::Disabled => {
-                            self.ime_preedit.clear();
-                            self.ime_enabled = false;
-                        }
-                        ImeEvent::DeleteSurrounding { .. } => {}
-                    },
-                    Event::WindowFocused(false) => {
-                        self.ime_preedit.clear();
-                        self.mouse_drag_window = None;
-                    }
-                    Event::Key {
-                        key,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } => {
-                        if self.settings_dialog.is_open {
-                            // Esc キー（IME 変換中でない場合のみ）または Ctrl+, で設定ダイアログをキャンセルして閉じる
-                            if (*key == Key::Escape && self.ime_preedit.is_empty())
-                                || (modifiers.ctrl && *key == Key::Comma)
-                            {
-                                self.cancel_settings_dialog(None);
-                            }
-                        } else if self.save_as_dialog.open
-                            && *key == Key::Escape
-                            && self.ime_preedit.is_empty()
-                        {
-                            self.save_as_dialog.open = false;
-                            self.save_as_dialog.error_message = None;
-                        }
-                    }
-                    _ => {}
-                }
-            }
+            self.handle_dialog_events(events);
             return;
         }
 
         // Mermaid 拡大・原寸表示モーダルが開いている間は、背後のプレビューやエディタへキーを突き抜けさせない
         if self.mermaid_cache.viewer.open {
-            for event in events {
-                match event {
-                    Event::WindowFocused(false) => {
-                        self.ime_preedit.clear();
-                        self.mouse_drag_window = None;
-                    }
-                    Event::Key {
-                        key: Key::Escape,
-                        pressed: true,
-                        ..
-                    } if self.ime_preedit.is_empty() => {
-                        self.mermaid_cache.close_viewer();
-                    }
-                    Event::Text(text) => {
-                        for ch in text.chars() {
-                            match ch {
-                                'q' | 'Q' => self.mermaid_cache.close_viewer(),
-                                '0' => {
-                                    self.mermaid_cache.viewer.zoom_mode =
-                                        crate::mermaid::MermaidZoomMode::Actual;
-                                }
-                                'f' | 'F' => {
-                                    self.mermaid_cache.viewer.zoom_mode =
-                                        crate::mermaid::MermaidZoomMode::Fit;
-                                }
-                                '+' | '=' => {
-                                    let cur = match self.mermaid_cache.viewer.zoom_mode {
-                                        crate::mermaid::MermaidZoomMode::Custom(z) => z,
-                                        _ => 1.0,
-                                    };
-                                    self.mermaid_cache.viewer.zoom_mode =
-                                        crate::mermaid::MermaidZoomMode::Custom(
-                                            (cur + 0.25).clamp(0.25, 4.0),
-                                        );
-                                }
-                                '-' => {
-                                    let cur = match self.mermaid_cache.viewer.zoom_mode {
-                                        crate::mermaid::MermaidZoomMode::Custom(z) => z,
-                                        _ => 1.0,
-                                    };
-                                    self.mermaid_cache.viewer.zoom_mode =
-                                        crate::mermaid::MermaidZoomMode::Custom(
-                                            (cur - 0.25).clamp(0.25, 4.0),
-                                        );
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
+            self.handle_mermaid_viewer_events(events);
             return;
         }
 
@@ -418,26 +323,30 @@ impl ViviviGuiApp {
             }
             return;
         }
-        let ime_was_active_at_frame_start = !self.ime_preedit.is_empty();
-        let is_text_widget_modal = self.core.show_cmd_exec_dialog
-            || self.settings_dialog.is_open
-            || (self.core.show_preview && self.egui_wants_keyboard);
-        let has_copy_event = events.iter().any(|e| matches!(e, Event::Copy));
-        let has_paste_event = events.iter().any(|e| matches!(e, Event::Paste(_)));
-        let has_visual_cut =
-            self.core.mode().is_visual() && events.iter().any(|e| matches!(e, Event::Cut));
-        let has_ctrl_v_key = events.iter().any(|e| {
-            matches!(
-                e,
-                Event::Key {
-                    key: Key::V,
-                    pressed: true,
-                    modifiers,
-                    ..
-                } if modifiers.ctrl && !modifiers.shift && !modifiers.alt
-            )
-        });
-        let mut ime_committed_this_frame = false;
+
+        let mut flags = EventDispatchFlags {
+            is_modal_active,
+            is_text_widget_modal: self.core.show_cmd_exec_dialog
+                || self.settings_dialog.is_open
+                || (self.core.show_preview && self.egui_wants_keyboard),
+            ime_was_active_at_frame_start: !self.ime_preedit.is_empty(),
+            ime_committed_this_frame: false,
+            has_copy_event: events.iter().any(|e| matches!(e, Event::Copy)),
+            has_paste_event: events.iter().any(|e| matches!(e, Event::Paste(_))),
+            has_visual_cut: self.core.mode().is_visual()
+                && events.iter().any(|e| matches!(e, Event::Cut)),
+            has_ctrl_v_key: events.iter().any(|e| {
+                matches!(
+                    e,
+                    Event::Key {
+                        key: Key::V,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if modifiers.ctrl && !modifiers.shift && !modifiers.alt
+                )
+            }),
+        };
 
         for event in events {
             match event {
@@ -449,170 +358,34 @@ impl ViviviGuiApp {
 
                 // 1. 日本語 IME イベントの処理
                 #[allow(deprecated)]
-                Event::Ime(ime_event) => match ime_event {
-                    ImeEvent::Enabled => {
-                        self.ime_enabled = true;
-                    }
-                    ImeEvent::Preedit { text, .. } => {
-                        if text != "\n" && text != "\r" {
-                            self.ime_enabled = true;
-                            self.ime_preedit = text.clone();
-                        }
-                    }
-                    ImeEvent::Commit(text) => {
-                        self.ime_preedit.clear();
-                        self.ime_enabled = false;
-                        ime_committed_this_frame = true;
-                        if is_modal_active {
-                            continue;
-                        }
-                        for ch in text.chars() {
-                            if ch != '\r' && ch != '\n' {
-                                self.dispatch_key_with_particles(AppKeyEvent::char(ch));
-                            }
-                        }
-                    }
-                    ImeEvent::Disabled => {
-                        self.ime_preedit.clear();
-                        self.ime_enabled = false;
-                    }
-                    ImeEvent::DeleteSurrounding { .. } => {}
-                },
+                Event::Ime(ime_event) => {
+                    self.handle_ime_event(
+                        ime_event,
+                        flags.is_modal_active,
+                        &mut flags.ime_committed_this_frame,
+                    );
+                }
 
                 // 2. 確定テキスト入力イベント（通常キー打鍵）
                 Event::Text(text) => {
-                    // IME 確定直後の同一フレーム、IME 変換中、または Ctrl/Alt 押下時は Text イベントを無視
-                    let is_ctrl_or_alt = current_modifiers.ctrl
-                        || current_modifiers.alt
-                        || current_modifiers.command;
-                    if ime_committed_this_frame || !self.ime_preedit.is_empty() || is_ctrl_or_alt {
-                        continue;
-                    }
-
-                    // モーダル表示中はモーダル操作キーのみを転送し本文への入力をブロック
-                    if is_modal_active {
-                        if !is_text_widget_modal && self.is_any_modal_open() {
-                            for ch in text.chars() {
-                                if !self.is_any_modal_open() {
-                                    break;
-                                }
-                                if matches!(
-                                    ch,
-                                    'q' | 'Q'
-                                        | 'j'
-                                        | 'J'
-                                        | 'k'
-                                        | 'K'
-                                        | 'p'
-                                        | 'P'
-                                        | 'f'
-                                        | 'd'
-                                        | 'D'
-                                        | 'u'
-                                        | 'U'
-                                        | ' '
-                                        | 'g'
-                                        | 'G'
-                                        | 'm'
-                                        | 'M'
-                                        | 'h'
-                                        | 'l'
-                                        | 'c'
-                                        | 'x'
-                                        | 'y'
-                                        | 'Y'
-                                        | 'n'
-                                        | 'N'
-                                        | '['
-                                        | ']'
-                                        | '-'
-                                        | '+'
-                                        | '='
-                                ) {
-                                    self.core.handle_key(AppKeyEvent::char(ch));
-                                }
-                            }
-                        }
-
-                        continue;
-                    }
-
-                    let shift_mod = if current_modifiers.shift {
-                        KeyModifiers::SHIFT
-                    } else {
-                        KeyModifiers::NONE
-                    };
-
-                    for ch in text.chars() {
-                        if ch != '\r' && ch != '\n' && ch != '\t' && !ch.is_control() {
-                            let mods = if ch.is_ascii_alphabetic() {
-                                shift_mod
-                            } else {
-                                KeyModifiers::NONE
-                            };
-                            self.dispatch_key_with_particles(AppKeyEvent::new(
-                                KeyCode::Char(ch),
-                                mods,
-                            ));
-                        }
-                    }
+                    self.handle_text_event(text, current_modifiers, &flags);
                 }
 
                 // 3. コピー・切り取り・ペースト（Ctrl+C / Ctrl+X / Ctrl+V 等）イベント
                 Event::Copy => {
-                    if !is_modal_active {
+                    if !flags.is_modal_active {
                         self.copy_selection_to_clipboard();
                     }
                 }
 
                 Event::Cut => {
-                    if !is_modal_active {
+                    if !flags.is_modal_active {
                         self.cut_selection_to_clipboard();
                     }
                 }
 
                 Event::Paste(text) => {
-                    if is_modal_active {
-                        continue;
-                    }
-
-                    let is_windows_preset = self
-                        .core
-                        .config
-                        .keymap
-                        .preset
-                        .eq_ignore_ascii_case("windows");
-                    let is_vi_nav_mode = matches!(
-                        self.core.mode(),
-                        ViMode::Normal | ViMode::Visual | ViMode::VisualLine | ViMode::VisualBlock
-                    ) && !self.core.is_migemo_search;
-
-                    if !is_windows_preset && is_vi_nav_mode {
-                        // 実機 Ctrl+V 打鍵時は同一フレームに Event::Key(Ctrl+V) も届くため、
-                        // 二重発火（VisualBlock に入って即解除される現象）を防ぐ。
-                        if !has_ctrl_v_key && self.core.mode() == ViMode::Normal {
-                            self.dispatch_key_with_particles(AppKeyEvent::new(
-                                KeyCode::Char('v'),
-                                KeyModifiers::CONTROL,
-                            ));
-                        }
-                    } else if is_vi_nav_mode {
-                        // Normal/Visual 系モードでの貼り付け（Windows プリセット Ctrl+V 等）は
-                        // Vi コマンド暴走を防ぎ、Read-Only 保護付きで安全にテキスト挿入する
-                        let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
-                        self.core.insert_text_at_cursor(&normalized);
-                    } else {
-                        for ch in text.chars() {
-                            if ch == '\n' {
-                                self.dispatch_key_with_particles(AppKeyEvent::new(
-                                    KeyCode::Enter,
-                                    KeyModifiers::NONE,
-                                ));
-                            } else if ch != '\r' {
-                                self.dispatch_key_with_particles(AppKeyEvent::char(ch));
-                            }
-                        }
-                    }
+                    self.handle_paste_event(text, flags.is_modal_active, flags.has_ctrl_v_key);
                 }
 
                 // 4. 物理・論理キー押下イベント（特殊キーおよび Ctrl/Alt ショートカット）
@@ -622,221 +395,12 @@ impl ViviviGuiApp {
                     modifiers,
                     ..
                 } => {
-                    // 同一フレーム内で IME 確定直後の Enter による誤改行を防止
-                    if ime_committed_this_frame && *key == Key::Enter {
-                        continue;
-                    }
-
-                    // IME 未確定文字列の変換中は、OS 側の IME 操作と競合する編集キーを無視
-                    if !self.ime_preedit.is_empty()
-                        && matches!(
-                            key,
-                            Key::Backspace
-                                | Key::Enter
-                                | Key::Escape
-                                | Key::Space
-                                | Key::ArrowLeft
-                                | Key::ArrowRight
-                                | Key::ArrowUp
-                                | Key::ArrowDown
-                                | Key::Tab
-                                | Key::Delete
-                                | Key::Home
-                                | Key::End
-                                | Key::PageUp
-                                | Key::PageDown
-                                | Key::F6
-                                | Key::F7
-                                | Key::F8
-                                | Key::F9
-                                | Key::F10
-                        )
-                    {
-                        continue;
-                    }
-
-                    // Ctrl+, (Preferences 設定ダイアログの表示トグル; Insertモードでは Zen-Coding 展開を優先)
-                    if modifiers.ctrl
-                        && !modifiers.shift
-                        && !modifiers.alt
-                        && *key == Key::Comma
-                        && (self.settings_dialog.is_open
-                            || (!is_modal_active && self.core.mode() != ViMode::Insert))
-                    {
-                        if self.settings_dialog.is_open {
-                            self.settings_dialog.close();
-                        } else {
-                            self.core.sync_runtime_to_config();
-                            self.settings_dialog.open(&self.core.config);
-                        }
-                        continue;
-                    }
-
-                    // Ctrl+Shift+S (名前を付けて保存ダイアログを開く; モーダル中は遮断)
-                    if modifiers.ctrl
-                        && modifiers.shift
-                        && !modifiers.alt
-                        && *key == Key::S
-                        && !is_modal_active
-                    {
-                        self.open_save_as_dialog();
-                        continue;
-                    }
-
-                    // Ctrl+Shift+F (Grep 検索タブを開く; モーダル中は遮断)
-                    if modifiers.ctrl
-                        && modifiers.shift
-                        && !modifiers.alt
-                        && *key == Key::F
-                        && !is_modal_active
-                    {
-                        self.open_grep_search();
-                        continue;
-                    }
-
-                    // F11 (Zen モードの切り替え; モーダル中は遮断)
-                    if !modifiers.ctrl
-                        && !modifiers.shift
-                        && !modifiers.alt
-                        && *key == Key::F11
-                        && !is_modal_active
-                    {
-                        self.toggle_zen_mode();
-                        continue;
-                    }
-
-                    // Ctrl+E (サイドバー・ファイルエクスプローラーの表示トグル; モーダル中は遮断)
-                    if modifiers.ctrl
-                        && !modifiers.shift
-                        && !modifiers.alt
-                        && *key == Key::E
-                        && !is_modal_active
-                    {
-                        self.sidebar_open = !self.sidebar_open;
-                        continue;
-                    }
-
-                    // 同一フレームに Event::Cut があるビジュアル選択切り取りでは Ctrl+X の二重発火を防止
-                    if modifiers.ctrl
-                        && !modifiers.shift
-                        && !modifiers.alt
-                        && *key == Key::X
-                        && has_visual_cut
-                    {
-                        continue;
-                    }
-
-                    // GUI 版では Ctrl+C でアプリを終了させず、選択テキストのコピーのみを実行する
-                    // （同一フレームに Event::Copy がある場合は二重発火を防止）
-                    if modifiers.ctrl && !modifiers.shift && !modifiers.alt && *key == Key::C {
-                        if !is_modal_active && !has_copy_event {
-                            self.copy_selection_to_clipboard();
-                        }
-                        continue;
-                    }
-
-                    // 同一フレームに Event::Paste がある貼り付けモードでは、Ctrl+V の二重貼り付けを防止
-                    if modifiers.ctrl
-                        && !modifiers.shift
-                        && !modifiers.alt
-                        && *key == Key::V
-                        && has_paste_event
-                    {
-                        let is_windows_preset = self
-                            .core
-                            .config
-                            .keymap
-                            .preset
-                            .eq_ignore_ascii_case("windows");
-                        let is_vi_nav_mode = matches!(
-                            self.core.mode(),
-                            ViMode::Normal
-                                | ViMode::Visual
-                                | ViMode::VisualLine
-                                | ViMode::VisualBlock
-                        ) && !self.core.is_migemo_search;
-                        if is_windows_preset || !is_vi_nav_mode {
-                            continue;
-                        }
-                    }
-
-                    if let Some(app_key) = egui_key_to_app_key(*key, *modifiers) {
-                        if is_modal_active {
-                            if !self.is_any_modal_open() {
-                                continue;
-                            }
-                            if app_key.code == KeyCode::Esc {
-                                if self.core.show_filer && self.core.filer_confirm_delete {
-                                    self.core.filer_confirm_delete = false;
-                                    self.core.status_message =
-                                        Some("削除をキャンセルしました".to_string());
-                                } else if !(is_text_widget_modal
-                                    && (!self.ime_preedit.is_empty()
-                                        || ime_was_active_at_frame_start))
-                                {
-                                    self.close_all_modals();
-                                }
-                            } else if !is_text_widget_modal
-                                && (matches!(
-                                    app_key.code,
-                                    KeyCode::Enter
-                                        | KeyCode::Up
-                                        | KeyCode::Down
-                                        | KeyCode::Left
-                                        | KeyCode::Right
-                                        | KeyCode::Backspace
-                                        | KeyCode::Delete
-                                        | KeyCode::PageUp
-                                        | KeyCode::PageDown
-                                        | KeyCode::Home
-                                        | KeyCode::End
-                                        | KeyCode::Tab
-                                        | KeyCode::F(1)
-                                        | KeyCode::F(6)
-                                        | KeyCode::F(7)
-                                        | KeyCode::Char('q')
-                                ) || (app_key.modifiers.contains(KeyModifiers::CONTROL)
-                                    && matches!(
-                                        app_key.code,
-                                        KeyCode::Char('f' | 'b' | 'd' | 'u')
-                                    )))
-                            {
-                                self.core.handle_key(app_key);
-                            }
-                        } else {
-                            self.dispatch_key_with_particles(app_key);
-                        }
-                    }
+                    self.handle_key_event(*key, *modifiers, &flags);
                 }
 
                 // 5. マウスホイールによるスクロール
                 Event::MouseWheel { delta, .. } if handle_wheel => {
-                    // モーダルウィンドウ（ヘルプ・設定・プレビュー・履歴・ファイラー等）表示中、
-                    // またはツールウィンドウ表示中はエディタ本文へのホイールスクロール突き抜けを完全に遮断
-                    if is_modal_active
-                        || self.core.lsp_hover_text.is_some()
-                        || self.core.lsp_show_diagnostics_panel
-                    {
-                        continue;
-                    }
-
-                    let view_height = ((self
-                        .core
-                        .window_rects
-                        .iter()
-                        .find(|(idx, _)| *idx == self.core.active_window)
-                        .map(|(_, r)| r.height)
-                        .unwrap_or(24) as f32
-                        - 12.0)
-                        / if self.line_height.is_finite() {
-                            self.line_height.max(1.0)
-                        } else {
-                            18.0
-                        })
-                    .floor()
-                    .max(1.0) as usize;
-
-                    self.apply_editor_mouse_wheel(delta.y, self.core.active_window, view_height);
+                    self.handle_mouse_wheel_event(delta.y, flags.is_modal_active);
                 }
 
                 _ => {}

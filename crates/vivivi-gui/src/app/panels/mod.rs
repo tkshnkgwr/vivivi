@@ -5,6 +5,8 @@ pub(crate) mod icon_renderer;
 mod menu_dropdown;
 mod sidebar;
 mod sidebar_git;
+mod sidebar_outline;
+mod sidebar_search;
 mod top_bar;
 pub(crate) mod ui_icons;
 pub mod zen;
