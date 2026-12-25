@@ -289,8 +289,9 @@ impl ViviviGuiApp {
                                         super::ui_icons::UiIcon::Minimap {
                                             active: self.minimap_open,
                                         },
-                                        "Minimap",
+                                        "",
                                     )
+                                    .on_hover_text("ミニマップ表示切替")
                                     .clicked()
                                     {
                                         self.minimap_open = !self.minimap_open;
@@ -304,8 +305,9 @@ impl ViviviGuiApp {
                                         super::ui_icons::UiIcon::Sidebar {
                                             active: self.sidebar_open,
                                         },
-                                        "Sidebar",
+                                        "",
                                     )
+                                    .on_hover_text("サイドバー表示切替")
                                     .clicked()
                                     {
                                         self.sidebar_open = !self.sidebar_open;
@@ -560,9 +562,15 @@ impl ViviviGuiApp {
             )
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
+                    super::ui_icons::ui_icon(
+                        ui,
+                        super::ui_icons::UiIcon::AlertTriangle,
+                        14.0,
+                        banner_fg,
+                    );
                     ui.label(
                         egui::RichText::new(
-                            "⚠ このファイルは外部で変更されています（未保存の編集があります）",
+                            "このファイルは外部で変更されています（未保存の編集があります）",
                         )
                         .color(banner_fg)
                         .strong()

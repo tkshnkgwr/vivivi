@@ -65,6 +65,7 @@ impl ViviviGuiApp {
                             expanded: None,
                             reserve_chevron_space: false,
                             icon,
+                            ui_icon: None,
                             file_icon: None,
                             label: &symbol_label,
                             text_color: pal.fg_text,

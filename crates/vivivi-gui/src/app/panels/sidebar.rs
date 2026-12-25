@@ -16,6 +16,8 @@ pub(super) struct SidebarTreeRowSpec<'a> {
     pub(super) reserve_chevron_space: bool,
     /// 絵文字・記号アイコン文字列
     pub(super) icon: &'a str,
+    /// 単色線画アイコン種別（`file_icon` が `None` のときに優先描画）
+    pub(super) ui_icon: Option<super::ui_icons::UiIcon>,
     /// ベクターファイルアイコン種別とテーマ
     pub(super) file_icon: Option<(
         super::icon_renderer::FileIconKind,
@@ -121,7 +123,7 @@ pub(super) fn render_sidebar_tree_row(
         x += CHEVRON_SLOT;
     }
 
-    // アイコン描画（ベクターテーマまたは絵文字／記号テキスト）
+    // アイコン描画（ベクターテーマまたは単色線画アイコンまたは絵文字／記号テキスト）
     if let Some((kind, theme)) = spec.file_icon {
         let icon_rect =
             egui::Rect::from_center_size(egui::Pos2::new(x + 8.0, cy), Vec2::new(15.0, 15.0));
@@ -133,6 +135,11 @@ pub(super) fn render_sidebar_tree_row(
             pal,
             (!spec.icon.is_empty()).then_some(spec.icon),
         );
+        x += 20.0;
+    } else if let Some(ui_icon) = spec.ui_icon {
+        let icon_rect =
+            egui::Rect::from_center_size(egui::Pos2::new(x + 7.5, cy), Vec2::new(13.0, 13.0));
+        super::ui_icons::paint_ui_icon(&painter, icon_rect, ui_icon, spec.icon_color);
         x += 20.0;
     } else if !spec.icon.is_empty() {
         let icon_galley = painter.layout_no_wrap(
@@ -225,11 +232,18 @@ fn attach_file_context_menu(
     can_stage: bool,
 ) {
     row_resp.context_menu(|ui| {
-        if ui.button("📑 新しいタブで開く").clicked() {
+        if super::ui_icons::ui_icon_button(
+            ui,
+            super::ui_icons::UiIcon::ExternalLink,
+            "新しいタブで開く",
+        )
+        .clicked()
+        {
             *file_to_open_in_new_tab = Some(path.to_path_buf());
             ui.close();
         }
-        if ui.button("📄 開く").clicked() {
+        if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::FileText, "開く").clicked()
+        {
             *file_to_open = Some(path.to_path_buf());
             ui.close();
         }
@@ -256,7 +270,13 @@ fn attach_folder_context_menu(
     dir_to_navigate: &mut Option<PathBuf>,
 ) {
     row_resp.context_menu(|ui| {
-        if ui.button("📂 フォルダを開く（ルートに設定）").clicked() {
+        if super::ui_icons::ui_icon_button(
+            ui,
+            super::ui_icons::UiIcon::Folder,
+            "フォルダを開く（ルートに設定）",
+        )
+        .clicked()
+        {
             *dir_to_navigate = Some(path.to_path_buf());
             ui.close();
         }
@@ -448,11 +468,20 @@ impl ViviviGuiApp {
             }
             crate::app::async_tree::ScanStatus::Scanning { .. } => {}
             crate::app::async_tree::ScanStatus::Timeout => {
-                ui.label(
-                    egui::RichText::new("⚠️ 読込タイムアウト (2.0s)")
-                        .color(pal.accent_yellow)
-                        .size(11.0),
-                );
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    super::ui_icons::ui_icon(
+                        ui,
+                        super::ui_icons::UiIcon::AlertTriangle,
+                        12.0,
+                        pal.accent_yellow,
+                    );
+                    ui.label(
+                        egui::RichText::new("読込タイムアウト (2.0s)")
+                            .color(pal.accent_yellow)
+                            .size(11.0),
+                    );
+                });
                 ui.label(
                     egui::RichText::new("クラウド/SMB共有が遅延しています")
                         .color(pal.fg_dimmed)
@@ -466,11 +495,16 @@ impl ViviviGuiApp {
                 ui.add_space(4.0);
             }
             crate::app::async_tree::ScanStatus::Error(err) => {
-                ui.label(
-                    egui::RichText::new(format!("⚠️ {err}"))
-                        .color(pal.accent_red)
-                        .size(11.0),
-                );
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    super::ui_icons::ui_icon(
+                        ui,
+                        super::ui_icons::UiIcon::AlertTriangle,
+                        12.0,
+                        pal.accent_red,
+                    );
+                    ui.label(egui::RichText::new(err).color(pal.accent_red).size(11.0));
+                });
                 if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Sync, "再試行")
                     .clicked()
                 {
@@ -494,26 +528,36 @@ impl ViviviGuiApp {
         let icon_theme = self.core.config.appearance.gui.icon_theme;
         let show_file_count = self.core.config.appearance.gui.show_tree_file_count;
         for row in visible_rows {
-            let icon = if row.is_dir {
-                if row.is_expanded { "📂" } else { "📁" }
+            let (icon, ui_icon, file_icon) = if row.is_dir {
+                (
+                    if row.is_expanded { "📂" } else { "📁" },
+                    None,
+                    Some((
+                        super::icon_renderer::classify_file_icon(
+                            &row.path,
+                            row.is_dir,
+                            row.is_expanded,
+                        ),
+                        icon_theme,
+                    )),
+                )
             } else if row.is_cloud_placeholder {
-                "☁"
+                ("", Some(super::ui_icons::UiIcon::Cloud), None)
             } else if row.is_symlink {
-                "🔗"
+                ("", Some(super::ui_icons::UiIcon::Link), None)
             } else {
-                super::file_icon_for_path(&row.path)
-            };
-            let file_icon = if row.is_cloud_placeholder || row.is_symlink {
-                None
-            } else {
-                Some((
-                    super::icon_renderer::classify_file_icon(
-                        &row.path,
-                        row.is_dir,
-                        row.is_expanded,
-                    ),
-                    icon_theme,
-                ))
+                (
+                    super::file_icon_for_path(&row.path),
+                    None,
+                    Some((
+                        super::icon_renderer::classify_file_icon(
+                            &row.path,
+                            row.is_dir,
+                            row.is_expanded,
+                        ),
+                        icon_theme,
+                    )),
+                )
             };
             let label = if row.is_loading {
                 format!("{} (読込中...)", row.name)
@@ -542,6 +586,7 @@ impl ViviviGuiApp {
                             expanded: row.is_dir.then_some(row.is_expanded),
                             reserve_chevron_space: true,
                             icon,
+                            ui_icon,
                             file_icon,
                             label: &label,
                             text_color: row_text_color,
@@ -614,6 +659,7 @@ impl ViviviGuiApp {
                             expanded: is_dir.then_some(false),
                             reserve_chevron_space: true,
                             icon,
+                            ui_icon: None,
                             file_icon,
                             label: name,
                             text_color: row_text_color,
@@ -663,11 +709,15 @@ impl ViviviGuiApp {
             .and_then(|n| n.to_str())
             .unwrap_or("workspace");
 
-        ui.label(
-            egui::RichText::new(format!("📂 {}", current_dir_name))
-                .strong()
-                .color(pal.fg_text),
-        );
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 5.0;
+            super::ui_icons::ui_icon(ui, super::ui_icons::UiIcon::Folder, 14.0, pal.accent_blue);
+            ui.label(
+                egui::RichText::new(current_dir_name)
+                    .strong()
+                    .color(pal.fg_text),
+            );
+        });
 
         let mut actions = FilesTabActions::default();
         let in_git_repo = self.core.git_snapshot.is_some();
@@ -685,7 +735,8 @@ impl ViviviGuiApp {
                         depth: 0,
                         expanded: None,
                         reserve_chevron_space: false,
-                        icon: "⬆",
+                        icon: "",
+                        ui_icon: Some(super::ui_icons::UiIcon::ArrowUp),
                         file_icon: None,
                         label: "..",
                         text_color: pal.accent_blue,

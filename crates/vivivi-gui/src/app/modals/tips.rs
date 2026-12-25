@@ -53,12 +53,21 @@ impl ViviviGuiApp {
                         });
                     if !tip.shortcut.is_empty() {
                         ui.add_space(6.0);
-                        ui.label(
-                            egui::RichText::new(format!("⌨ {}", tip.shortcut))
-                                .color(pal.fg_dimmed)
-                                .monospace()
-                                .size(11.5),
-                        );
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            super::super::panels::ui_icons::ui_icon(
+                                ui,
+                                super::super::panels::ui_icons::UiIcon::Keyboard,
+                                13.0,
+                                pal.fg_dimmed,
+                            );
+                            ui.label(
+                                egui::RichText::new(tip.shortcut)
+                                    .color(pal.fg_dimmed)
+                                    .monospace()
+                                    .size(11.5),
+                            );
+                        });
                     }
                 });
 

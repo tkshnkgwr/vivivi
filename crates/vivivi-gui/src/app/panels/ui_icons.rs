@@ -71,6 +71,83 @@ pub(crate) enum UiIcon {
     Printer,
     /// クリップボード（貼り付け）
     Clipboard,
+    /// 上向き矢印（新バージョン利用可能・親ディレクトリ）
+    ArrowUp,
+    /// 下向き矢印＋トレイ（ダウンロード）
+    Download,
+    /// 右向き三角＋縦棒（スキップ）
+    SkipForward,
+    /// 横棒マイナス（アンステージング等）
+    Minus,
+    /// 箱・立方体（アーカイブ）
+    Package,
+    /// 五芒星アウトライン（お気に入り）
+    Star,
+    /// 左右対向矢印（左右入替）
+    SwapHorizontal,
+    /// 四隅コーナー（原寸 100%）
+    Maximize,
+    /// 簡易ノード図（Mermaid 見出し）
+    Diagram,
+    /// 雲アウトライン（クラウドプレースホルダ）
+    Cloud,
+    /// 鎖リンク（シンボリックリンク）
+    Link,
+    /// 重なる 2 枚の文書（コピー）
+    Copy,
+    /// ハサミ（切り取り）
+    Scissors,
+    /// 枠＋内部ライン（すべて選択）
+    SelectAll,
+    /// 右向き三角（再生）
+    Play,
+    /// 縦棒 2 本（一時停止）
+    Pause,
+    /// 電球（操作ヒント・ガイド）
+    Lightbulb,
+    /// 十字星・キラキラ（準備完了・Zen 開始）
+    Sparkles,
+}
+
+/// ステータスバー先頭アイコンの配色トーン。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StatusIconTone {
+    /// 情報・進行中（シアン系）
+    Info,
+    /// 成功・完了（グリーン系）
+    Success,
+    /// 警告・注意（イエロー系）
+    Warning,
+    /// 危険・保護（レッド系）
+    Danger,
+}
+
+/// ステータスメッセージ先頭の絵文字プレフィックスを単色線画アイコン種別と本文に分離します。
+pub(crate) fn split_status_message_icon(msg: &str) -> (Option<(UiIcon, StatusIconTone)>, &str) {
+    const PREFIXES: &[(&str, UiIcon, StatusIconTone)] = &[
+        ("🔄 ", UiIcon::Sync, StatusIconTone::Info),
+        ("✓ ", UiIcon::CheckCircle, StatusIconTone::Success),
+        ("⬆ ", UiIcon::ArrowUp, StatusIconTone::Info),
+        ("✨ ", UiIcon::Sparkles, StatusIconTone::Success),
+        ("⚠️ ", UiIcon::AlertTriangle, StatusIconTone::Warning),
+        ("⚠ ", UiIcon::AlertTriangle, StatusIconTone::Warning),
+        ("🔒 ", UiIcon::Lock, StatusIconTone::Danger),
+        ("📦 ", UiIcon::Package, StatusIconTone::Info),
+        ("📁 ", UiIcon::Folder, StatusIconTone::Info),
+        ("🌐 ", UiIcon::ExternalLink, StatusIconTone::Info),
+        ("🔀 ", UiIcon::GitBranch, StatusIconTone::Info),
+        ("➕ ", UiIcon::Plus, StatusIconTone::Success),
+        ("➖ ", UiIcon::Minus, StatusIconTone::Warning),
+        ("🍅 ", UiIcon::Stopwatch, StatusIconTone::Info),
+        ("🧘 ", UiIcon::Sparkles, StatusIconTone::Info),
+        ("🎧 ", UiIcon::VolumeOn, StatusIconTone::Info),
+    ];
+    for &(prefix, icon, tone) in PREFIXES {
+        if let Some(rest) = msg.strip_prefix(prefix) {
+            return (Some((icon, tone)), rest);
+        }
+    }
+    (None, msg)
 }
 
 /// 指定矩形内に単色線画アイコンを描画します。
@@ -523,6 +600,202 @@ pub(crate) fn paint_ui_icon(painter: &egui::Painter, rect: Rect, icon: UiIcon, c
             painter.line_segment([p(-0.34, 0.02), p(0.34, 0.02)], stroke);
             painter.line_segment([p(-0.34, 0.38), p(0.20, 0.38)], stroke);
         }
+        UiIcon::ArrowUp => {
+            painter.line_segment([p(0.0, 0.78), p(0.0, -0.74)], stroke);
+            let head = vec![p(-0.56, -0.20), p(0.0, -0.78), p(0.56, -0.20)];
+            painter.add(egui::Shape::line(head, stroke));
+        }
+        UiIcon::Download => {
+            painter.line_segment([p(0.0, -0.82), p(0.0, 0.32)], stroke);
+            let head = vec![p(-0.46, -0.14), p(0.0, 0.34), p(0.46, -0.14)];
+            painter.add(egui::Shape::line(head, stroke));
+            let tray = vec![p(-0.80, 0.36), p(-0.80, 0.78), p(0.80, 0.78), p(0.80, 0.36)];
+            painter.add(egui::Shape::line(tray, stroke));
+        }
+        UiIcon::SkipForward => {
+            let tri = vec![
+                p(-0.74, -0.66),
+                p(0.26, 0.0),
+                p(-0.74, 0.66),
+                p(-0.74, -0.66),
+            ];
+            painter.add(egui::Shape::line(tri, stroke));
+            painter.line_segment([p(0.58, -0.66), p(0.58, 0.66)], stroke);
+        }
+        UiIcon::Minus => {
+            painter.line_segment([p(-0.68, 0.0), p(0.68, 0.0)], stroke);
+        }
+        UiIcon::Package => {
+            let hex = vec![
+                p(0.0, -0.86),
+                p(0.78, -0.44),
+                p(0.78, 0.44),
+                p(0.0, 0.86),
+                p(-0.78, 0.44),
+                p(-0.78, -0.44),
+                p(0.0, -0.86),
+            ];
+            painter.add(egui::Shape::line(hex, stroke));
+            painter.line_segment([p(-0.78, -0.44), p(0.0, 0.0)], stroke);
+            painter.line_segment([p(0.78, -0.44), p(0.0, 0.0)], stroke);
+            painter.line_segment([p(0.0, 0.0), p(0.0, 0.86)], stroke);
+        }
+        UiIcon::Star => {
+            let mut pts = Vec::with_capacity(11);
+            for i in 0..=10 {
+                let rad = if i % 2 == 0 { 0.88 } else { 0.38 };
+                let ang = -std::f32::consts::FRAC_PI_2 + (i as f32) * std::f32::consts::PI / 5.0;
+                let (sn, cs) = ang.sin_cos();
+                pts.push(p(cs * rad, sn * rad));
+            }
+            painter.add(egui::Shape::line(pts, stroke));
+        }
+        UiIcon::SwapHorizontal => {
+            painter.line_segment([p(-0.78, -0.34), p(0.78, -0.34)], stroke);
+            let top_head = vec![p(0.38, -0.72), p(0.78, -0.34), p(0.38, 0.04)];
+            painter.add(egui::Shape::line(top_head, stroke));
+            painter.line_segment([p(0.78, 0.36), p(-0.78, 0.36)], stroke);
+            let bot_head = vec![p(-0.38, -0.02), p(-0.78, 0.36), p(-0.38, 0.74)];
+            painter.add(egui::Shape::line(bot_head, stroke));
+        }
+        UiIcon::Maximize => {
+            let tl = vec![p(-0.80, -0.34), p(-0.80, -0.80), p(-0.34, -0.80)];
+            let tr = vec![p(0.34, -0.80), p(0.80, -0.80), p(0.80, -0.34)];
+            let br = vec![p(0.80, 0.34), p(0.80, 0.80), p(0.34, 0.80)];
+            let bl = vec![p(-0.34, 0.80), p(-0.80, 0.80), p(-0.80, 0.34)];
+            painter.add(egui::Shape::line(tl, stroke));
+            painter.add(egui::Shape::line(tr, stroke));
+            painter.add(egui::Shape::line(br, stroke));
+            painter.add(egui::Shape::line(bl, stroke));
+        }
+        UiIcon::Diagram => {
+            let top = Rect::from_min_max(p(-0.34, -0.82), p(0.34, -0.30));
+            let bl = Rect::from_min_max(p(-0.84, 0.30), p(-0.16, 0.82));
+            let br = Rect::from_min_max(p(0.16, 0.30), p(0.84, 0.82));
+            painter.rect_stroke(top, CornerRadius::same(1), stroke, egui::StrokeKind::Inside);
+            painter.rect_stroke(bl, CornerRadius::same(1), stroke, egui::StrokeKind::Inside);
+            painter.rect_stroke(br, CornerRadius::same(1), stroke, egui::StrokeKind::Inside);
+            painter.line_segment([p(0.0, -0.30), p(0.0, 0.0)], stroke);
+            painter.line_segment([p(-0.50, 0.0), p(0.50, 0.0)], stroke);
+            painter.line_segment([p(-0.50, 0.0), p(-0.50, 0.30)], stroke);
+            painter.line_segment([p(0.50, 0.0), p(0.50, 0.30)], stroke);
+        }
+        UiIcon::Cloud => {
+            let pts = vec![
+                p(-0.54, 0.56),
+                p(0.58, 0.56),
+                p(0.82, 0.42),
+                p(0.86, 0.12),
+                p(0.68, -0.10),
+                p(0.42, -0.12),
+                p(0.32, -0.44),
+                p(0.04, -0.62),
+                p(-0.28, -0.56),
+                p(-0.46, -0.28),
+                p(-0.74, -0.16),
+                p(-0.86, 0.14),
+                p(-0.76, 0.44),
+                p(-0.54, 0.56),
+            ];
+            painter.add(egui::Shape::line(pts, stroke));
+        }
+        UiIcon::Link => {
+            let left = Rect::from_min_max(p(-0.88, -0.26), p(0.06, 0.38));
+            let right = Rect::from_min_max(p(-0.06, -0.38), p(0.88, 0.26));
+            painter.rect_stroke(
+                left,
+                CornerRadius::same(4),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            painter.rect_stroke(
+                right,
+                CornerRadius::same(4),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+        }
+        UiIcon::Copy => {
+            let front = Rect::from_min_max(p(-0.28, -0.32), p(0.76, 0.84));
+            painter.rect_stroke(
+                front,
+                CornerRadius::same(1),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            let back = vec![
+                p(0.28, -0.32),
+                p(0.28, -0.82),
+                p(-0.74, -0.82),
+                p(-0.74, 0.32),
+                p(-0.28, 0.32),
+            ];
+            painter.add(egui::Shape::line(back, stroke));
+        }
+        UiIcon::Scissors => {
+            painter.circle_stroke(p(-0.54, -0.48), r * 0.28, stroke);
+            painter.circle_stroke(p(-0.54, 0.48), r * 0.28, stroke);
+            painter.line_segment([p(-0.30, -0.32), p(0.82, 0.52)], stroke);
+            painter.line_segment([p(-0.30, 0.32), p(0.82, -0.52)], stroke);
+        }
+        UiIcon::SelectAll => {
+            let outer = Rect::from_min_max(p(-0.82, -0.82), p(0.82, 0.82));
+            painter.rect_stroke(
+                outer,
+                CornerRadius::same(2),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            painter.line_segment([p(-0.46, -0.36), p(0.46, -0.36)], stroke);
+            painter.line_segment([p(-0.46, 0.0), p(0.46, 0.0)], stroke);
+            painter.line_segment([p(-0.46, 0.36), p(0.24, 0.36)], stroke);
+        }
+        UiIcon::Play => {
+            let tri = vec![
+                p(-0.52, -0.70),
+                p(0.68, 0.0),
+                p(-0.52, 0.70),
+                p(-0.52, -0.70),
+            ];
+            painter.add(egui::Shape::line(tri, stroke));
+        }
+        UiIcon::Pause => {
+            painter.line_segment([p(-0.38, -0.68), p(-0.38, 0.68)], stroke);
+            painter.line_segment([p(0.38, -0.68), p(0.38, 0.68)], stroke);
+        }
+        UiIcon::Lightbulb => {
+            let bulb = vec![
+                p(-0.28, 0.36),
+                p(-0.56, 0.06),
+                p(-0.60, -0.32),
+                p(-0.38, -0.70),
+                p(0.0, -0.84),
+                p(0.38, -0.70),
+                p(0.60, -0.32),
+                p(0.56, 0.06),
+                p(0.28, 0.36),
+                p(-0.28, 0.36),
+            ];
+            painter.add(egui::Shape::line(bulb, stroke));
+            painter.line_segment([p(-0.24, 0.60), p(0.24, 0.60)], stroke);
+            painter.line_segment([p(-0.16, 0.82), p(0.16, 0.82)], stroke);
+        }
+        UiIcon::Sparkles => {
+            let star = vec![
+                p(-0.12, -0.82),
+                p(0.06, -0.18),
+                p(0.64, 0.02),
+                p(0.06, 0.22),
+                p(-0.12, 0.86),
+                p(-0.30, 0.22),
+                p(-0.88, 0.02),
+                p(-0.30, -0.18),
+                p(-0.12, -0.82),
+            ];
+            painter.add(egui::Shape::line(star, stroke));
+            painter.line_segment([p(0.62, -0.84), p(0.62, -0.36)], stroke);
+            painter.line_segment([p(0.38, -0.60), p(0.86, -0.60)], stroke);
+        }
     }
 }
 
@@ -620,6 +893,7 @@ pub(crate) fn ui_icon_button_colored(
 }
 
 /// 単色線画アイコン付きの選択可能ラベル（タブ・トグル・設定カテゴリ用）を描画します。
+/// `label` が空文字の場合はアイコンのみのコンパクトなトグルボタンになります。
 pub(crate) fn ui_icon_selectable(
     ui: &mut egui::Ui,
     selected: bool,
@@ -628,14 +902,21 @@ pub(crate) fn ui_icon_selectable(
 ) -> egui::Response {
     let pad = ui.spacing().button_padding;
     let icon_size = 14.0_f32;
-    let gap = 5.0_f32;
+    let gap = if label.is_empty() { 0.0 } else { 5.0 };
     let font_id = egui::TextStyle::Button.resolve(ui.style());
-    let galley = ui
-        .painter()
-        .layout_no_wrap(label.to_string(), font_id, ui.visuals().text_color());
+    let galley = if label.is_empty() {
+        None
+    } else {
+        Some(
+            ui.painter()
+                .layout_no_wrap(label.to_string(), font_id, ui.visuals().text_color()),
+        )
+    };
+    let text_w = galley.as_ref().map(|g| g.size().x).unwrap_or(0.0);
+    let text_h = galley.as_ref().map(|g| g.size().y).unwrap_or(icon_size);
     let desired = Vec2::new(
-        (pad.x * 2.0 + icon_size + gap + galley.size().x).max(ui.available_width().min(0.0)),
-        (pad.y * 2.0 + galley.size().y.max(icon_size)).max(ui.spacing().interact_size.y),
+        (pad.x * 2.0 + icon_size + gap + text_w).max(ui.available_width().min(0.0)),
+        (pad.y * 2.0 + text_h.max(icon_size)).max(ui.spacing().interact_size.y),
     );
     let width = if ui.layout().horizontal_justify() {
         ui.available_width().max(desired.x)
@@ -665,16 +946,84 @@ pub(crate) fn ui_icon_selectable(
             egui::StrokeKind::Inside,
         );
         let fg = visuals.text_color();
+        let icon_center_x = if label.is_empty() {
+            rect.center().x
+        } else {
+            rect.left() + pad.x + icon_size * 0.5
+        };
         let icon_rect = Rect::from_center_size(
-            Pos2::new(rect.left() + pad.x + icon_size * 0.5, rect.center().y),
+            Pos2::new(icon_center_x, rect.center().y),
             Vec2::splat(icon_size),
         );
         paint_ui_icon(ui.painter(), icon_rect, icon, fg);
-        let text_pos = Pos2::new(
-            icon_rect.right() + gap,
-            rect.center().y - galley.size().y * 0.5,
-        );
-        ui.painter().galley(text_pos, galley, fg);
+        if let Some(g) = galley {
+            let text_pos = Pos2::new(icon_rect.right() + gap, rect.center().y - g.size().y * 0.5);
+            ui.painter().galley(text_pos, g, fg);
+        }
     }
     resp
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_split_status_message_icon_update_messages() {
+        assert_eq!(
+            split_status_message_icon("🔄 アップデートを確認中..."),
+            (
+                Some((UiIcon::Sync, StatusIconTone::Info)),
+                "アップデートを確認中..."
+            )
+        );
+        assert_eq!(
+            split_status_message_icon("✓ 最新バージョンです (v1.14.0)"),
+            (
+                Some((UiIcon::CheckCircle, StatusIconTone::Success)),
+                "最新バージョンです (v1.14.0)"
+            )
+        );
+        assert_eq!(
+            split_status_message_icon("⬆ 新バージョン v1.15.0 が利用可能です"),
+            (
+                Some((UiIcon::ArrowUp, StatusIconTone::Info)),
+                "新バージョン v1.15.0 が利用可能です"
+            )
+        );
+        assert_eq!(
+            split_status_message_icon("✨ v1.15.0 の準備が完了しました"),
+            (
+                Some((UiIcon::Sparkles, StatusIconTone::Success)),
+                "v1.15.0 の準備が完了しました"
+            )
+        );
+    }
+
+    #[test]
+    fn test_split_status_message_icon_other_prefixes_and_plain() {
+        assert_eq!(
+            split_status_message_icon("⚠️ 警告メッセージ"),
+            (
+                Some((UiIcon::AlertTriangle, StatusIconTone::Warning)),
+                "警告メッセージ"
+            )
+        );
+        assert_eq!(
+            split_status_message_icon("⚠ 警告メッセージ"),
+            (
+                Some((UiIcon::AlertTriangle, StatusIconTone::Warning)),
+                "警告メッセージ"
+            )
+        );
+        assert_eq!(
+            split_status_message_icon("🔒 読み込み専用です"),
+            (
+                Some((UiIcon::Lock, StatusIconTone::Danger)),
+                "読み込み専用です"
+            )
+        );
+        assert_eq!(split_status_message_icon("ready"), (None, "ready"));
+        assert_eq!(split_status_message_icon("更新完了"), (None, "更新完了"));
+    }
 }

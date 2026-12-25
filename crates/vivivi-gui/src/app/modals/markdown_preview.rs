@@ -43,15 +43,23 @@ impl ViviviGuiApp {
             .show(ctx, |ui| {
                 let mut zoom_mode = self.mermaid_cache.viewer.zoom_mode;
                 ui.horizontal_wrapped(|ui| {
-                    if ui
-                        .selectable_label(zoom_mode == MermaidZoomMode::Fit, "🔍 フィット (f)")
-                        .clicked()
+                    if super::super::panels::ui_icons::ui_icon_selectable(
+                        ui,
+                        zoom_mode == MermaidZoomMode::Fit,
+                        super::super::panels::ui_icons::UiIcon::Search,
+                        "フィット (f)",
+                    )
+                    .clicked()
                     {
                         zoom_mode = MermaidZoomMode::Fit;
                     }
-                    if ui
-                        .selectable_label(zoom_mode == MermaidZoomMode::Actual, "📐 原寸 100% (0)")
-                        .clicked()
+                    if super::super::panels::ui_icons::ui_icon_selectable(
+                        ui,
+                        zoom_mode == MermaidZoomMode::Actual,
+                        super::super::panels::ui_icons::UiIcon::Maximize,
+                        "原寸 100% (0)",
+                    )
+                    .clicked()
                     {
                         zoom_mode = MermaidZoomMode::Actual;
                     }
@@ -122,9 +130,16 @@ impl ViviviGuiApp {
                                 ui.add_space(12.0);
                             }
                             Err(err) => {
-                                ui.label(
-                                    egui::RichText::new(format!("⚠ {err}")).color(pal.accent_red),
-                                );
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                    super::super::panels::ui_icons::ui_icon(
+                                        ui,
+                                        super::super::panels::ui_icons::UiIcon::AlertTriangle,
+                                        13.0,
+                                        pal.accent_red,
+                                    );
+                                    ui.label(egui::RichText::new(err).color(pal.accent_red));
+                                });
                             }
                         }
                     });
@@ -589,12 +604,21 @@ fn render_mermaid_code_block(
         .inner_margin(egui::Margin::symmetric(10, 8))
         .show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(
-                    egui::RichText::new("📊 Mermaid")
-                        .small()
-                        .strong()
-                        .color(pal.accent_cyan),
-                );
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    super::super::panels::ui_icons::ui_icon(
+                        ui,
+                        super::super::panels::ui_icons::UiIcon::Diagram,
+                        13.0,
+                        pal.accent_cyan,
+                    );
+                    ui.label(
+                        egui::RichText::new("Mermaid")
+                            .small()
+                            .strong()
+                            .color(pal.accent_cyan),
+                    );
+                });
                 ui.add_space(6.0);
                 if ui.selectable_label(!show_code, "図").clicked() {
                     show_code = false;
@@ -604,7 +628,14 @@ fn render_mermaid_code_block(
                     show_code = true;
                     mermaid_cache.set_show_code(&code, true);
                 }
-                if !show_code && ui.small_button("🔍 拡大・原寸").clicked() {
+                if !show_code
+                    && super::super::panels::ui_icons::ui_icon_button(
+                        ui,
+                        super::super::panels::ui_icons::UiIcon::Search,
+                        "拡大・原寸",
+                    )
+                    .clicked()
+                {
                     open_viewer_requested = true;
                 }
             });
@@ -653,11 +684,16 @@ fn render_mermaid_code_block(
                         }
                     }
                     Err(err) => {
-                        ui.label(
-                            egui::RichText::new(format!("⚠ {err}"))
-                                .small()
-                                .color(pal.accent_red),
-                        );
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            super::super::panels::ui_icons::ui_icon(
+                                ui,
+                                super::super::panels::ui_icons::UiIcon::AlertTriangle,
+                                13.0,
+                                pal.accent_red,
+                            );
+                            ui.label(egui::RichText::new(err).small().color(pal.accent_red));
+                        });
                         ui.add_space(4.0);
                         ui.add(
                             egui::Label::new(

@@ -132,10 +132,16 @@ impl ViviviGuiApp {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             for (idx, (is_fav, path)) in all_entries.iter().enumerate() {
-                                let icon = if *is_fav { "★" } else { "📄" };
-                                let label = format!("{} {}", icon, path.display());
+                                let icon = if *is_fav {
+                                    super::super::panels::ui_icons::UiIcon::Star
+                                } else {
+                                    super::super::panels::ui_icons::UiIcon::FileText
+                                };
+                                let label = path.display().to_string();
                                 let is_sel = idx == self.core.selected_recent_idx;
-                                let resp = ui.selectable_label(is_sel, label);
+                                let resp = super::super::panels::ui_icons::ui_icon_selectable(
+                                    ui, is_sel, icon, &label,
+                                );
                                 if is_sel && should_scroll {
                                     resp.scroll_to_me(None);
                                 }
@@ -209,11 +215,17 @@ impl ViviviGuiApp {
                             .show(&mut cols[0], |ui| {
                                 for (i, entry) in filer.left.entries.iter().enumerate() {
                                     let sel_mark = if entry.is_selected { "[✓] " } else { "" };
-                                    let prefix = if entry.is_dir { "📁" } else { "📄" };
+                                    let icon = if entry.is_dir {
+                                        super::super::panels::ui_icons::UiIcon::Folder
+                                    } else {
+                                        super::super::panels::ui_icons::UiIcon::FileText
+                                    };
                                     let is_cur = is_left_active && i == filer.left.cursor;
-                                    let resp = ui.selectable_label(
+                                    let resp = super::super::panels::ui_icons::ui_icon_selectable(
+                                        ui,
                                         is_cur,
-                                        format!("{sel_mark}{prefix} {}", entry.name),
+                                        icon,
+                                        &format!("{sel_mark}{}", entry.name),
                                     );
                                     if is_cur && left_should_scroll {
                                         resp.scroll_to_me(None);
@@ -261,11 +273,17 @@ impl ViviviGuiApp {
                             .show(&mut cols[1], |ui| {
                                 for (i, entry) in filer.right.entries.iter().enumerate() {
                                     let sel_mark = if entry.is_selected { "[✓] " } else { "" };
-                                    let prefix = if entry.is_dir { "📁" } else { "📄" };
+                                    let icon = if entry.is_dir {
+                                        super::super::panels::ui_icons::UiIcon::Folder
+                                    } else {
+                                        super::super::panels::ui_icons::UiIcon::FileText
+                                    };
                                     let is_cur = is_right_active && i == filer.right.cursor;
-                                    let resp = ui.selectable_label(
+                                    let resp = super::super::panels::ui_icons::ui_icon_selectable(
+                                        ui,
                                         is_cur,
-                                        format!("{sel_mark}{prefix} {}", entry.name),
+                                        icon,
+                                        &format!("{sel_mark}{}", entry.name),
                                     );
                                     if is_cur && right_should_scroll {
                                         resp.scroll_to_me(None);

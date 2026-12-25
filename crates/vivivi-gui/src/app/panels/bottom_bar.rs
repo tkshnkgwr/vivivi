@@ -251,26 +251,32 @@ impl ViviviGuiApp {
                 ui.separator();
             }
             moult_update::UpdateStatus::UpdateAvailable(ref rel) => {
-                let label = format!("⬆ v{} 利用可能", rel.version);
-                let btn = egui::Button::new(
-                    egui::RichText::new(label)
-                        .color(pal.bg_panel)
-                        .strong()
-                        .size(11.0),
-                )
-                .fill(pal.accent_cyan);
+                let label = format!("v{} 利用可能", rel.version);
                 let hover_text = if rel.body.trim().is_empty() {
                     "クリック: ダウンロード / 右クリック: メニュー".to_string()
                 } else {
                     let preview: String = rel.body.trim().chars().take(180).collect();
                     format!("クリック: ダウンロード / 右クリック: メニュー\n\n{preview}")
                 };
-                let resp = ui.add(btn).on_hover_text(hover_text);
+                let resp = super::ui_icons::ui_icon_button_colored(
+                    ui,
+                    super::ui_icons::UiIcon::ArrowUp,
+                    &label,
+                    Some(pal.accent_cyan),
+                    Some(pal.bg_panel),
+                )
+                .on_hover_text(hover_text);
                 if resp.clicked() {
                     self.core.download_update();
                 }
                 resp.context_menu(|ui| {
-                    if ui.button("⬇ ダウンロード開始").clicked() {
+                    if super::ui_icons::ui_icon_button(
+                        ui,
+                        super::ui_icons::UiIcon::Download,
+                        "ダウンロード開始",
+                    )
+                    .clicked()
+                    {
                         self.core.download_update();
                         ui.close();
                     }
@@ -286,7 +292,13 @@ impl ViviviGuiApp {
                         }
                         ui.close();
                     }
-                    if ui.button("⏭ このバージョンをスキップ").clicked() {
+                    if super::ui_icons::ui_icon_button(
+                        ui,
+                        super::ui_icons::UiIcon::SkipForward,
+                        "このバージョンをスキップ",
+                    )
+                    .clicked()
+                    {
                         if let Err(e) = self.core.skip_available_update() {
                             self.core.status_message = Some(e);
                         }
@@ -372,7 +384,7 @@ impl ViviviGuiApp {
                     )
                     .clicked()
                     {
-                        self.core.status_message = Some("アップデートを確認中...".to_string());
+                        self.core.status_message = Some("🔄 アップデートを確認中...".to_string());
                         self.core.check_for_updates(true);
                         ui.close();
                     }
@@ -492,7 +504,24 @@ impl ViviviGuiApp {
                         self.last_cmdline_cursor_rect = None;
                         let is_err = vivivi_app::is_error_status_message(msg);
                         let color = if is_err { pal.accent_red } else { pal.fg_text };
-                        ui.label(egui::RichText::new(msg).color(color));
+                        let (icon_opt, body) = super::ui_icons::split_status_message_icon(msg);
+                        if let Some((icon, tone)) = icon_opt {
+                            ui.spacing_mut().item_spacing.x = 5.0;
+                            let icon_color = if is_err {
+                                pal.accent_red
+                            } else {
+                                match tone {
+                                    super::ui_icons::StatusIconTone::Info => pal.accent_cyan,
+                                    super::ui_icons::StatusIconTone::Success => pal.accent_green,
+                                    super::ui_icons::StatusIconTone::Warning => pal.accent_yellow,
+                                    super::ui_icons::StatusIconTone::Danger => pal.accent_red,
+                                }
+                            };
+                            super::ui_icons::ui_icon(ui, icon, 12.0, icon_color);
+                            ui.label(egui::RichText::new(body).color(color));
+                        } else {
+                            ui.label(egui::RichText::new(msg).color(color));
+                        }
                     } else {
                         self.last_cmdline_cursor_rect = None;
                         ui.label(egui::RichText::new("ready").color(pal.fg_dimmed).size(11.0));

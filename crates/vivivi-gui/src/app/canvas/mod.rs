@@ -500,20 +500,40 @@ impl ViviviGuiApp {
                     resp.context_menu(|ui| {
                         let has_selection = self.core.mode().is_visual();
                         if ui
-                            .add_enabled(has_selection, egui::Button::new("📋 コピー (Ctrl+C)"))
+                            .add_enabled_ui(has_selection, |ui| {
+                                super::panels::ui_icons::ui_icon_button(
+                                    ui,
+                                    super::panels::ui_icons::UiIcon::Copy,
+                                    "コピー (Ctrl+C)",
+                                )
+                            })
+                            .inner
                             .clicked()
                         {
                             self.copy_selection_to_clipboard();
                             ui.close();
                         }
                         if ui
-                            .add_enabled(has_selection, egui::Button::new("✂ 切り取り (Ctrl+X)"))
+                            .add_enabled_ui(has_selection, |ui| {
+                                super::panels::ui_icons::ui_icon_button(
+                                    ui,
+                                    super::panels::ui_icons::UiIcon::Scissors,
+                                    "切り取り (Ctrl+X)",
+                                )
+                            })
+                            .inner
                             .clicked()
                         {
                             self.cut_selection_to_clipboard();
                             ui.close();
                         }
-                        if ui.button("📄 貼り付け (Ctrl+V)").clicked() {
+                        if super::panels::ui_icons::ui_icon_button(
+                            ui,
+                            super::panels::ui_icons::UiIcon::Clipboard,
+                            "貼り付け (Ctrl+V)",
+                        )
+                        .clicked()
+                        {
                             if !self.core.guard_read_only()
                                 && let Some(clip_text) = self.core.get_clipboard_text()
                             {
@@ -529,7 +549,13 @@ impl ViviviGuiApp {
                             ui.close();
                         }
                         ui.separator();
-                        if ui.button("🔠 すべて選択 (Ctrl+A)").clicked() {
+                        if super::panels::ui_icons::ui_icon_button(
+                            ui,
+                            super::panels::ui_icons::UiIcon::SelectAll,
+                            "すべて選択 (Ctrl+A)",
+                        )
+                        .clicked()
+                        {
                             self.select_all_buffer();
                             ui.close();
                         }

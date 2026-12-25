@@ -502,12 +502,23 @@ impl ForceGraph {
         );
         let badge_bg = ui.visuals().panel_fill.gamma_multiply(0.9);
         painter.rect_filled(guide_rect, 4.0, badge_bg);
+        let guide_color = ui.visuals().weak_text_color();
+        let guide_icon_rect = Rect::from_center_size(
+            guide_rect.left_center() + Vec2::new(16.0, 0.0),
+            Vec2::splat(13.0),
+        );
+        crate::app::panels::ui_icons::paint_ui_icon(
+            &painter,
+            guide_icon_rect,
+            crate::app::panels::ui_icons::UiIcon::Lightbulb,
+            guide_color,
+        );
         painter.text(
-            guide_rect.left_center() + Vec2::new(10.0, 0.0),
+            guide_rect.left_center() + Vec2::new(28.0, 0.0),
             egui::Align2::LEFT_CENTER,
-            "💡 左ドラッグ: ノード移動 | クリック: ファイルを開く | 右ドラッグ: パン | ホイール: ズーム | Esc: エディタへ戻る",
+            "左ドラッグ: ノード移動 | クリック: ファイルを開く | 右ドラッグ: パン | ホイール: ズーム | Esc: エディタへ戻る",
             FontId::proportional(12.0),
-            ui.visuals().weak_text_color(),
+            guide_color,
         );
 
         file_to_open

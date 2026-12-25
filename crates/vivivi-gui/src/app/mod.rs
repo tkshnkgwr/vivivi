@@ -9,7 +9,7 @@ pub mod async_tree;
 mod canvas;
 mod input;
 mod modals;
-mod panels;
+pub(crate) mod panels;
 mod settings_dialog;
 
 pub use async_tree::{

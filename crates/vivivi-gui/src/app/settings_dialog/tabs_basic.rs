@@ -226,19 +226,34 @@ impl ViviviGuiApp {
             )
             .clicked()
             {
-                self.core.status_message = Some("アップデートを確認中...".to_string());
+                self.core.status_message = Some("🔄 アップデートを確認中...".to_string());
                 self.core.check_for_updates(true);
             }
 
             match status {
                 moult_update::UpdateStatus::UpdateAvailable(ref rel) => {
-                    Self::nowrap_label(
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        super::super::panels::ui_icons::ui_icon(
+                            ui,
+                            super::super::panels::ui_icons::UiIcon::ArrowUp,
+                            14.0,
+                            pal.accent_cyan,
+                        );
+                        Self::nowrap_label(
+                            ui,
+                            egui::RichText::new(format!("v{} が利用可能です", rel.version))
+                                .color(pal.accent_cyan)
+                                .strong(),
+                        );
+                    });
+                    if super::super::panels::ui_icons::ui_icon_button(
                         ui,
-                        egui::RichText::new(format!("⬆ v{} が利用可能です", rel.version))
-                            .color(pal.accent_cyan)
-                            .strong(),
-                    );
-                    if ui.button("ダウンロード").clicked() {
+                        super::super::panels::ui_icons::UiIcon::Download,
+                        "ダウンロード",
+                    )
+                    .clicked()
+                    {
                         self.core.download_update();
                     }
                     if super::super::panels::ui_icons::ui_icon_button(
@@ -251,7 +266,13 @@ impl ViviviGuiApp {
                     {
                         self.core.status_message = Some(e);
                     }
-                    if ui.button("⏭ スキップ").clicked() {
+                    if super::super::panels::ui_icons::ui_icon_button(
+                        ui,
+                        super::super::panels::ui_icons::UiIcon::SkipForward,
+                        "スキップ",
+                    )
+                    .clicked()
+                    {
                         match self.core.skip_available_update() {
                             Ok(_) => {
                                 self.settings_dialog
@@ -271,8 +292,23 @@ impl ViviviGuiApp {
                     } else {
                         "ダウンロード中...".to_string()
                     };
-                    Self::nowrap_label(ui, egui::RichText::new(text).color(pal.accent_yellow));
-                    if ui.button("✕ キャンセル").clicked() {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        super::super::panels::ui_icons::ui_icon(
+                            ui,
+                            super::super::panels::ui_icons::UiIcon::Sync,
+                            14.0,
+                            pal.accent_yellow,
+                        );
+                        Self::nowrap_label(ui, egui::RichText::new(text).color(pal.accent_yellow));
+                    });
+                    if super::super::panels::ui_icons::ui_icon_button(
+                        ui,
+                        super::super::panels::ui_icons::UiIcon::Close,
+                        "キャンセル",
+                    )
+                    .clicked()
+                    {
                         self.core.cancel_update_download();
                     }
                 }
@@ -299,13 +335,34 @@ impl ViviviGuiApp {
                     }
                 }
                 moult_update::UpdateStatus::UpToDate => {
-                    Self::nowrap_label(
-                        ui,
-                        egui::RichText::new("✓ 最新バージョンを利用中です").color(pal.fg_dimmed),
-                    );
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        super::super::panels::ui_icons::ui_icon(
+                            ui,
+                            super::super::panels::ui_icons::UiIcon::CheckCircle,
+                            14.0,
+                            pal.accent_green,
+                        );
+                        Self::nowrap_label(
+                            ui,
+                            egui::RichText::new("最新バージョンを利用中です").color(pal.fg_dimmed),
+                        );
+                    });
                 }
                 moult_update::UpdateStatus::Checking => {
-                    Self::nowrap_label(ui, egui::RichText::new("照会中...").color(pal.accent_blue));
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        super::super::panels::ui_icons::ui_icon(
+                            ui,
+                            super::super::panels::ui_icons::UiIcon::Sync,
+                            14.0,
+                            pal.accent_blue,
+                        );
+                        Self::nowrap_label(
+                            ui,
+                            egui::RichText::new("照会中...").color(pal.accent_blue),
+                        );
+                    });
                 }
                 moult_update::UpdateStatus::Failed(_) => {
                     if super::super::panels::ui_icons::ui_icon_button(

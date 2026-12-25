@@ -218,20 +218,25 @@ impl ViviviGuiApp {
                                     .size(12.5),
                                 );
 
-                                let toggle_label =
-                                    if self.pomodoro.running { "⏸" } else { "▶" };
-                                if ui
-                                    .small_button(toggle_label)
+                                let toggle_icon = if self.pomodoro.running {
+                                    super::ui_icons::UiIcon::Pause
+                                } else {
+                                    super::ui_icons::UiIcon::Play
+                                };
+                                if super::ui_icons::ui_icon_button(ui, toggle_icon, "")
                                     .on_hover_text("ポモドーロ開始 / 一時停止")
                                     .clicked()
                                 {
                                     self.pomodoro.toggle();
                                 }
 
-                                if ui
-                                    .small_button("↺")
-                                    .on_hover_text("タイマーをリセット")
-                                    .clicked()
+                                if super::ui_icons::ui_icon_button(
+                                    ui,
+                                    super::ui_icons::UiIcon::Refresh,
+                                    "",
+                                )
+                                .on_hover_text("タイマーをリセット")
+                                .clicked()
                                 {
                                     self.pomodoro.reset();
                                 }

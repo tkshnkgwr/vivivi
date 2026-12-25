@@ -164,7 +164,7 @@ impl ViviviGuiApp {
             })
             .collect();
 
-        egui::Window::new("🔍 文書比較 (Side-by-Side Diff)")
+        egui::Window::new("文書比較 (Side-by-Side Diff)")
             .id(egui::Id::unique("vivivi_diff_viewer_modal"))
             .open(&mut open)
             .default_pos(pos)
@@ -177,7 +177,13 @@ impl ViviviGuiApp {
                             .strong()
                             .color(pal.fg_text),
                     );
-                    if ui.button("📂 左ファイル選択...").clicked() {
+                    if super::super::panels::ui_icons::ui_icon_button(
+                        ui,
+                        super::super::panels::ui_icons::UiIcon::Folder,
+                        "左ファイル選択...",
+                    )
+                    .clicked()
+                    {
                         pick_left_file = true;
                     }
                     ui.separator();
@@ -186,7 +192,13 @@ impl ViviviGuiApp {
                             .strong()
                             .color(pal.fg_text),
                     );
-                    if ui.button("📂 右ファイル選択...").clicked() {
+                    if super::super::panels::ui_icons::ui_icon_button(
+                        ui,
+                        super::super::panels::ui_icons::UiIcon::Folder,
+                        "右ファイル選択...",
+                    )
+                    .clicked()
+                    {
                         pick_right_file = true;
                     }
                     if tab_candidates.len() > 1 {
@@ -200,7 +212,13 @@ impl ViviviGuiApp {
                                 }
                             });
                     }
-                    if ui.button("⇄ 左右入替").clicked() {
+                    if super::super::panels::ui_icons::ui_icon_button(
+                        ui,
+                        super::super::panels::ui_icons::UiIcon::SwapHorizontal,
+                        "左右入替",
+                    )
+                    .clicked()
+                    {
                         swap_sides = true;
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
