@@ -76,7 +76,7 @@ Ideas currently deferred based on binary lightweightness, practical alternatives
 
 ## 3. Completed Milestones Summary
 
-Summary of major completed milestones from `v0.0.1-alpha` through `v1.14.0` (see [CHANGELOG.md](./CHANGELOG.md) for details).
+Summary of major completed milestones from `v0.0.1-alpha` through `v1.14.1` (see [CHANGELOG.md](./CHANGELOG.md) for details).
 
 | Phase / Version           | Major Completed Highlights                                                                                                              |
 | :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------- |

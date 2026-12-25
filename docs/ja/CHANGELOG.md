@@ -4,6 +4,17 @@
 
 ---
 
+## [1.14.1] - 2026-12-25
+
+### Changed
+- **GUI 絵文字アイコンの単色線画アイコンへの統一（`vivivi-gui`）**:
+  - `ui_icons.rs` に新規線画アイコン 18 種（`ArrowUp`、`Download`、`SkipForward`、`Minus`、`Package`、`Star`、`SwapHorizontal`、`Maximize`、`Diagram`、`Cloud`、`Link`、`Copy`、`Scissors`、`SelectAll`、`Play`、`Pause`、`Lightbulb`、`Sparkles`）および `StatusIconTone` / `split_status_message_icon()` を追加し、TUI 互換の `status_message` 文字列を維持したまま GUI 描画時のみ `:checkupdate` 実行中・最新バージョン表示等の先頭絵文字を単色線画アイコンへ変換。
+  - ステータスバーの更新バッジ、設定ダイアログ、サイドバー（右クリックメニュー・警告・親ディレクトリ・クラウド／リンク行）、文書比較・履歴／2 ペインファイラー・Markdown プレビュー・OnePointTips モーダル、エディタ右クリックメニュー、外部変更バナー、Zen モード、Visualize 操作ガイドの絵文字アイコンを単色線画アイコンへ置換。
+- **トップバーの Sidebar / Minimap トグルボタンのアイコンのみ化（`vivivi-gui`）**:
+  - `ui_icon_selectable()` をラベル省略（`""`）対応に拡張し、トップバー右端の Sidebar / Minimap ボタンの文字を削除してアイコンのみ表示＋ホバーツールチップ（「サイドバー表示切替」／「ミニマップ表示切替」）へ変更。
+
+---
+
 ## [1.14.0] - 2026-12-25
 
 ### Added

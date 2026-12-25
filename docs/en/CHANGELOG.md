@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.14.1] - 2026-12-25
+
+### Changed
+- **Unified GUI Emoji Icons to Monochrome Line Icons (`vivivi-gui`)**:
+  - Added 18 line icons (`ArrowUp`, `Download`, `SkipForward`, `Minus`, `Package`, `Star`, `SwapHorizontal`, `Maximize`, `Diagram`, `Cloud`, `Link`, `Copy`, `Scissors`, `SelectAll`, `Play`, `Pause`, `Lightbulb`, `Sparkles`) plus `StatusIconTone` / `split_status_message_icon()` in `ui_icons.rs`, converting leading emojis in status messages (such as `:checkupdate` checking and up-to-date notices) to line icons in the GUI while keeping TUI-compatible strings intact.
+  - Replaced emoji icons with monochrome line icons across update badges, Preferences, the sidebar (context menus, warnings, parent directory, cloud/symlink rows), Diff Viewer, Recent/2-Pane Filer, Markdown Preview, OnePointTips, editor context menu, external-change banner, Zen mode controls, and Visualize guide overlay.
+- **Icon-Only Top Bar Sidebar / Minimap Toggle Buttons (`vivivi-gui`)**:
+  - Extended `ui_icon_selectable()` to support empty labels (`""`) and removed text labels from the top-bar Sidebar and Minimap toggle buttons, displaying centered icons with hover tooltips.
+
+---
+
 ## [1.14.0] - 2026-12-25
 
 ### Added
