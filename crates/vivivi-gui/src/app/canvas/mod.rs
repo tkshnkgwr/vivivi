@@ -7,6 +7,7 @@ mod editor_pane_line;
 mod editor_pane_pointer;
 mod helpers;
 mod hex;
+mod image_view;
 mod minimap;
 mod scrollbar;
 
@@ -164,6 +165,25 @@ impl ViviviGuiApp {
                     });
                     self.render_hex_editor(ui, available_rect);
                     return;
+                }
+
+                // 画像ファイル（SVG / 限定ラスター画像）のプレビュー描画
+                let active_image = self
+                    .core
+                    .file_path
+                    .clone()
+                    .and_then(|p| crate::image_viewer::classify_image_path(&p).map(|k| (p, k)));
+                let mut available_rect = available_rect;
+                if let Some((img_path, img_kind)) = active_image {
+                    if !img_kind.is_svg() || !self.image_viewer.is_svg_source_mode(&img_path) {
+                        ctx.output_mut(|o| {
+                            o.ime = None;
+                        });
+                        self.render_image_viewer(ui, &pal, &img_path, img_kind);
+                        return;
+                    }
+                    self.render_svg_source_banner(ui, &pal, &img_path);
+                    available_rect = ui.available_rect_before_wrap();
                 }
                 let scrollbar_width = super::canvas::scrollbar::VERTICAL_SCROLLBAR_WIDTH;
                 let minimap_width =

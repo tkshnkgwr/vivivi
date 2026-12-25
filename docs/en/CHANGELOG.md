@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.15.0] - 2026-12-25
+
+### Added
+- **SVG Preview & Limited Raster Image Viewer (`vivivi-gui`)**:
+  - Added SVG previewing backed by the existing `resvg` pipeline and a lightweight raster image viewer powered by `image` (`default-features = false`, limited to `png`, `jpeg`, `gif`, `webp`, `bmp`, and `ico`) in `src/image_viewer.rs` and `src/app/canvas/image_view.rs`.
+  - Added a line-icon toolbar with resolution/file-size readout, Fit / Actual 100% / custom zoom (`-` / `+`), and Checker / Dark / Light backdrop toggles for transparent images.
+  - SVG files open in preview mode by default with "Edit Source" / "Back to Preview" switching that immediately re-renders unsaved buffer edits; raster files include a "Hex View" toggle to switch to `:hex`.
+  - Added safety guards (32 MiB / 8192px max for raster, 4 MiB max for SVG, 16-entry LRU texture cache), format-detection fallback on mismatched extensions, and file size + mtime cache keys for automatic reload on external changes.
+- **Inline `svg` Code Blocks in Markdown Preview (`vivivi-gui`)**:
+  - Added `MermaidCache::get_or_render_svg()` to render fenced ```` ```svg ```` blocks inline with Diagram / Code toggling.
+
+---
+
 ## [1.14.1] - 2026-12-25
 
 ### Changed

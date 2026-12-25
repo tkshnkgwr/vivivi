@@ -16,6 +16,7 @@
 pub mod ambient_audio;
 pub mod app;
 pub mod fonts;
+pub mod image_viewer;
 pub mod ime_ctrl;
 pub mod mermaid;
 pub mod particles;
@@ -30,6 +31,7 @@ pub use app::{
     SettingsDialogState, SidebarTab, VisibleTreeRow, ViviviGuiApp, egui_key_to_app_key,
 };
 pub use fonts::setup_fonts;
+pub use image_viewer::{ImageBackdrop, ImageFileKind, ImageViewerState, ImageZoomMode};
 pub use particles::{Particle, ParticleManager, extract_deleted_line_segment};
 pub use session::WorkspaceSession;
 pub use theme::{GuiPalette, apply_theme, colors, setup_visuals, to_color32};

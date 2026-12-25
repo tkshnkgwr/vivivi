@@ -154,6 +154,8 @@ pub struct ViviviGuiApp {
     pub(crate) menu_bar: panels::MenuBarState,
     /// Markdown プレビュー用 Mermaid テクスチャキャッシュおよび拡大ビューア状態
     pub(crate) mermaid_cache: crate::mermaid::MermaidCache,
+    /// 画像ファイル（SVG / 限定ラスター形式）ビューア状態およびテクスチャキャッシュ
+    pub image_viewer: crate::image_viewer::ImageViewerState,
     /// 直近フレームで OS ウィンドウがフォーカスを持っていたか（フォーカス復帰検知用）
     pub(crate) last_window_focused: bool,
     /// Grep 検索クエリ（文字列または正規表現）
@@ -324,6 +326,7 @@ impl ViviviGuiApp {
             last_cmdline_cursor_rect: None,
             menu_bar: panels::MenuBarState::default(),
             mermaid_cache: crate::mermaid::MermaidCache::new(),
+            image_viewer: crate::image_viewer::ImageViewerState::new(),
             last_window_focused: true,
             grep_query: String::new(),
             grep_dir: initial_grep_dir,

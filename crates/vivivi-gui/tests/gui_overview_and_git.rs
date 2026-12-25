@@ -768,3 +768,121 @@ fn test_gui_sidebar_git_panel_narrow_width_shows_total_diff_counts() {
         "狭幅でも合計削除行数 -7 が描画されること: {texts:?}"
     );
 }
+
+/// シナリオ: PNG 画像および SVG ファイルの中央ペインビューア表示と SVG ソース編集切替。
+#[test]
+fn test_gui_image_viewer_renders_png_and_toggles_svg_source_mode() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "vivivi_gui_image_viewer_test_{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    std::fs::create_dir_all(&temp_dir).expect("一時ディレクトリ作成");
+
+    // 1x1 赤色 PNG の最小バイナリ
+    let png_bytes: &[u8] = &[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8,
+        0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00,
+        0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    let png_path = temp_dir.join("sample.png");
+    std::fs::write(&png_path, png_bytes).expect("PNG 書込");
+
+    let svg_path = temp_dir.join("sample.svg");
+    let svg_src = r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#00aaff"/></svg>"##;
+    std::fs::write(&svg_path, svg_src).expect("SVG 書込");
+
+    let mut core = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+    core.open_file(png_path.clone()).expect("PNG を開く");
+    let mut gui = ViviviGuiApp::from_core(core);
+    let ctx = egui::Context::default();
+
+    // 1. PNG 表示でテクスチャが生成され、ツールバーに解像度が表示されること
+    let mut out = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(1024.0, 720.0),
+            )),
+            ..Default::default()
+        },
+        |ui| {
+            gui.render_central_panel(ui);
+        },
+    );
+    assert!(
+        !out.textures_delta.set.is_empty(),
+        "PNG 表示時にテクスチャがアップロードされること"
+    );
+    out.textures_delta.clear();
+
+    // 2. SVG は既定でプレビュー表示され、ソース編集切替で通常エディタ矩形が記録されること
+    gui.core.open_file(svg_path.clone()).expect("SVG を開く");
+    gui.last_editor_rect = None;
+    let mut out_svg = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(1024.0, 720.0),
+            )),
+            ..Default::default()
+        },
+        |ui| {
+            gui.render_central_panel(ui);
+        },
+    );
+    assert!(
+        !out_svg.textures_delta.set.is_empty(),
+        "SVG プレビュー表示時にテクスチャがアップロードされること"
+    );
+    assert!(
+        gui.last_editor_rect.is_none(),
+        "SVG プレビュー中はテキストエディタを描画しないこと"
+    );
+    out_svg.textures_delta.clear();
+
+    gui.image_viewer.set_svg_source_mode(svg_path.clone(), true);
+    let mut out_edit = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(1024.0, 720.0),
+            )),
+            ..Default::default()
+        },
+        |ui| {
+            gui.render_central_panel(ui);
+        },
+    );
+    assert!(
+        gui.last_editor_rect.is_some(),
+        "SVG ソース編集モード時は通常エディタが描画されること"
+    );
+    out_edit.textures_delta.clear();
+
+    // 3. バッファ変更後にプレビューへ戻すと再ラスタライズされること
+    let updated_svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><circle cx="40" cy="20" r="15" fill="#ff5500"/></svg>"##;
+    gui.core.buffer = vivivi_core::TextBuffer::from_text(updated_svg);
+    gui.image_viewer.set_svg_source_mode(svg_path, false);
+    let mut out_svg2 = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(1024.0, 720.0),
+            )),
+            ..Default::default()
+        },
+        |ui| {
+            gui.render_central_panel(ui);
+        },
+    );
+    assert!(
+        !out_svg2.textures_delta.set.is_empty(),
+        "SVG 内容更新後にプレビューへ戻すと再テクスチャ化されること"
+    );
+    out_svg2.textures_delta.clear();
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+}

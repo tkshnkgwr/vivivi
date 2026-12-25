@@ -464,6 +464,54 @@ impl MermaidCache {
         }
     }
 
+    /// 生 SVG 文字列をキャッシュ経由でラスタライズし、テクスチャを返します。
+    pub fn get_or_render_svg(
+        &mut self,
+        ctx: &egui::Context,
+        svg: &str,
+        raster_scale: f32,
+    ) -> Result<(&egui::TextureHandle, egui::Vec2), &str> {
+        let mut hasher = DefaultHasher::new();
+        "raw_svg".hash(&mut hasher);
+        svg.hash(&mut hasher);
+        let safe_scale = sanitize_scale(raster_scale);
+        ((safe_scale * 100.0).round() as u32).hash(&mut hasher);
+        let key = hasher.finish();
+
+        self.access_seq = self.access_seq.wrapping_add(1);
+        let seq = self.access_seq;
+
+        if !self.entries.contains_key(&key) {
+            self.evict_if_needed();
+            let rendered = rasterize_svg_to_rgba(svg, safe_scale).map(|diagram| {
+                let color_image = egui::ColorImage::from_rgba_premultiplied(
+                    [diagram.width as usize, diagram.height as usize],
+                    &diagram.rgba_premultiplied,
+                );
+                let texture = ctx.load_texture(
+                    format!("vivivi_inline_svg_{key:016x}"),
+                    color_image,
+                    egui::TextureOptions::LINEAR,
+                );
+                MermaidCacheEntry {
+                    texture,
+                    logical_size: egui::Vec2::new(diagram.logical_size[0], diagram.logical_size[1]),
+                    last_used_seq: seq,
+                }
+            });
+            self.entries.insert(key, rendered);
+        }
+
+        match self.entries.get_mut(&key) {
+            Some(Ok(entry)) => {
+                entry.last_used_seq = seq;
+                Ok((&entry.texture, entry.logical_size))
+            }
+            Some(Err(err)) => Err(err.as_str()),
+            None => Err("SVG キャッシュ参照エラー"),
+        }
+    }
+
     /// キャッシュ上限超過時に最も古いエントリを退避します。
     fn evict_if_needed(&mut self) {
         if self.entries.len() < MAX_CACHE_ENTRIES {

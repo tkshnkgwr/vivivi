@@ -211,6 +211,8 @@ pub(super) fn render_gui_markdown_preview(
                         mermaid_cache,
                         max_diagram_width,
                     );
+                } else if lang.eq_ignore_ascii_case("svg") {
+                    render_svg_code_block(ui, lines, pal, mermaid_cache, max_diagram_width);
                 } else {
                     render_plain_code_block(ui, lang, lines, pal);
                 }
@@ -712,4 +714,89 @@ fn render_mermaid_code_block(
     if open_viewer_requested {
         mermaid_cache.open_viewer(format!("Mermaid 図 #{}", block_idx + 1), code);
     }
+}
+
+/// Markdown プレビュー内の `svg` コードブロックを図／コード切替付きでインライン描画します。
+fn render_svg_code_block(
+    ui: &mut egui::Ui,
+    lines: &[String],
+    pal: &GuiPalette,
+    mermaid_cache: &mut crate::mermaid::MermaidCache,
+    max_diagram_width: f32,
+) {
+    let code = lines.join("\n");
+    let mut show_code = mermaid_cache.is_showing_code(&code);
+
+    egui::Frame::NONE
+        .fill(pal.bg_panel)
+        .stroke(egui::Stroke::new(1.0_f32, pal.border))
+        .corner_radius(egui::CornerRadius::same(4))
+        .inner_margin(egui::Margin::symmetric(10, 8))
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    super::super::panels::ui_icons::ui_icon(
+                        ui,
+                        super::super::panels::ui_icons::UiIcon::Eye,
+                        13.0,
+                        pal.accent_cyan,
+                    );
+                    ui.label(
+                        egui::RichText::new("SVG")
+                            .small()
+                            .strong()
+                            .color(pal.accent_cyan),
+                    );
+                });
+                ui.add_space(6.0);
+                if ui.selectable_label(!show_code, "図").clicked() {
+                    show_code = false;
+                    mermaid_cache.set_show_code(&code, false);
+                }
+                if ui.selectable_label(show_code, "コード").clicked() {
+                    show_code = true;
+                    mermaid_cache.set_show_code(&code, true);
+                }
+            });
+            ui.add_space(4.0);
+
+            if show_code {
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(&code)
+                            .color(pal.accent_cyan)
+                            .family(egui::FontFamily::Monospace),
+                    )
+                    .wrap_mode(egui::TextWrapMode::Extend)
+                    .selectable(true),
+                );
+            } else {
+                let dpi = ui.ctx().pixels_per_point().clamp(1.0, 2.5);
+                let fit_w = (max_diagram_width - 24.0).max(200.0);
+                match mermaid_cache.get_or_render_svg(ui.ctx(), &code, dpi) {
+                    Ok((texture, logical_size)) => {
+                        let scale = if logical_size.x > fit_w {
+                            fit_w / logical_size.x.max(1.0)
+                        } else {
+                            1.0
+                        };
+                        let display_size = logical_size * scale;
+                        ui.add(egui::Image::new((texture.id(), display_size)));
+                    }
+                    Err(err) => {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            super::super::panels::ui_icons::ui_icon(
+                                ui,
+                                super::super::panels::ui_icons::UiIcon::AlertTriangle,
+                                13.0,
+                                pal.accent_red,
+                            );
+                            ui.label(egui::RichText::new(err).small().color(pal.accent_red));
+                        });
+                    }
+                }
+            }
+        });
 }
