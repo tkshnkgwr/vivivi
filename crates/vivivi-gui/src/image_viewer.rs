@@ -507,7 +507,9 @@ mod tests {
         ] {
             let mut buf = Cursor::new(Vec::new());
             if fmt == image::ImageFormat::Jpeg {
-                rgb_img.write_to(&mut buf, fmt).expect("JPEG エンコード成功");
+                rgb_img
+                    .write_to(&mut buf, fmt)
+                    .expect("JPEG エンコード成功");
             } else {
                 img.write_to(&mut buf, fmt).expect("エンコード成功");
             }
