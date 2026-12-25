@@ -7,10 +7,16 @@
 use regex::Regex;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+/// Grep 検索で既定除外されるフォルダ名一覧。
+pub const DEFAULT_GREP_EXCLUDES: &[&str] = &["target", "node_modules", "build", "dist"];
+
+/// 並列ファイル検索へ切り替える対象ファイル数の閾値。
+const PARALLEL_SEARCH_THRESHOLD: usize = 16;
 
 /// Grep 検索の安全ガード・実行オプション。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GrepOptions {
     /// 読み込む 1 ファイルあたりの最大バイトサイズ
     pub max_file_size_bytes: u64,
@@ -20,6 +26,10 @@ pub struct GrepOptions {
     pub max_files: usize,
     /// 再帰走査の最大ディレクトリ階層深さ
     pub max_depth: usize,
+    /// 除外するフォルダ名・ワイルドカードパターン一覧（`*` / `?` 対応）
+    pub exclude_patterns: Vec<String>,
+    /// `.` で始まる隠しファイル・ディレクトリを除外するか
+    pub exclude_hidden: bool,
 }
 
 impl Default for GrepOptions {
@@ -29,6 +39,11 @@ impl Default for GrepOptions {
             max_matches: 2_000,
             max_files: 50_000,
             max_depth: 32,
+            exclude_patterns: DEFAULT_GREP_EXCLUDES
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
+            exclude_hidden: true,
         }
     }
 }
@@ -249,6 +264,114 @@ impl GrepSession {
     }
 }
 
+/// バイナリバイト列（先頭 1 KiB に NUL 文字が含まれる）かを判定します。
+fn is_binary_bytes(bytes: &[u8]) -> bool {
+    let sample_len = bytes.len().min(1024);
+    bytes[..sample_len].contains(&0)
+}
+
+/// 簡易ワイルドカード（`*` / `?`）マッチングを大文字小文字無視で行います。
+fn wildcard_match(text: &str, pattern: &str) -> bool {
+    let t: Vec<char> = text.chars().flat_map(|c| c.to_lowercase()).collect();
+    let p: Vec<char> = pattern.chars().flat_map(|c| c.to_lowercase()).collect();
+    let (mut ti, mut pi) = (0usize, 0usize);
+    let mut star_idx: Option<usize> = None;
+    let mut match_idx = 0usize;
+
+    while ti < t.len() {
+        if pi < p.len() && (p[pi] == '?' || p[pi] == t[ti]) {
+            ti += 1;
+            pi += 1;
+        } else if pi < p.len() && p[pi] == '*' {
+            star_idx = Some(pi);
+            match_idx = ti;
+            pi += 1;
+        } else if let Some(s) = star_idx {
+            pi = s + 1;
+            match_idx += 1;
+            ti = match_idx;
+        } else {
+            return false;
+        }
+    }
+    while pi < p.len() && p[pi] == '*' {
+        pi += 1;
+    }
+    pi == p.len()
+}
+
+/// エントリ名またはルート相対パス（`/` 区切り）が除外パターンに一致するか判定します。
+fn matches_exclude_pattern(name: &str, rel_path: &str, raw_pattern: &str) -> bool {
+    let pat = raw_pattern
+        .trim()
+        .replace('\\', "/")
+        .trim_start_matches("./")
+        .trim_start_matches('/')
+        .trim_end_matches('/')
+        .to_string();
+    if pat.is_empty() {
+        return false;
+    }
+    if pat.contains('/') {
+        let rel_norm = rel_path.replace('\\', "/");
+        if rel_norm.eq_ignore_ascii_case(&pat) {
+            return true;
+        }
+        let prefix = format!("{pat}/");
+        if rel_norm
+            .as_bytes()
+            .get(..prefix.len())
+            .is_some_and(|b| b.eq_ignore_ascii_case(prefix.as_bytes()))
+        {
+            return true;
+        }
+        wildcard_match(&rel_norm, &pat)
+    } else {
+        wildcard_match(name, &pat)
+    }
+}
+
+/// 1 ファイルを 1 回だけ読み込み、バイナリ判定と正規表現検索を実行します。
+///
+/// バイナリファイルや UTF-8 として解釈できないファイルはスキップします。
+fn search_single_file(
+    path: &Path,
+    re: &Regex,
+    remaining_budget: usize,
+    out: &mut Vec<GrepMatch>,
+) -> (bool, bool) {
+    let Ok(bytes) = fs::read(path) else {
+        return (false, false);
+    };
+    if is_binary_bytes(&bytes) {
+        return (false, false);
+    }
+    let Ok(content) = String::from_utf8(bytes) else {
+        return (false, false);
+    };
+
+    let mut added = 0usize;
+    let mut hit_limit = false;
+    for (lineno, line) in content.lines().enumerate() {
+        for mat in re.find_iter(line) {
+            if added >= remaining_budget {
+                hit_limit = true;
+                return (true, hit_limit);
+            }
+            let col = line[..mat.start()].chars().count() + 1;
+            out.push(GrepMatch {
+                file_path: path.to_path_buf(),
+                lineno: lineno + 1,
+                col,
+                line_text: line.to_string(),
+                match_len: mat.as_str().chars().count(),
+            });
+            added += 1;
+        }
+    }
+    (true, hit_limit)
+}
+
 /// バイナリファイル（先頭1KBに NUL 文字が含まれる等）かを判定します。
 ///
 /// # Examples
@@ -263,7 +386,7 @@ pub fn is_binary_file<P: AsRef<Path>>(path: P) -> bool {
         use std::io::Read;
         let mut buf = [0u8; 1024];
         if let Ok(n) = f.read(&mut buf) {
-            return buf[..n].contains(&0);
+            return is_binary_bytes(&buf[..n]);
         }
     }
     false
@@ -271,7 +394,7 @@ pub fn is_binary_file<P: AsRef<Path>>(path: P) -> bool {
 
 /// プロジェクトディレクトリ配下を安全ガード・キャンセル対応付きで走査し、正規表現に一致する行を抽出します。
 ///
-/// 隠しディレクトリ（`.` 始まり）、ビルド成果物（`target/`, `node_modules/` など）、
+/// 隠しディレクトリ（`.` 始まり）、除外パターンに一致するフォルダ／ファイル、
 /// シンボリックリンク、Windows のリパースポイント／クラウドプレースホルダー、
 /// サイズ上限超過ファイル、およびバイナリファイルは自動的に除外されます。
 pub fn execute_grep_cancellable<P: AsRef<Path>>(
@@ -294,9 +417,15 @@ pub fn execute_grep_cancellable<P: AsRef<Path>>(
     };
     let re = Regex::new(&regex_pattern).map_err(|e| format!("無効な正規表現: {}", e))?;
 
-    let mut matches = Vec::new();
+    let active_excludes: Vec<&str> = options
+        .exclude_patterns
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    let mut target_files = Vec::new();
     let mut stack = vec![(root.to_path_buf(), 0usize)];
-    let mut scanned_files = 0usize;
     let mut truncated = false;
     let mut cancelled = false;
 
@@ -326,12 +455,18 @@ pub fn execute_grep_cancellable<P: AsRef<Path>>(
                 .and_then(|n| n.to_str())
                 .unwrap_or_default();
 
-            // 隠しフォルダ・ビルド成果物ディレクトリの除外
-            if file_name.starts_with('.')
-                || file_name == "target"
-                || file_name == "node_modules"
-                || file_name == "build"
-                || file_name == "dist"
+            if options.exclude_hidden && file_name.starts_with('.') {
+                continue;
+            }
+
+            let rel_path = path
+                .strip_prefix(root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if active_excludes
+                .iter()
+                .any(|pat| matches_exclude_pattern(file_name, &rel_path, pat))
             {
                 continue;
             }
@@ -372,7 +507,7 @@ pub fn execute_grep_cancellable<P: AsRef<Path>>(
                     stack.push((path, depth + 1));
                 }
             } else if ft.is_file() {
-                if scanned_files >= options.max_files {
+                if target_files.len() >= options.max_files {
                     truncated = true;
                     break 'walk;
                 }
@@ -393,41 +528,120 @@ pub fn execute_grep_cancellable<P: AsRef<Path>>(
                     continue;
                 }
 
-                if is_binary_file(&path) {
-                    continue;
-                }
+                target_files.push(path);
+            }
+        }
+    }
 
-                scanned_files += 1;
+    // 並列検索時にも結果セットを決定的にするため走査前にパス順へ整列
+    target_files.sort();
 
-                if let Ok(content) = fs::read_to_string(&path) {
-                    for (lineno, line) in content.lines().enumerate() {
-                        for mat in re.find_iter(line) {
-                            let col = line[..mat.start()].chars().count() + 1;
-                            matches.push(GrepMatch {
-                                file_path: path.clone(),
-                                lineno: lineno + 1,
-                                col,
-                                line_text: line.to_string(),
-                                match_len: mat.as_str().chars().count(),
-                            });
-                            if matches.len() >= options.max_matches {
-                                truncated = true;
-                                break 'walk;
+    let mut matches = Vec::new();
+    let mut scanned_files = 0usize;
+
+    if !cancelled {
+        if target_files.len() >= PARALLEL_SEARCH_THRESHOLD {
+            let workers = std::thread::available_parallelism()
+                .map(|n| n.get().min(4))
+                .unwrap_or(2)
+                .min(target_files.len());
+            let next_idx = AtomicUsize::new(0);
+            let total_matches = AtomicUsize::new(0);
+            let hit_limit_flag = AtomicBool::new(false);
+            let cancelled_flag = AtomicBool::new(false);
+            let scanned_counter = AtomicUsize::new(0);
+
+            let worker_results: Vec<Vec<GrepMatch>> = std::thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(workers);
+                for _ in 0..workers {
+                    let files_ref = &target_files;
+                    let re_ref = &re;
+                    let next_ref = &next_idx;
+                    let total_ref = &total_matches;
+                    let limit_ref = &hit_limit_flag;
+                    let cancel_local_ref = &cancelled_flag;
+                    let scanned_ref = &scanned_counter;
+                    let max_matches = options.max_matches;
+
+                    handles.push(scope.spawn(move || {
+                        let mut local = Vec::new();
+                        loop {
+                            if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                                cancel_local_ref.store(true, Ordering::Relaxed);
+                                break;
+                            }
+                            if limit_ref.load(Ordering::Relaxed) {
+                                break;
+                            }
+                            let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                            let Some(path) = files_ref.get(idx) else {
+                                break;
+                            };
+                            let current = total_ref.load(Ordering::Relaxed);
+                            let budget = max_matches.saturating_sub(current);
+                            let mut file_hits = Vec::new();
+                            let (scanned, hit_limit) =
+                                search_single_file(path, re_ref, budget, &mut file_hits);
+                            if scanned {
+                                scanned_ref.fetch_add(1, Ordering::Relaxed);
+                            }
+                            if hit_limit {
+                                limit_ref.store(true, Ordering::Relaxed);
+                            }
+                            if !file_hits.is_empty() {
+                                let prev = total_ref.fetch_add(file_hits.len(), Ordering::Relaxed);
+                                if prev.saturating_add(file_hits.len()) > max_matches {
+                                    limit_ref.store(true, Ordering::Relaxed);
+                                }
+                                local.extend(file_hits);
                             }
                         }
-                    }
+                        local
+                    }));
+                }
+                handles.into_iter().filter_map(|h| h.join().ok()).collect()
+            });
+
+            scanned_files = scanned_counter.load(Ordering::Relaxed);
+            if cancelled_flag.load(Ordering::Relaxed) {
+                cancelled = true;
+            }
+            if hit_limit_flag.load(Ordering::Relaxed) {
+                truncated = true;
+            }
+            for chunk in worker_results {
+                matches.extend(chunk);
+            }
+        } else {
+            for path in &target_files {
+                if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                    cancelled = true;
+                    break;
+                }
+                let budget = options.max_matches.saturating_sub(matches.len());
+                let (scanned, hit_limit) = search_single_file(path, &re, budget, &mut matches);
+                if scanned {
+                    scanned_files += 1;
+                }
+                if hit_limit {
+                    truncated = true;
+                    break;
                 }
             }
         }
     }
 
-    // ファイルパス・行番号順に整列
+    // ファイルパス・行番号・列順に整列し、並列実行で超過した分を切り詰める
     matches.sort_by(|a, b| {
         a.file_path
             .cmp(&b.file_path)
             .then_with(|| a.lineno.cmp(&b.lineno))
             .then_with(|| a.col.cmp(&b.col))
     });
+    if matches.len() > options.max_matches {
+        matches.truncate(options.max_matches);
+        truncated = true;
+    }
 
     Ok(GrepRunResult {
         session: GrepSession {
@@ -584,5 +798,130 @@ mod tests {
 
         assert!(res.cancelled);
         assert!(res.session.matches.is_empty());
+    }
+
+    #[test]
+    fn test_grep_custom_exclude_patterns() {
+        let dir = make_temp_dir("excludes");
+        fs::create_dir_all(dir.join("generated")).unwrap();
+        fs::create_dir_all(dir.join("sub/skip")).unwrap();
+        fs::create_dir_all(dir.join("sub/keep")).unwrap();
+
+        fs::write(dir.join("keep.js"), "needle\n").unwrap();
+        fs::write(dir.join("bundle.min.js"), "needle\n").unwrap();
+        fs::write(dir.join("generated/out.js"), "needle\n").unwrap();
+        fs::write(dir.join("sub/skip/ignored.js"), "needle\n").unwrap();
+        fs::write(dir.join("sub/keep/ok.js"), "needle\n").unwrap();
+
+        let opts = GrepOptions {
+            exclude_patterns: vec![
+                "generated".to_string(),
+                "*.min.js".to_string(),
+                "sub/skip".to_string(),
+            ],
+            ..GrepOptions::default()
+        };
+        let res = execute_grep_cancellable(&dir, "needle", false, &[], &opts, None).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+
+        let matched_names: Vec<String> = res
+            .session
+            .matches
+            .iter()
+            .map(|m| {
+                m.file_path
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        assert_eq!(matched_names, vec!["keep.js", "ok.js"]);
+    }
+
+    #[test]
+    fn test_grep_skips_binary_in_single_read() {
+        let dir = make_temp_dir("binary_single_read");
+        fs::write(dir.join("text.txt"), "token\n").unwrap();
+        fs::write(dir.join("bin.txt"), b"token\x00binary_payload").unwrap();
+
+        let res = execute_grep_cancellable(
+            &dir,
+            "token",
+            false,
+            &["txt"],
+            &GrepOptions::default(),
+            None,
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&dir);
+
+        assert_eq!(res.scanned_files, 1);
+        assert_eq!(res.session.matches.len(), 1);
+        assert_eq!(
+            res.session.matches[0].file_path.file_name().unwrap(),
+            "text.txt"
+        );
+    }
+
+    #[test]
+    fn test_grep_parallel_search_sorts_and_truncates() {
+        let dir = make_temp_dir("parallel");
+        for i in 0..24 {
+            fs::write(dir.join(format!("file_{i:02}.txt")), "hit\nhit\n").unwrap();
+        }
+
+        let all =
+            execute_grep_cancellable(&dir, "hit", false, &["txt"], &GrepOptions::default(), None)
+                .unwrap();
+        assert_eq!(all.scanned_files, 24);
+        assert_eq!(all.session.matches.len(), 48);
+        assert!(!all.truncated);
+        // パス・行番号昇順に並んでいること
+        let first = all.session.matches.first().unwrap();
+        let last = all.session.matches.last().unwrap();
+        assert_eq!(first.file_path.file_name().unwrap(), "file_00.txt");
+        assert_eq!(first.lineno, 1);
+        assert_eq!(last.file_path.file_name().unwrap(), "file_23.txt");
+        assert_eq!(last.lineno, 2);
+
+        let limited_opts = GrepOptions {
+            max_matches: 10,
+            ..GrepOptions::default()
+        };
+        let limited =
+            execute_grep_cancellable(&dir, "hit", false, &["txt"], &limited_opts, None).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+
+        assert!(limited.truncated);
+        assert_eq!(limited.session.matches.len(), 10);
+    }
+
+    #[test]
+    fn test_grep_multibyte_path_exclude_and_exact_limit() {
+        let dir = make_temp_dir("multibyte_exact");
+        let jp_dir = dir.join("日本語フォルダ");
+        let skip_dir = jp_dir.join("skip");
+        fs::create_dir_all(&skip_dir).unwrap();
+        fs::write(jp_dir.join("hit1.txt"), "needle\n").unwrap();
+        fs::write(jp_dir.join("hit2.txt"), "needle\n").unwrap();
+        fs::write(skip_dir.join("no.txt"), "needle\n").unwrap();
+        // 後続ファイルがあるがマッチなし（truncated 誤報されないこと）
+        fs::write(jp_dir.join("zzz_empty.txt"), "nothing here\n").unwrap();
+
+        let opts = GrepOptions {
+            max_matches: 2,
+            // 4バイト境界がマルチバイト文字の途中になる ASCII パターンでもパニックしないこと
+            exclude_patterns: vec!["a/b".to_string(), "./日本語フォルダ/skip".to_string()],
+            ..GrepOptions::default()
+        };
+        let res = execute_grep_cancellable(&dir, "needle", false, &["txt"], &opts, None).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+
+        assert_eq!(res.session.matches.len(), 2);
+        assert!(
+            !res.truncated,
+            "ちょうど上限件数で後続にヒットがない場合は truncated=false のこと"
+        );
     }
 }

@@ -697,8 +697,8 @@ fn test_gui_sidebar_files_tree_full_row_hover_cursor_and_single_click() {
     // 初回描画
     let _ = run_frame(&mut gui, vec![]);
 
-    // テキストが全く描かれていない右側余白 (x = 200.0) を 1px 刻みで走査し、最初の PointingHand 行 (..) の中央を特定
-    let hover_x = 200.0;
+    // テキストやヘッダー右端アイコンボタンと重ならない右側余白 (x = 150.0) を 1px 刻みで走査し、最初の PointingHand 行 (..) の中央を特定
+    let hover_x = 150.0;
     let mut first_row_y = None;
     for y_px in 40..220 {
         let y = y_px as f32;
@@ -940,4 +940,192 @@ fn test_gui_sidebar_scroll_does_not_scroll_editor() {
         gui.core.scroll.0 > 0,
         "エディタ領域上でのホイールスクロールでは正しくスクロールすること"
     );
+}
+
+#[test]
+fn test_grep_jump_syncs_hlsearch_pattern_and_respects_exclude_filter() {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!(
+        "vivivi_gui_grep_e2e_{}_{}",
+        std::process::id(),
+        nanos
+    ));
+    std::fs::create_dir_all(dir.join("skipme")).unwrap();
+    let hit_file = dir.join("note.md");
+    std::fs::write(&hit_file, "alpha keyword_demo omega\n").unwrap();
+    std::fs::write(dir.join("skipme/ignored.md"), "alpha keyword_demo omega\n").unwrap();
+
+    let core = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(core);
+    gui.grep_dir = dir.to_string_lossy().into_owned();
+    gui.grep_ext_filter = "md".to_string();
+    gui.grep_exclude_filter = "skipme".to_string();
+    gui.grep_query = "keyword_demo".to_string();
+    gui.run_grep_search();
+
+    let start = std::time::Instant::now();
+    while gui.grep_in_progress && start.elapsed() < std::time::Duration::from_secs(3) {
+        gui.poll_grep_search();
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+
+    assert!(!gui.grep_in_progress);
+    assert_eq!(gui.grep_results.len(), 1);
+    assert_eq!(gui.grep_results[0].file_path, hit_file);
+
+    // 結果へジャンプするとエディタ本文の hlsearch にパターンが連携される
+    let matched = gui.grep_results[0].clone();
+    gui.open_grep_match(&matched);
+    assert_eq!(gui.core.vi.last_search_pattern(), Some("(?i)keyword_demo"));
+    assert!(gui.core.is_search_highlight_visible);
+    assert!(gui.core.active_search_regex().is_some());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_grep_e2e_multibyte_exclude_ignorecase_jump_and_n_motion() {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!(
+        "vivivi_gui_grep_jp_e2e_{}_{}",
+        std::process::id(),
+        nanos
+    ));
+    let jp_dir = dir.join("日本語フォルダ");
+    let skip_dir = jp_dir.join("skip");
+    std::fs::create_dir_all(&skip_dir).unwrap();
+    let target_file = jp_dir.join("Memo.md");
+    std::fs::write(&target_file, "first alpha\nmiddle\nsecond ALPHA\n").unwrap();
+    std::fs::write(skip_dir.join("ignored.md"), "alpha skipped\n").unwrap();
+
+    let core = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(core);
+    // smartcase=true でも grep_ignore_case=true の結果ジャンプ後に本文 hlsearch/n が大小無視で動くこと
+    gui.core.config.editing.ignorecase = true;
+    gui.core.config.editing.smartcase = true;
+    gui.grep_dir = dir.to_string_lossy().into_owned();
+    gui.grep_ext_filter = "md".to_string();
+    gui.grep_exclude_filter = "a/b, ./日本語フォルダ/skip".to_string();
+    gui.grep_ignore_case = true;
+    gui.grep_query = "Alpha".to_string();
+    gui.run_grep_search();
+
+    let start = std::time::Instant::now();
+    while gui.grep_in_progress && start.elapsed() < std::time::Duration::from_secs(3) {
+        gui.poll_grep_search();
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+
+    assert!(!gui.grep_in_progress);
+    assert_eq!(gui.grep_results.len(), 2);
+    assert!(gui.grep_results.iter().all(|m| m.file_path == target_file));
+
+    let first_match = gui.grep_results[0].clone();
+    gui.open_grep_match(&first_match);
+    assert_eq!(gui.core.cursor.pos.line, 0);
+    let re = gui
+        .core
+        .active_search_regex()
+        .expect("hlsearch 正規表現が有効であること");
+    assert!(re.is_match("alpha"));
+    assert!(re.is_match("ALPHA"));
+
+    // 生イベント 'n' で次のヒット行（2行目=index 2）へ移動すること
+    let ctx = egui::Context::default();
+    let mut out = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(1280.0, 800.0),
+            )),
+            events: vec![Event::Text("n".to_string())],
+            ..Default::default()
+        },
+        |ui| {
+            gui.process_frame_inputs(ui.ctx());
+        },
+    );
+    out.textures_delta.clear();
+    assert_eq!(gui.core.cursor.pos.line, 2);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_tree_file_count_setting_and_collapse_all() {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!(
+        "vivivi_gui_tree_count_e2e_{}_{}",
+        std::process::id(),
+        nanos
+    ));
+    let sub = dir.join("sub");
+    std::fs::create_dir_all(sub.join("deep")).unwrap();
+    std::fs::write(sub.join("f1.txt"), "1").unwrap();
+    std::fs::write(sub.join("deep/f2.txt"), "2").unwrap();
+
+    let core = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(core);
+    assert!(gui.core.config.appearance.gui.show_tree_file_count);
+    gui.navigate_sidebar_dir(dir.clone());
+
+    let start = std::time::Instant::now();
+    while gui.async_tree.is_scanning() && start.elapsed() < std::time::Duration::from_secs(3) {
+        gui.async_tree.poll();
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+
+    // 非同期ファイル数カウントの開始→is_counting_files()→完了通知ループを検証
+    gui.async_tree.request_missing_file_counts();
+    let start_cnt = std::time::Instant::now();
+    while gui.async_tree.is_counting_files()
+        && start_cnt.elapsed() < std::time::Duration::from_secs(3)
+    {
+        gui.async_tree.poll();
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    assert!(!gui.async_tree.is_counting_files());
+    assert_eq!(
+        gui.async_tree.folder_file_count(&sub).map(|c| c.count),
+        Some(2)
+    );
+
+    // 展開してから一括折りたたみで expanded_dirs() が空になること
+    assert!(gui.async_tree.toggle_expand(&sub));
+    let start_exp = std::time::Instant::now();
+    while gui.async_tree.is_scanning() && start_exp.elapsed() < std::time::Duration::from_secs(3) {
+        gui.async_tree.poll();
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    assert!(!gui.async_tree.expanded_dirs().is_empty());
+    gui.async_tree.collapse_all();
+    assert!(gui.async_tree.expanded_dirs().is_empty());
+    assert!(gui.async_tree.visible_rows().iter().all(|r| r.depth == 0));
+
+    // config.toml の往復保存に新フィールドが含まれる
+    gui.settings_dialog
+        .draft_config
+        .appearance
+        .gui
+        .show_tree_file_count = false;
+    gui.settings_dialog.draft_config.tools.grep_exclude_patterns =
+        vec!["target".to_string(), "*.log".to_string()];
+    let toml_str = gui.settings_dialog.draft_config.to_toml().unwrap();
+    let parsed = vivivi_app::config::AppConfig::from_toml(&toml_str).unwrap();
+    assert!(!parsed.appearance.gui.show_tree_file_count);
+    assert_eq!(
+        parsed.tools.grep_exclude_patterns,
+        vec!["target".to_string(), "*.log".to_string()]
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -54,6 +54,8 @@ check_update = true            # 起動時の自動更新確認
 update_check_interval_hours = 24 # 自動更新チェック間隔（時間、0で毎回確認）
 update_prerelease = false      # プレリリース版 (alpha/beta/rc) を更新対象に含めるか
 # skipped_update_version = "1.4.0" # 自動更新通知をスキップするバージョン（任意）
+menu_language = "ja"           # GUIメニュー表示言語 ("ja": 日本語 / "en": English)
+restore_session = true         # 前回ワークスペースのセッション（タブ・分割・カーソル等）を復元
 
 # ==========================================
 # 2. 表示・外観 (Appearance)
@@ -61,6 +63,7 @@ update_prerelease = false      # プレリリース版 (alpha/beta/rc) を更新
 [appearance]
 theme = "tokyo-night"          # アクティブテーマ (themes/<name>.toml)
 line_number = true             # 行番号表示 (nu)
+ruler = true                   # 上部桁ルーラー表示 (ru)
 relative_number = false        # 相対行番号表示 (rnu)
 wrap = false                   # 右端折り返し (wrap)
 gutter_markers = true          # 変更行ガター強調 (未保存:黄 / 保存済み:緑)
@@ -78,6 +81,7 @@ cursor_corner_radius = 0.0     # px (0.0 で直角)
 ime_auto_restore = true        # Normal復帰時IME自動OFF後、Insert/Replace復帰時に前回IME状態を自動復元 (Windows)
 show_tips_on_startup = false   # GUI 起動時に OnePointTips ダイアログを表示するか
 icon_theme = "emoji"           # ファイルアイコンテーマ ("emoji", "catppuccin", "tabler", "phosphor", "lucide", "material", "seti", "symbols", "vscode")
+show_tree_file_count = true    # ファイルツリーのフォルダ配下ファイル数を表示（上限 999+）
 
 # ==========================================
 # 3. 不可視文字・空白 (Invisibles)
@@ -110,6 +114,7 @@ difflog_max_generations = 50   # 世代保持上限数
 outline_auto_open = false      # 起動時にアウトラインペインを開くか
 outline_width = 30             # アウトラインペイン幅 (文字数)
 code_folding_level = 0         # 初期折り畳みレベル (0: すべて展開)
+grep_exclude_patterns = ["target", "node_modules", "build", "dist"] # Grep 検索の除外フォルダ・パターン（* / ? 対応）
 
 # ==========================================
 # 6. キーマップ・操作体系 (Keymaps)
@@ -132,8 +137,8 @@ preset = "vi"                  # "vi" または "windows" (Shift+矢印, Ctrl+C/
 | :------------- | :----------------- | :---------------------------------------------------------------------- |
 | **一般**       | `[general]`        | デフォルト文字コード、改行形式、クリップボード同期、自動更新            |
 | **表示・外観** | `[appearance]`     | テーマ指定、行番号表示、相対行番号、折り返し、ガター強調                |
-| **GUI固有**    | `[appearance.gui]` | フォント指定、フォントサイズ、ミニマップ、落下演出、省電力、IME自動復元 |
+| **GUI固有**    | `[appearance.gui]` | フォント、サイズ、ミニマップ、落下演出、省電力、IME復元、ツリー件数表示 |
 | **不可視文字** | `[invisibles]`     | タブ、半角/全角スペース、改行記号の可視化スタイル                       |
 | **入力・編集** | `[editing]`        | タブ幅、スペース展開、検索の大文字小文字判定、罫線保護                  |
-| **独自ツール** | `[tools]`          | DiffLog世代バックアップ、アウトライン幅、コード折り畳み                 |
+| **独自ツール** | `[tools]`          | DiffLog世代バックアップ、アウトライン幅、コード折り畳み、Grep除外       |
 | **キーマップ** | `[keymap]`         | プリセット体系 (Vi / Windows) および個別キーバインド定義                |

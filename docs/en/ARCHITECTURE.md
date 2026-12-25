@@ -61,7 +61,8 @@ graph TD
 Provides fundamental data structures, transactional undo, and encoding I/O.
 - `gap_buffer.rs`: $O(1)$ local edit GapBuffer with dynamic reallocation.
 - `undo/`: Transactional undo manager and Persistent Undo (`.undofile`) serializer/deserializer.
-- `buffer.rs`: `TextBuffer` integrating `GapBuffer` and `UndoMgr` with persistent undo hooks.
+- `buffer/`: `TextBuffer` integrating `GapBuffer` / `PieceTreeBuffer` and `UndoMgr` (`mod.rs`, `edit.rs`, `lines.rs`) with persistent undo hooks.
+- `piece_tree.rs`: `PieceTreeBuffer` for full editing of Gigabyte-scale Lv.3 files (paired with `memmap2`).
 - `encoding.rs`: BOM detection, UTF-8 / Shift_JIS / CP932 / EUC-JP / UTF-16LE/BE conversions, and early signature detection.
 - `cursor.rs`: Buffer coordinate tracking (line, column, byte offset).
 - `paren.rs`: Matching bracket search for `()`, `{}`, `[]`, `<>` skipping strings and comments.
@@ -75,7 +76,7 @@ Handles Vi/Vim/ViVi modal state transitions, key sequence parsing, and ex comman
 - `mode.rs`: Mode definitions for Normal, Insert, Replace, Visual, VisualLine, VisualBlock, CommandLine.
 - `command.rs` / `parser/`: Stateful command parser handling counts, registers, 2-key sequences, Fold actions (`zc`, `zo`, `za`, `zM`, `zR`, `z<lvl>`), and Git hunk navigation (`]c`, `[c`).
 - `register.rs`: Unnamed, named, system clipboard, and rectangular (`BlockWise`) registers.
-- `engine/`: Decomposed submodules (`motion.rs`, `operate.rs`, `visual.rs`, `text_object.rs`, `ex.rs`).
+- `engine/`: Decomposed submodules (`mod.rs`, `motion.rs`, `operate.rs`, `visual.rs`, `text_object.rs`, `ex.rs`, `exec.rs`, `exec_edit.rs`, `helpers.rs`).
 
 ### 4.3 `vivivi-modes`
 Houses editing assistance modes and tooling engines.
@@ -85,6 +86,7 @@ Houses editing assistance modes and tooling engines.
 - `trim.rs`: Zero-copy trailing whitespace trimming for ASCII spaces, tabs, and full-width spaces.
 - `diff.rs` / `difflog.rs`: LCS Unified Diff generation and `.difflog` revision backups.
 - `git.rs`: Zero-dependency `git` CLI async snapshot, `HEAD`-relative line diff, hunk navigation, and revert/stage engine.
+- `archive.rs`: `.zip` archive listing and read-only tab viewing (with Shift-JIS filename decoding and security guards).
 - `template.rs` / `todo.rs` / `folding.rs` / `grep.rs` / `filer.rs` / `project.rs` / `print.rs`.
 - `migemo.rs` / `keisen/` / `outline.rs` / `csv.rs` / `expr_subst.rs` / `conv.rs` / `align.rs` / `renumber.rs` / `dabbrev.rs` / `abbrev.rs` / `dynamic_macro.rs` / `lex_edit.rs` / `zen_coding.rs` / `calc.rs` / `syntax/`.
 
@@ -97,14 +99,15 @@ Standalone application-agnostic self-update crate.
 
 ### 4.5 `vivivi-app`
 Provides the headless session layer and terminal TUI frontend.
-- `config.rs` / `theme.rs` / `panic_log.rs`: 6-category TOML configuration, 5 built-in color themes, panic logs, and `vivicrsh.out` aggregate crash dump engine.
-- `tui/app/`: Session state & LargeFile mode (`mod.rs`), multi-tab management (`tabs.rs`), window splitting (`windows.rs`), file I/O (`files.rs`), external process piping (`process.rs`), Hex/LSP/Tree-sitter orchestration (`lsp_treesitter.rs`), Zed-style Git integration (`git.rs`), and editing helpers (`editing_ops.rs`, `dialogs_and_config.rs`, `update.rs`, `tools/`).
-- `tui/event/`: Key dispatch (`mod.rs`, `modes.rs`), modals (`modals.rs`), Hex input (`hex.rs`), Windows shortcuts (`windows_keys.rs`), and Ex command execution (`ex/mod.rs`, `ex/settings/`, `ex/substitute.rs`, `ex/text.rs`, `ex/tools.rs`).
+- `config/` (`mod.rs`, `types.rs`, `template.rs`) / `theme.rs` / `panic_log.rs`: 6-category TOML configuration, 5 built-in color themes, panic logs, and `vivicrsh.out` aggregate crash dump engine.
+- `tui/app/`: Session state & LargeFile mode (`mod.rs`), multi-tab management (`tabs.rs`), window splitting (`windows.rs`), file I/O (`files.rs`), external file change detection (`file_watch.rs`), safety guards (`runtime_guards.rs`), external process piping (`process.rs`), Hex/LSP/Tree-sitter orchestration (`lsp_treesitter.rs`), Zed-style Git integration (`git.rs`), and editing helpers (`editing_ops.rs`, `dialogs_and_config.rs`, `update.rs`, `tools/`).
+- `tui/event/`: Key dispatch (`mod.rs`, `modes.rs`), modals (`modals.rs`), Hex input (`hex.rs`), Windows shortcuts (`windows_keys.rs`), and Ex command execution (`ex/mod.rs`, `ex/settings/`, `ex/substitute.rs`, `ex/text.rs`, `ex/tools/` [`mod.rs`, `diff_and_grep.rs`, `lsp_and_ast.rs`, `views_and_meta.rs`]).
 - `tui/ui/`: Modular TUI widgets & shared help Markdown parser (`editor.rs`, `help.rs`, `markdown.rs`, `hex_view.rs`, `lsp_view.rs`, `outline.rs`, `status.rs`, `settings.rs`, `cmd_exec.rs`).
 
 ### 4.6 `vivivi-gui`
 Provides the native desktop GUI frontend powered by `egui` / `eframe`.
-- `app/`: Main update loop (`mod.rs`), canvas renderer (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`, `scrollbar.rs` [3-lane Overview Ruler scrollbar]), input & IME protection & particles (`input/`: `mod.rs`, `keymap.rs`), UI panels (`panels/`: `mod.rs`, `icon_renderer.rs` [9 vector icon themes], `top_bar.rs`, `menu_dropdown.rs`, `sidebar.rs`, `sidebar_git.rs` [read-only Git panel], `bottom_bar.rs`, `zen.rs`), modals (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `markdown_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`), 2-pane preferences dialog (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`), and asynchronous file tree (`async_tree.rs`).
+- `app/`: Main update loop (`mod.rs`), canvas renderer (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_line.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`, `scrollbar.rs` [3-lane Overview Ruler scrollbar]), input & IME protection & particles (`input/`: `mod.rs`, `event_handlers.rs`, `keymap.rs`), UI panels (`panels/`: `mod.rs`, `icon_renderer.rs` [9 vector icon themes], `ui_icons.rs`, `top_bar.rs`, `menu_dropdown.rs`, `sidebar.rs`, `sidebar_search.rs`, `sidebar_outline.rs`, `sidebar_git.rs` [read-only Git panel], `bottom_bar.rs`, `zen.rs`), modals (`modals/`: `mod.rs`, `diff_viewer.rs`, `git_hunk.rs`, `help_preview.rs`, `markdown_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`), 2-pane preferences dialog (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`), and asynchronous file tree (`async_tree.rs`).
+- `session.rs`: Workspace/session persistence and restore (tabs, splits, cursors, expanded tree).
 - `ambient_audio.rs`: Procedural ambient sound synthesis (5 color noises: White, Pink, Brown, Grey, Green with gentle low-pass softening, ultra-slow subtle drift, and light stereo crossfeed) for Zen mode with lazy-initialized `cpal` output stream management.
 - `mermaid.rs`: Pure-Rust Mermaid diagram SVG generation (`mermaid-rs-renderer`) and `resvg` rasterization with lazy font initialization, theme-aware LRU texture caching, and click-to-zoom viewer state.
 - `visualize.rs`: 2D Force-Directed Graph for project dependency and freshness visualization.

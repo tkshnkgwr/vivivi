@@ -4,6 +4,36 @@
 
 ---
 
+## [1.14.0] - 2026-12-25
+
+### Added
+- **Grep 検索キーワードのハイライト表示 ＆ 本文 `hlsearch` 連携（`vivivi-vi`, `vivivi-gui`）**:
+  - サイドバー `検索` タブの結果行で `LayoutJob` による一致箇所の強調表示（`trim()` 先頭空白オフセット補正・長文ウィンドウ切り出し）に対応。
+  - `ViEngine::set_last_search_pattern()` を追加し、検索結果クリックジャンプ後にエディタ本文の `hlsearch`（および `n` / `N` 移動、`grep_ignore_case` を反映した `(?i)` 付与）へ自動連携。
+- **Grep 検索の除外フォルダ・パターン指定対応（`vivivi-modes`, `vivivi-app`, `vivivi-gui`）**:
+  - `[tools].grep_exclude_patterns`（既定: `["target", "node_modules", "build", "dist"]`、`*` / `?` ワイルドカード・相対パス対応）およびサイドバー除外入力欄・設定ダイアログ「5. 独自ツール」を追加。
+- **Zen モードのノイズ選択ツールチップ表示（`vivivi-gui`）**:
+  - `AmbientSoundKind::description_ja()` を追加し、集中音響 `ComboBox` 本体および 5 種（ホワイト／ピンク／ブラウン／グレー／グリーン）各項目にツールチップ説明を付与。
+- **ファイルツリーのフォルダ配下ファイル数表示 ＆「全て折りたたむ」ボタン（`vivivi-app`, `vivivi-gui`）**:
+  - `[appearance.gui].show_tree_file_count`（既定 `true`）で ON/OFF 可能な非同期再帰ファイル数集計（キャッシュ対応、999 件到達時は `999+` で即打ち切り）と、ヘッダー更新ボタン隣の「全て折りたたむ」ボタン（`UiIcon::CollapseAll` / `collapse_all()`）を追加。
+- **Git パネルのトータル追加／削除行数表示（`vivivi-modes`, `vivivi-gui`）**:
+  - `parse_git_numstat()` および未追跡ファイル／ディレクトリ（深さ・件数・サイズガード付き）の行数集計により、サイドバー Git パネルの 2 段目ヘッダーへ `{count}件 +N -M` を表示（最小幅 160px でもレイアウト崩れなし）。
+
+### Changed
+- **Grep 検索の高速化（`vivivi-modes`）**:
+  - 従来の 1 ファイル 2 回オープン（`is_binary_file()` + `fs::read_to_string()`）を 1 回の `fs::read()`＋先頭 1 KiB NUL バイト判定へ統合し、対象 16 ファイル以上で `std::thread::scope` による並列検索を実施。
+- **CI リリースワークフローの並列化（`.github/workflows/release.yml`）**:
+  - `verify`（fmt / clippy / test / doctest / doc）と `build-release`（Windows x86_64 ビルド＆パッケージング）を並列ジョブ化し、`publish-release` で両完了後に GitHub Release を公開する構成へ分離。
+
+### Fixed
+- **監査で検出された境界値・描画・同期不具合の修正（`vivivi-modes`, `vivivi-gui`）**:
+  - `matches_exclude_pattern` の日本語マルチバイト文字に対する UTF-8 境界外スライス・パニックをバイト比較化で修正（先頭 `./`・`/` 正規化も対応）。
+  - 並列 Grep 検索時の処理順決定性（走査前 `target_files.sort()`）と、ちょうど `max_matches` 件で `truncated = true` となる誤報を修正。
+  - 非同期ファイル数カウント中の再描画要求漏れ（`is_counting_files()`＋`request_repaint_after(50ms)`）と、長いフォルダ名・右端バッジの描画重複（ラベルクリップ）を修正。
+  - 先頭空白を含む Grep マッチのハイライト終端ズレ、および設定キャンセル時にサイドバーの `grep_exclude_filter` が巻き戻る挙動を修正。
+
+---
+
 ## [1.13.0] - 2026-12-23
 
 ### Added

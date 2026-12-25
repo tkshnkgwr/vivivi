@@ -40,7 +40,9 @@ Refining the feature-rich property sheets of ViVi 3/4, `vivivi` provides a moder
 ### Interaction Features
 - **Incremental Search**: Typing in the top-left search bar highlights matching settings and jumps directly to the relevant tab.
 - **Instant Preview (Apply Button)**: Preview changes such as font size or line numbers on the background editor canvas without closing the dialog.
+- **Folder File Count under "2. Appearance"**: Provides a checkbox to toggle `appearance.gui.show_tree_file_count` (default `true`), displaying recursive file counts (capped at `999+`) on folders in the file tree.
 - **IME Auto-Restore under "5. Tools"**: Provides a checkbox for Windows GUI environments to toggle `appearance.gui.ime_auto_restore` (default `true`). Automatically turns IME OFF when returning to Normal mode via `Esc`, and when enabled, automatically restores the previous IME state upon re-entering Insert/Replace mode.
+- **Grep Exclude Patterns under "5. Tools"**: Provides a comma-separated input field for `tools.grep_exclude_patterns` (supporting `*` / `?` wildcards and relative paths).
 - **Save & Close**: Immediately applies and persists changes to `%USERPROFILE%\.vivivi\config.toml`.
 
 ---

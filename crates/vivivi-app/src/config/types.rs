@@ -66,6 +66,14 @@ fn default_update_interval_hours() -> u64 {
 fn default_menu_language() -> String {
     "ja".to_string()
 }
+fn default_grep_exclude_patterns() -> Vec<String> {
+    vec![
+        "target".to_string(),
+        "node_modules".to_string(),
+        "build".to_string(),
+        "dist".to_string(),
+    ]
+}
 
 /// GUI エディタのカーソル表示形状設定。
 ///
@@ -273,6 +281,9 @@ pub struct AppearanceGuiConfig {
     /// サイドバー・タブバーのファイルアイコンテーマ（全 9 パターン）
     #[serde(default)]
     pub icon_theme: IconTheme,
+    /// ファイルツリーのフォルダに配下の再帰ファイル数を表示するか
+    #[serde(default = "default_true")]
+    pub show_tree_file_count: bool,
 }
 
 impl Default for AppearanceGuiConfig {
@@ -290,6 +301,7 @@ impl Default for AppearanceGuiConfig {
             ime_auto_restore: true,
             show_tips_on_startup: false,
             icon_theme: IconTheme::Emoji,
+            show_tree_file_count: true,
         }
     }
 }
@@ -431,6 +443,9 @@ pub struct ToolsConfig {
     /// 初期折り畳みレベル (0: すべて展開)
     #[serde(default)]
     pub code_folding_level: usize,
+    /// Grep 検索で除外するフォルダ名・グロブパターン一覧
+    #[serde(default = "default_grep_exclude_patterns")]
+    pub grep_exclude_patterns: Vec<String>,
 }
 
 impl Default for ToolsConfig {
@@ -441,6 +456,7 @@ impl Default for ToolsConfig {
             outline_auto_open: false,
             outline_width: 30,
             code_folding_level: 0,
+            grep_exclude_patterns: default_grep_exclude_patterns(),
         }
     }
 }

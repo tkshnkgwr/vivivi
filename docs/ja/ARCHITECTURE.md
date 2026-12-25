@@ -61,7 +61,8 @@ graph TD
 テキストバッファの基盤データ構造とファイルI/O、エンコーディング処理を担当します。
 - `gap_buffer.rs`: $O(1)$ 局所編集を実現するギャップバッファ。
 - `undo/`: トランザクション対応Undoマネージャおよび永続Undo（`.undofile`）シリアライザ。
-- `buffer.rs`: `GapBuffer` と `UndoMgr` を統合した `TextBuffer`。永続Undo自動保存・復元フック。
+- `buffer/`: `GapBuffer` / `PieceTreeBuffer` と `UndoMgr` を統合した `TextBuffer`（`mod.rs`, `edit.rs`, `lines.rs`）。永続Undo自動保存・復元フック。
+- `piece_tree.rs`: 巨大ファイル Lv.3 完全編集向けの `PieceTreeBuffer`（`memmap2` 併用）。
 - `encoding.rs`: BOM判定、UTF-8 / Shift_JIS / CP932 / EUC-JP / UTF-16LE/BE 相互変換、早期自動判別。
 - `cursor.rs`: バッファ内座標（行・列・オフセット）追跡。
 - `paren.rs`: `()`, `{}`, `[]`, `<>` の文字列・コメントスキップ対応括弧探索。
@@ -75,7 +76,7 @@ Vi/VimおよびViVi互換のモード状態遷移とコマンドパース、ex�
 - `mode.rs`: Normal, Insert, Replace, Visual, VisualLine, VisualBlock, CommandLine モード定義。
 - `command.rs` / `parser/`: カウント・レジスタ・2打鍵・Foldアクション（`zc`, `zo`, `za`, `zM`, `zR`, `z<lvl>`）・Git Hunk ナビゲーション（`]c`, `[c`）を含む状態機械パーサー。
 - `register.rs`: 無名、名前付き、クリップボード、矩形（`BlockWise`）レジスタおよび履歴管理。
-- `engine/`: サブモジュール分割された実行コア（`motion.rs`, `operate.rs`, `visual.rs`, `text_object.rs`, `ex.rs`）。
+- `engine/`: サブモジュール分割された実行コア（`mod.rs`, `motion.rs`, `operate.rs`, `visual.rs`, `text_object.rs`, `ex.rs`, `exec.rs`, `exec_edit.rs`, `helpers.rs`）。
 
 ### 4.3 `vivivi-modes`
 ViVi特有のキラー編集支援機能およびモダンツール機能エンジン群を提供します。
@@ -85,6 +86,7 @@ ViVi特有のキラー編集支援機能およびモダンツール機能エン�
 - `trim.rs`: 半角・タブ・全角スペース対応のゼロコピー行末空白トリミング。
 - `diff.rs` / `difflog.rs`: LCSアルゴリズムに基づくUnified Diff生成と `.difflog` 世代バックアップ。
 - `git.rs`: `git` CLI ベースの非同期リポジトリスナップショット・`HEAD` 基準行差分・Hunk ナビゲーション・Revert/Stage エンジン。
+- `archive.rs`: `.zip` アーカイブ一覧表示・読み取り専用タブ閲覧（Shift-JIS デコード・セキュリティガード対応）。
 - `template.rs` / `todo.rs` / `folding.rs` / `grep.rs` / `filer.rs` / `project.rs` / `print.rs`。
 - `migemo.rs` / `keisen/` / `outline.rs` / `csv.rs` / `expr_subst.rs` / `conv.rs` / `align.rs` / `renumber.rs` / `dabbrev.rs` / `abbrev.rs` / `dynamic_macro.rs` / `lex_edit.rs` / `zen_coding.rs` / `calc.rs` / `syntax/`。
 
@@ -97,14 +99,15 @@ ViVi特有のキラー編集支援機能およびモダンツール機能エン�
 
 ### 4.5 `vivivi-app`
 ヘッドレス共通セッション層および Ratatui/Crossterm 端末フロントエンドを担当します。
-- `config.rs` / `theme.rs` / `panic_log.rs`: 6大カテゴリ TOML 設定管理、5大ビルトインテーマ、パニックログ＆`vivicrsh.out` 未保存バッファ集約ダンプ。
-- `tui/app/`: アプリケーション状態・大容量軽量モード (`mod.rs`)、マルチタブ管理 (`tabs.rs`)、画面分割 (`windows.rs`)、ファイル I/O (`files.rs`)、外部プロセス連携 (`process.rs`)、LSP/Tree-sitter 統合 (`lsp_treesitter.rs`)、Zed 風 Git 統合 (`git.rs`)、編集・ダイアログ支援 (`editing_ops.rs`, `dialogs_and_config.rs`, `update.rs`, `tools/`)。
-- `tui/event/`: キーイベントディスパッチ (`mod.rs`, `modes.rs`)、モーダル制御 (`modals.rs`)、Hex 入力 (`hex.rs`)、Windows ショートカット共存 (`windows_keys.rs`)、Ex コマンド実行 (`ex/mod.rs`, `ex/settings/`, `ex/substitute.rs`, `ex/text.rs`, `ex/tools.rs`)。
+- `config/` (`mod.rs`, `types.rs`, `template.rs`) / `theme.rs` / `panic_log.rs`: 6大カテゴリ TOML 設定管理、5大ビルトインテーマ、パニックログ＆`vivicrsh.out` 未保存バッファ集約ダンプ。
+- `tui/app/`: アプリケーション状態・大容量軽量モード (`mod.rs`)、マルチタブ管理 (`tabs.rs`)、画面分割 (`windows.rs`)、ファイル I/O (`files.rs`)、外部変更検知 (`file_watch.rs`)、安全ガード (`runtime_guards.rs`)、外部プロセス連携 (`process.rs`)、LSP/Tree-sitter 統合 (`lsp_treesitter.rs`)、Zed 風 Git 統合 (`git.rs`)、編集・ダイアログ支援 (`editing_ops.rs`, `dialogs_and_config.rs`, `update.rs`, `tools/`)。
+- `tui/event/`: キーイベントディスパッチ (`mod.rs`, `modes.rs`)、モーダル制御 (`modals.rs`)、Hex 入力 (`hex.rs`)、Windows ショートカット共存 (`windows_keys.rs`)、Ex コマンド実行 (`ex/mod.rs`, `ex/settings/`, `ex/substitute.rs`, `ex/text.rs`, `ex/tools/` [`mod.rs`, `diff_and_grep.rs`, `lsp_and_ast.rs`, `views_and_meta.rs`])。
 - `tui/ui/`: TUI ウィジェット描画（`editor.rs`, `help.rs`, `markdown.rs`, `hex_view.rs`, `lsp_view.rs`, `outline.rs`, `status.rs`, `settings.rs`, `cmd_exec.rs` 等）。
 
 ### 4.6 `vivivi-gui`
 `egui` / `eframe` によるネイティブ・デスクトップ GUI フロントエンドを担当します。
-- `app/`: メインループ (`mod.rs`)、キャンバス描画 (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`, `scrollbar.rs` [3レーン Overview Ruler 縦スクロールバー])、入力・IME 保護・パーティクル発火 (`input/`: `mod.rs`, `keymap.rs`)、UI ペイン (`panels/`: `mod.rs`, `icon_renderer.rs` [9種ベクターアイコン], `top_bar.rs`, `menu_dropdown.rs`, `sidebar.rs`, `sidebar_git.rs` [閲覧専用 Git パネル], `bottom_bar.rs`, `zen.rs`)、モーダル (`modals/`: `mod.rs`, `git_hunk.rs`, `help_preview.rs`, `markdown_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`)、2ペイン設定ダイアログ (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`)、非同期クラウド耐障害ツリー (`async_tree.rs`)。
+- `app/`: メインループ (`mod.rs`)、キャンバス描画 (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_line.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`, `scrollbar.rs` [3レーン Overview Ruler 縦スクロールバー])、入力・IME 保護・パーティクル発火 (`input/`: `mod.rs`, `event_handlers.rs`, `keymap.rs`)、UI ペイン (`panels/`: `mod.rs`, `icon_renderer.rs` [9種ベクターアイコン], `ui_icons.rs`, `top_bar.rs`, `menu_dropdown.rs`, `sidebar.rs`, `sidebar_search.rs`, `sidebar_outline.rs`, `sidebar_git.rs` [閲覧専用 Git パネル], `bottom_bar.rs`, `zen.rs`)、モーダル (`modals/`: `mod.rs`, `diff_viewer.rs`, `git_hunk.rs`, `help_preview.rs`, `markdown_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`)、2ペイン設定ダイアログ (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`)、非同期クラウド耐障害ツリー (`async_tree.rs`)。
+- `session.rs`: ワークスペース／セッション（タブ・分割・カーソル・展開ツリー）の永続化と復元。
 - `ambient_audio.rs`: Zen モード向けプロシージャル集中音響合成（ホワイト・ピンク・ブラウン・グレー・グリーンのカラーノイズ5種、高域ローパス・超低速ゆらぎ・軽いステレオ化）および `cpal` 遅延初期化ストリーム再生管理。
 - `mermaid.rs`: `mermaid-rs-renderer` + `resvg` による純粋 Rust Mermaid 図 SVG 生成・ラスタライズ・フォント遅延初期化・LRU テクスチャキャッシュおよび拡大ビューア状態管理。
 - `visualize.rs`: 2D 力学モデル（Force-Directed Graph）によるプロジェクト可視化グラフ。

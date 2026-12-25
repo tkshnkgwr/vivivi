@@ -254,3 +254,17 @@ cargo build --release --workspace
 | 15-11 | Auto-Update TLS & `update.log` Logging        | Run `:checkupdate` and inspect `%USERPROFILE%\.vivivi\logs\update.log`                              | Succeeds behind corporate proxies via OS trust store and appends timestamped check logs                   |   [ ]   |
 | 15-12 | GUI Markdown Preview Mermaid & Click-to-Zoom  | Open `:mdp` on `README.md`; toggle Diagram/Code, click diagram to zoom, toggle Actual/Fit, press Esc | Renders themed Japanese-safe diagrams offline; click opens actual-size zoom modal; `Esc` closes zoom only |   [ ]   |
 
+---
+
+## 16. Grep Enhancements, File Tree, Git Panel & Zen Tooltips
+
+| No.   | Test Item                                     | Action / Key Sequence                                                                                     | Expected Result                                                                                                 | Checked |
+| :---- | :-------------------------------------------- | :-------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------- | :-----: |
+| 16-1  | Grep Search Keyword Highlighting              | Run a search in the sidebar `Search` tab; inspect result rows and jump to a match                         | Matched spans highlight cleanly (indent/long-line adjusted) and sync with editor `hlsearch` and `n`/`N` motion  |   [ ]   |
+| 16-2  | Grep Parallel Search Performance              | Search a directory with 16+ text files mixed with binary files                                            | Completes quickly using single-open reads and parallel workers; skips binaries and sorts by path/line/col       |   [ ]   |
+| 16-3  | Grep Exclude Folders & Patterns               | Configure excludes (e.g., `*.min.js`, `sub/skip`, multibyte paths) in Settings -> Tools and sidebar field | Matching folders/files are excluded from results without panicking on multibyte UTF-8 paths                     |   [ ]   |
+| 16-4  | Zen Mode Noise Description Tooltips           | Enter Zen Mode (`F11`) and hover the sound selector ComboBox and all 5 noise dropdown items               | Displays a descriptive Japanese tooltip for each noise type (White, Pink, Brown, Grey, Green)                   |   [ ]   |
+| 16-5  | File Tree Recursive Folder File Counts        | Inspect folder badges in `Files` tab and toggle `show_tree_file_count` in Settings -> Appearance          | Displays async recursive counts (capped at `999+`); turning it OFF hides badges and stops background counting   |   [ ]   |
+| 16-6  | File Tree "Collapse All" Button               | Expand nested folders, then click the "Collapse All" button next to Refresh in the header                 | Collapses all expanded folders in one click, leaving only top-level entries visible                             |   [ ]   |
+| 16-7  | Git Panel Total Added / Deleted Line Counts   | Open the sidebar `Git` tab in a repo with edits, untracked files/dirs at normal and narrow (160px) widths | Second header row displays `{count}件 +N -M`; narrow widths never clip the refresh button or line count totals   |   [ ]   |
+

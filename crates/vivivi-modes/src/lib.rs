@@ -78,10 +78,11 @@ pub use git::{
     GitDiffSummary, GitFileStatus, GitHunk, GitHunkKind, GitLineChange, GitRepoSnapshot,
     apply_revert_hunk, compute_git_diff, fetch_head_file_lines, fetch_repo_snapshot,
     find_hunk_at_or_nearest, find_next_hunk_index, find_prev_hunk_index, normalize_git_path,
-    parse_porcelain_z, stage_file, unstage_file,
+    parse_git_numstat, parse_porcelain_z, stage_file, unstage_file,
 };
 pub use grep::{
-    GrepMatch, GrepOptions, GrepRunResult, GrepSession, execute_grep, execute_grep_cancellable,
+    DEFAULT_GREP_EXCLUDES, GrepMatch, GrepOptions, GrepRunResult, GrepSession, execute_grep,
+    execute_grep_cancellable,
 };
 pub use gutter::{ChangeTracker, LineChangeState};
 pub use hex::{

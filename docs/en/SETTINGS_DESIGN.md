@@ -97,6 +97,7 @@ cursor_corner_radius = 0.0     # px (0.0 = right-angled corners)
 ime_auto_restore = true        # Windows: restore previous IME state when re-entering Insert/Replace mode
 show_tips_on_startup = false   # Show OnePointTips dialog on GUI startup
 icon_theme = "emoji"           # File icon theme ("emoji", "catppuccin", "tabler", "phosphor", "lucide", "material", "seti", "symbols", "vscode")
+show_tree_file_count = true    # Show recursive file counts on tree folders (capped at 999+)
 
 # ==========================================
 # 3. Invisibles
@@ -129,6 +130,7 @@ difflog_max_generations = 50   # Max generation retention count
 outline_auto_open = false      # Auto-open outline pane on startup
 outline_width = 30             # Outline sidebar width (character columns)
 code_folding_level = 0         # Default fold level (0: all expanded)
+grep_exclude_patterns = ["target", "node_modules", "build", "dist"] # Excluded folders/patterns for Grep (* / ? supported)
 
 # ==========================================
 # 6. Keymaps & Presets

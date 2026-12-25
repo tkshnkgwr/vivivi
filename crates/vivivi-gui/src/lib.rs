@@ -26,8 +26,8 @@ pub mod visualize;
 pub mod window_state;
 
 pub use app::{
-    AsyncFileTree, FileEntryNode, ScanStatus, SettingsCategory, SettingsDialogState, SidebarTab,
-    VisibleTreeRow, ViviviGuiApp, egui_key_to_app_key,
+    AsyncFileTree, FileEntryNode, RecursiveFileCount, ScanStatus, SettingsCategory,
+    SettingsDialogState, SidebarTab, VisibleTreeRow, ViviviGuiApp, egui_key_to_app_key,
 };
 pub use fonts::setup_fonts;
 pub use particles::{Particle, ParticleManager, extract_deleted_line_segment};

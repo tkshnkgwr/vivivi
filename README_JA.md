@@ -6,7 +6,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Rust 2024](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](https://www.rust-lang.org)
-[![Version](https://img.shields.io/badge/version-v1.13.0-brightgreen.svg)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v1.14.0-brightgreen.svg)](Cargo.toml)
 [![Platform](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://github.com/tkshnkgwr/vivivi)
 
 [English](./README.md) | [日本語](./README_JA.md)
@@ -27,7 +27,7 @@
 * **開発体制**:  
   Rustによるコード実装は、AI（Gemini）と相談しながら進めています。また、筆者自身GitHubの運用全般に不慣れな点が多く、至らない点があるかと思いますがご容赦ください。
 * **現在のステータス**:  
-  正式版（`v1.13.0`）をリリースしました。共通のヘッドレスコア（`vivivi-app`）を基盤として、ターミナルTUI版（`vivivi`）とデスクトップGUI版（`vivivi-gui` / `egui` + `eframe` 0.38）の両方が動作します。
+  正式版（`v1.14.0`）をリリースしました。共通のヘッドレスコア（`vivivi-app`）を基盤として、ターミナルTUI版（`vivivi`）とデスクトップGUI版（`vivivi-gui` / `egui` + `eframe` 0.38）の両方が動作します。
 * **TUI ＆ GUI ハイブリッド構成**:  
   コンソールやSSH環境では超軽量な `vivivi`（TUI）、デスクトップ環境では Tokyo Night / Zed 風テーマ（`zed-one-dark` / `zed-one-light`）・PlemolJP 等幅フォント・日英切替可能なGUIメニュー（既定：日本語）・Zen モード（`F11`・ポモドーロタイマー・カラーノイズ5種集中音響）・2ファイル並列 Diff ビューア・サイドバー Grep 検索・Mermaid 図プレビュー＆PDF埋め込み・`.zip` アーカイブ閲覧・日本語IMEインライン変換・削除文字落下アニメーションを備えた `vivivi-gui`（GUI）をシームレスに使い分けられます。
 
@@ -77,8 +77,8 @@ Unicode罫線の自動結合、インラインCSV/TSV高速整列・編集、Mig
   - 閲覧時はクォート記号を非表示にし、カーソル行のみ生テキストで直接編集可能。
 - 📐 **Unicode 罫線自動結合描画モード**:
   - Unicode 罫線ブロック（U+2500〜U+254B）の交差判定に基づき、`Ctrl + 矢印キー` で十字（`┼`）やT字（`┬`, `┴`, `├`, `┤`）へ自動変換して接続。
-- 🔍 **外部Grep検索 & クイックフィックス (`:grep`, `:cnext`, `:cprev`)**:
-  - `ripgrep` (`rg`) や `git grep` と連動した高速プロジェクト全文検索。検索結果一覧から該当箇所へ即時ジャンプ。
+- 🔍 **高速 Grep 検索 & クイックフィックス (`:grep`, `:cnext`, `:cprev`, サイドバー `検索`)**:
+  - 1 ファイル 1 オープン＋16 ファイル以上の並列検索による純 Rust 高速プロジェクト全文検索。除外フォルダ・パターン指定（`[tools].grep_exclude_patterns`・サイドバー入力欄）、結果の一致キーワードハイライト表示、ジャンプ後の本文 `hlsearch` 連携に対応。
 - 🏷️ **CTagsタグジャンプ & タグ一括生成 (`:tag`, `:tags`, `:maketags`, `Ctrl-]`, `Ctrl-t`)**:
   - `tags` ファイルに基づく関数・構造体定義への瞬時ジャンプとタグスタック履歴管理。
 - 📁 **コード折り畳み (Folding - `zf`, `zo`, `zc`, `za`, `zd`, `:fold`)**:
@@ -110,8 +110,9 @@ Unicode罫線の自動結合、インラインCSV/TSV高速整列・編集、Mig
 - 🌐 **プロジェクト 2D 力学可視化グラフ (`:visualize`, `:graph`) ＆ 脱皮型自己更新 (`moult-update`)**:
   - ファイルサイズ・更新鮮度・インクルード依存関係を物理力学モデルで 2D グラフ描画。
   - GitHub Releases からのバックグラウンド更新確認（ETag 304 キャッシュ＆リトライ）、SHA-256 必須検証、DL キャンセル（`:updatecancel`）・スキップ（`:updateskip`）、未保存 `E37` 保護＆全タブ引き継ぎインプレース・スワップ再起動（`:checkupdate`, `:update`, `:restart`）を完備。
-- 🔀 **Zed 風 Git 統合 ＆ ファイルツリー右クリックメニュー**:
-  - 追加クレートゼロの `git` CLI 非同期エンジンにより、サイドバー Files ツリー＆タブバーの色分け・バッジ（`M`/`U`/`A`/`R`/`!`）、GUI/TUI 左ガター Diff 縦バー、ステータスバーのブランチ名＋差分サマリー（`🔀 main (+12 -3)`）を表示。
+- 🔀 **Zed 風 Git 統合 ＆ ファイルツリー拡張**:
+  - 追加クレートゼロの `git` CLI 非同期エンジンにより、サイドバー Files ツリー＆タブバーの色分け・バッジ（`M`/`U`/`A`/`R`/`!`）、閲覧専用 Git パネル（変更件数＋トータル `+N -M` 行数・簡易 Diff プレビュー）、GUI/TUI 左ガター Diff 縦バー、ステータスバーのブランチ名＋差分サマリー（`🔀 main (+12 -3)`）を表示。
+  - `Files` ツリーのフォルダ配下再帰ファイル数表示（上限 `999+`・ON/OFF 設定可）および「全て折りたたむ」ボタンを完備。
   - `]c` / `[c` による Hunk 移動、ガタークリック＆`:gitdiff` / `:hunk` の赤緑ハイライト Hunk Diff ポップアップ、Undo 可能な `:gitrevert`、`:gitadd` / `:gitunstage`、および左 Files パネル右クリックの「新しいタブで開く」「Git ステージング」に対応。
 - 🪟 **Windows エクスプローラー連携（UAC 不要）**:
   - 設定画面「一般」タブから「Vivivi で開く」（ファイル／フォルダ右クリック）、Windows 11「プログラムから開く」、「送る (SendTo)」を管理者権限なしで ON/OFF 可能。

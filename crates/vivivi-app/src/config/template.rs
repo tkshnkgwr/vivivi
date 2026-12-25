@@ -40,6 +40,7 @@ reactive_idle_sleep = true     # アイドル時CPU 0%省電力制御
 cursor_shape = "auto"          # "auto" (モード連動), "block", "beam", "underline"
 cursor_corner_radius = 0.0     # カーソル角丸 (px: 0.0 で直角)
 ime_auto_restore = true        # Insert 復帰時に前回の IME ON/OFF 状態を自動復元 (Esc 時は常に OFF)
+show_tree_file_count = true    # ファイルツリーのフォルダ配下ファイル数を表示
 
 # ==========================================
 # 3. 不可視文字・空白 (Invisibles)
@@ -72,6 +73,7 @@ difflog_max_generations = 50   # 世代保持上限数
 outline_auto_open = false      # 起動時にアウトラインペインを開くか
 outline_width = 30             # アウトラインペイン幅 (文字数)
 code_folding_level = 0         # 初期折り畳みレベル (0: すべて展開)
+grep_exclude_patterns = ["target", "node_modules", "build", "dist"] # Grep 検索の除外フォルダ・パターン
 
 # ==========================================
 # 6. キーマップ・操作体系 (Keymaps)

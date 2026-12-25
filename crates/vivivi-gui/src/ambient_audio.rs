@@ -46,6 +46,27 @@ impl AmbientSoundKind {
         }
     }
 
+    /// 各カラーノイズの特徴を説明する日本語ツールチップ文を返します。
+    pub fn description_ja(&self) -> &'static str {
+        match self {
+            Self::White => {
+                "全周波数帯を均等に含むノイズ（高域を穏やかに丸め済み）。周囲の雑音を均一にマスクしたいときに。"
+            }
+            Self::Pink => {
+                "高域に向けて緩やかに減衰する 1/f 特性。柔らかく聴き疲れしにくい音で、長時間の集中作業向け。"
+            }
+            Self::Brown => {
+                "低域が強く響く 1/f² 特性。滝や遠くの雷鳴のように深く落ち着いた音で、思考を落ち着けたいときに。"
+            }
+            Self::Grey => {
+                "人間の聴覚特性（等ラウドネス）に合わせ中域を抑えた音。全帯域がフラットで自然に聞こえます。"
+            }
+            Self::Green => {
+                "500Hz 前後の中域を中心としたノイズ。森の風や川のせせらぎに近い穏やかな背景音。"
+            }
+        }
+    }
+
     /// 共有アトミック値へ変換します。
     pub fn as_u8(self) -> u8 {
         match self {
@@ -595,5 +616,18 @@ mod tests {
 
         ctrl.set_volume(f32::NAN);
         assert!((ctrl.volume() - 0.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn test_all_ambient_descriptions_non_empty_and_unique() {
+        let mut seen = std::collections::HashSet::new();
+        for kind in AmbientSoundKind::ALL {
+            let desc = kind.description_ja();
+            assert!(!desc.trim().is_empty(), "{kind:?} の説明文が空です");
+            assert!(
+                seen.insert(desc),
+                "{kind:?} の説明文が他のプリセットと重複しています"
+            );
+        }
     }
 }

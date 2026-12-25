@@ -263,6 +263,24 @@ impl ViEngine {
         self.last_search_pattern.as_deref()
     }
 
+    /// 検索パターン文字列を直近の検索パターンとして設定します。
+    ///
+    /// サイドバー Grep からのジャンプ後にエディタ本文の `hlsearch` 強調表示や `n` / `N` 移動と
+    /// 連携する用途で使用します。
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vivivi_vi::ViEngine;
+    ///
+    /// let mut engine = ViEngine::new();
+    /// engine.set_last_search_pattern("hello");
+    /// assert_eq!(engine.last_search_pattern(), Some("hello"));
+    /// ```
+    pub fn set_last_search_pattern(&mut self, pattern: impl Into<String>) {
+        self.last_search_pattern = Some(pattern.into());
+    }
+
     /// 単一文字のキー入力を状態機械に供給し、確定した [`ViCommand`] があれば返却します。
     ///
     /// モード変更コマンドが確定した場合はエンジンの内部 `mode` も自動的に更新されます。

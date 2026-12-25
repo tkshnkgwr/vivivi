@@ -4,7 +4,8 @@ use std::process::Command;
 use vivivi_modes::git::{
     GitFileStatus, GitHunkKind, GitLineChange, apply_revert_hunk, compute_git_diff,
     fetch_head_file_lines, fetch_repo_snapshot, find_hunk_at_or_nearest, find_next_hunk_index,
-    find_prev_hunk_index, normalize_git_path, parse_porcelain_z, stage_file, unstage_file,
+    find_prev_hunk_index, normalize_git_path, parse_git_numstat, parse_porcelain_z, stage_file,
+    unstage_file,
 };
 
 #[test]
@@ -46,6 +47,8 @@ fn test_status_for_path_inherits_untracked_from_parent_dir() {
         file_statuses,
         ignored_paths,
         dirty_dirs,
+        total_added_lines: 0,
+        total_deleted_lines: 0,
     };
 
     assert_eq!(
@@ -149,6 +152,10 @@ fn test_real_git_repo_snapshot_head_stage_unstage() {
     run_git(&["commit", "-m", "initial"]);
 
     // ファイルを変更 & 未追跡ファイル追加
+    // tracked: line1\nline2 -> line1\nline2_edited\nline3 (+2 -1)
+    // mixed_tracked: # Hello\nBody -> # Hello\nBody edited (+1 -1)
+    // untracked: brand new (+1)
+    // 合計: +4 -2
     std::fs::write(&tracked, "line1\nline2_edited\nline3\n").unwrap();
     std::fs::write(&mixed_tracked, "# Hello\nBody edited\n").unwrap();
     let untracked = temp_dir.join("new.txt");
@@ -156,6 +163,8 @@ fn test_real_git_repo_snapshot_head_stage_unstage() {
 
     let snap = fetch_repo_snapshot(&temp_dir).expect("Git スナップショットが取得できるべき");
     assert_eq!(snap.branch, "main");
+    assert_eq!(snap.total_added_lines, 4);
+    assert_eq!(snap.total_deleted_lines, 2);
     assert_eq!(
         snap.status_for_path(&tracked),
         Some(GitFileStatus::Modified)
@@ -191,6 +200,59 @@ fn test_real_git_repo_snapshot_head_stage_unstage() {
         snap3.status_for_path(&untracked),
         Some(GitFileStatus::Untracked)
     );
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_parse_git_numstat_skips_binary_and_sums() {
+    let raw =
+        b"10\t2\tsrc/a.rs\n-\t-\timg/logo.png\n0\t5\tsrc/b.rs\ninvalid_line\n3\t1\tREADME.md\n";
+    assert_eq!(parse_git_numstat(raw), (13, 8));
+    assert_eq!(parse_git_numstat(b""), (0, 0));
+}
+
+#[test]
+fn test_fetch_repo_snapshot_counts_untracked_directory_lines() {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let temp_dir = std::env::temp_dir().join(format!(
+        "vivivi_git_untracked_dir_{}_{}",
+        std::process::id(),
+        nanos
+    ));
+    std::fs::create_dir_all(&temp_dir).unwrap();
+
+    let run_git = |args: &[&str]| {
+        let status = Command::new("git")
+            .args(args)
+            .current_dir(&temp_dir)
+            .env("GIT_AUTHOR_NAME", "Test")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .status()
+            .expect("git 実行に失敗");
+        assert!(status.success(), "git {args:?} failed");
+    };
+
+    run_git(&["init", "-b", "main"]);
+    let tracked = temp_dir.join("base.txt");
+    std::fs::write(&tracked, "one\n").unwrap();
+    run_git(&["add", "base.txt"]);
+    run_git(&["commit", "-m", "init"]);
+
+    // 未追跡ディレクトリ配下に複数ファイルを作成
+    let new_dir = temp_dir.join("new_dir/nested");
+    std::fs::create_dir_all(&new_dir).unwrap();
+    std::fs::write(new_dir.join("a.txt"), "l1\nl2\nl3\n").unwrap();
+    std::fs::write(temp_dir.join("new_dir/b.txt"), "x1\nx2\n").unwrap();
+
+    let snap = fetch_repo_snapshot(&temp_dir).expect("snapshot取得");
+    assert_eq!(snap.total_added_lines, 5);
+    assert_eq!(snap.total_deleted_lines, 0);
 
     let _ = std::fs::remove_dir_all(&temp_dir);
 }

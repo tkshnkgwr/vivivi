@@ -418,8 +418,9 @@ stateDiagram-v2
 ### 11.6 プロジェクト内高速 Grep 検索 (`grep.rs` / OpenViVi・ViVi準拠)
 - **コマンド**: `:grep <pattern> [dir]`, `:cnext` / `:cn`, `:cprev` / `:cp`
 - **仕様**:
-  - 指定ディレクトリ内の全テキストファイルを走査し、正規表現パターンにマッチする行を抽出。
-  - `.git`, `target`, `node_modules`, `dist`, `build` 等の除外ディレクトリ、およびバイナリファイル（NULL文字含有）を自動スキップ。
+  - 指定ディレクトリ内の全テキストファイルを走査し、正規表現パターンにマッチする行を抽出（1 ファイル 1 オープン＋16 ファイル以上の並列検索に対応）。
+  - バイナリファイル（先頭 1 KiB に NUL バイト含有）および `.` 始まりの隠しエントリに加え、`[tools].grep_exclude_patterns`（既定: `["target", "node_modules", "build", "dist"]`、`*` / `?` ワイルドカード・相対パス対応）およびサイドバー除外入力欄で指定された対象をスキップ。
+  - サイドバー検索結果では `LayoutJob` により一致箇所を強調表示（`trim()` オフセット補正あり）し、結果クリックでのジャンプ後はエディタ本文の `hlsearch`（`(?i)` 大小無視設定を含む）へ連携。
   - 検索結果をセッションとして保持し、`:cnext` / `:cprev` でファイル・行間をシームレスに巡回移動。
 
 ### 11.7 2ペイン ディレクトリビュー（ファイラー / `filer.rs` / ViVi3/ViVi4準拠）
@@ -752,6 +753,9 @@ stateDiagram-v2
 ### 18.2 キーボード操作 & Ex コマンド連携（ViVi4準拠）
 - **サイドバートグル**:
   - Ex コマンド `:tree`, `:explore`, `:Explore` またはショートカット `Ctrl+e`（GUI / TUI）でサイドバーの開閉を即時切り替え。
+- **フォルダ配下ファイル数表示 & 一括折りたたみ**:
+  - `[appearance.gui].show_tree_file_count`（既定 `true`）が有効な場合、各フォルダ配下（再帰）のファイル数をバックグラウンド計算・キャッシュし、上限（999件）到達時は即座に打ち切って `999+` を右端バッジ表示（隠しフォルダ・`target`・`node_modules`・`build`・`dist`・`__pycache__` を除外）。
+  - ヘッダーの更新ボタン隣にある「全て折りたたむ」ボタン（`collapse_all()`）で展開中フォルダを一括で閉じる。
 
 ---
 
@@ -869,6 +873,6 @@ stateDiagram-v2
 - **ゼロ遅延ガター Diff**: `git show HEAD:<rel_path>` で取得した `HEAD` テキストをメモリキャッシュし、編集時はバッファリビジョン変化時のみ既存 LCS 差分エンジン（`vivivi_modes::diff::diff_slices`）で `GitLineChange`・`Vec<GitHunk>`・`GitDiffSummary` を再計算（大容量モード時は自動スキップ）。
 
 ### 22.2 UI 視覚化・Hunk 操作・Ex コマンド
-- **視覚化**: サイドバー Files ツリー＆タブバーの色分け（Modified: 黄 `M` / Untracked・Added: 緑 `U`/`A` / Deleted・Conflicted: 赤 / Ignored: 薄灰）、エディタ左ガター Diff 縦バー（GUI/TUI 両対応）、ステータスバーのブランチ名＋差分サマリー（`🔀 branch (+A -D)`）。
+- **視覚化**: サイドバー Files ツリー＆タブバーの色分け（Modified: 黄 `M` / Untracked・Added: 緑 `U`/`A` / Deleted・Conflicted: 赤 / Ignored: 薄灰）、サイドバー Git パネル（閲覧専用・2段ヘッダーで変更件数とトータル増減行数 `{count}件 +N -M`・簡易 Diff プレビュー）、エディタ左ガター Diff 縦バー（GUI/TUI 両対応）、ステータスバーのブランチ名＋差分サマリー（`🔀 branch (+A -D)`）。
 - **ナビゲーション & プレビュー**: `]c` / `[c`（`:gitnext` / `:gitprev`）による Hunk 移動、ガタークリックまたは `:gitdiff` / `:hunk` による赤緑ハイライト Hunk Diff ポップアップ（GUI/TUI 両対応）。
 - **簡易 Git 操作**: `:gitrevert` / `:hunkrevert`（Undo 可能な Hunk 単位の `HEAD` 復元）、`:gitadd` / `:gitstage` / `:gitunstage` / `:gitstatus`、GUI Files ツリー右クリックからのステージング。

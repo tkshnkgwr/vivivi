@@ -108,6 +108,10 @@ pub struct GitRepoSnapshot {
     pub ignored_paths: HashSet<PathBuf>,
     /// 変更・未追跡ファイルを含む親ディレクトリ集合（折りたたみフォルダの色分け用）
     pub dirty_dirs: HashSet<PathBuf>,
+    /// リポジトリ全体の合計追加行数（変更差分＋未追跡テキストファイル）
+    pub total_added_lines: usize,
+    /// リポジトリ全体の合計削除行数（変更差分）
+    pub total_deleted_lines: usize,
 }
 
 impl GitRepoSnapshot {
@@ -247,6 +251,146 @@ pub fn parse_porcelain_z(
     (statuses, ignored, dirty_dirs)
 }
 
+/// `git diff --numstat` の生出力から合計 `(added, deleted)` 行数を集計します。
+///
+/// バイナリファイル（`-\t-\t<path>`）の行は集計対象外としてスキップします。
+///
+/// # Examples
+/// ```
+/// use vivivi_modes::git::parse_git_numstat;
+///
+/// let raw = b"12\t3\tsrc/main.rs\n-\t-\tassets/icon.png\n5\t0\tREADME.md\n";
+/// assert_eq!(parse_git_numstat(raw), (17, 3));
+/// ```
+pub fn parse_git_numstat(raw: &[u8]) -> (usize, usize) {
+    let mut added = 0usize;
+    let mut deleted = 0usize;
+    for line in String::from_utf8_lossy(raw).lines() {
+        let mut parts = line.split('\t');
+        let (Some(add_s), Some(del_s), Some(_path)) = (parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        if let (Ok(a), Ok(d)) = (add_s.trim().parse::<usize>(), del_s.trim().parse::<usize>()) {
+            added = added.saturating_add(a);
+            deleted = deleted.saturating_add(d);
+        }
+    }
+    (added, deleted)
+}
+
+/// 未追跡テキストファイル（または未追跡ディレクトリ配下）の行数を安全ガード付きで数えます。
+///
+/// 1 ファイルあたり 2 MiB 上限・先頭 8 KiB NUL バイナリ判定、
+/// ディレクトリ再帰時は最大深さ 16・最大 500 ファイル・シンボリックリンク除外を適用します。
+fn count_untracked_text_lines(path: &Path) -> usize {
+    const MAX_BYTES: u64 = 2 * 1024 * 1024;
+    const MAX_DEPTH: usize = 16;
+    const MAX_FILES: usize = 500;
+
+    fn count_single_file(file: &Path) -> usize {
+        let Ok(meta) = std::fs::symlink_metadata(file) else {
+            return 0;
+        };
+        if meta.file_type().is_symlink() || !meta.is_file() || meta.len() > MAX_BYTES {
+            return 0;
+        }
+        let Ok(bytes) = std::fs::read(file) else {
+            return 0;
+        };
+        let sample_len = bytes.len().min(8192);
+        if bytes[..sample_len].contains(&0) {
+            return 0;
+        }
+        String::from_utf8_lossy(&bytes).lines().count()
+    }
+
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return 0;
+    };
+    if meta.file_type().is_symlink() {
+        return 0;
+    }
+    if meta.is_file() {
+        return count_single_file(path);
+    }
+    if !meta.is_dir() {
+        return 0;
+    }
+
+    let mut total_lines = 0usize;
+    let mut visited_files = 0usize;
+    let mut stack = vec![(path.to_path_buf(), 0usize)];
+    while let Some((dir, depth)) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let child = entry.path();
+            let Ok(child_meta) = std::fs::symlink_metadata(&child) else {
+                continue;
+            };
+            if child_meta.file_type().is_symlink() {
+                continue;
+            }
+            if child_meta.is_dir() {
+                if depth < MAX_DEPTH {
+                    stack.push((child, depth + 1));
+                }
+            } else if child_meta.is_file() {
+                if visited_files >= MAX_FILES {
+                    return total_lines;
+                }
+                visited_files += 1;
+                total_lines = total_lines.saturating_add(count_single_file(&child));
+            }
+        }
+    }
+    total_lines
+}
+
+/// リポジトリ全体の追加／削除行数を集計します。
+fn fetch_total_diff_stats(
+    repo_root: &Path,
+    file_statuses: &HashMap<PathBuf, GitFileStatus>,
+) -> (usize, usize) {
+    let (mut added, deleted) = match build_git_command(repo_root)
+        .args(["diff", "--numstat", "HEAD"])
+        .output()
+    {
+        Ok(out) if out.status.success() => parse_git_numstat(&out.stdout),
+        _ => {
+            // 初回コミット前等で HEAD が存在しない場合は cached + worktree を合算
+            let staged = build_git_command(repo_root)
+                .args(["diff", "--numstat", "--cached"])
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| parse_git_numstat(&o.stdout))
+                .unwrap_or((0, 0));
+            let unstaged = build_git_command(repo_root)
+                .args(["diff", "--numstat"])
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| parse_git_numstat(&o.stdout))
+                .unwrap_or((0, 0));
+            (
+                staged.0.saturating_add(unstaged.0),
+                staged.1.saturating_add(unstaged.1),
+            )
+        }
+    };
+
+    for (path, status) in file_statuses {
+        if *status == GitFileStatus::Untracked {
+            added = added.saturating_add(count_untracked_text_lines(path));
+        }
+    }
+
+    (added, deleted)
+}
+
 /// 指定ディレクトリが属する Git リポジトリのスナップショットを取得します。
 ///
 /// Git 未導入環境やリポジトリ外ディレクトリの場合はエラーにせず `None` を返します。
@@ -302,12 +446,17 @@ pub fn fetch_repo_snapshot(dir: &Path) -> Option<GitRepoSnapshot> {
         (HashMap::new(), HashSet::new(), HashSet::new())
     };
 
+    let (total_added_lines, total_deleted_lines) =
+        fetch_total_diff_stats(&repo_root_raw, &file_statuses);
+
     Some(GitRepoSnapshot {
         repo_root,
         branch,
         file_statuses,
         ignored_paths,
         dirty_dirs,
+        total_added_lines,
+        total_deleted_lines,
     })
 }
 

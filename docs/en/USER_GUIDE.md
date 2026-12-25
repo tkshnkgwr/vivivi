@@ -255,7 +255,7 @@ Folds code blocks based on indentation hierarchy.
 
 ### (6) Fast Project Grep Search (`:grep`)
 - **Command**: `:grep <pattern> [dir]`
-- Recursively searches project text files (skipping `.git`, `target`, node modules, and binaries).
+- Fast recursive search combining single-open file reading with parallel worker search (16+ files). Automatically skips binaries and dot-prefixed hidden entries, and supports custom exclusion folders/wildcards via `[tools].grep_exclude_patterns` (default: `["target", "node_modules", "build", "dist"]`, supporting `*` / `?` and relative paths).
 - **Navigation**:
   - `:cnext` or `:cn`: Jump to next match.
   - `:cprev` or `:cp`: Jump to previous match.
@@ -371,10 +371,10 @@ cargo run -p vivivi-gui -- -R file1.rs file2.rs
   - Access common operations via `File`, `Edit`, `View`, `Mode`, `Tools`, and `Help` menus (Save, Split/Vsplit, Character Conversions, Keisen Mode, CSV Mode, ToDo Extraction, PDF Export, Help viewer).
   - Click any tab in the tab bar to switch buffers, or click `+` to open a new tab page (`:tabnew`).
 - **Collapsible Left Sidebar (`Files` / `Search` / `Outline` / `Git`)**:
-  - `Files` tab: Browse directory contents in a Zed-style indented, collapsible tree. Background asynchronous loading ensures that cloud folders (OneDrive, Dropbox) or network shares never freeze the GUI, while an isolated scroll container prevents sidebar wheel bleed-through. Click `..` to move up, or click any file to open it immediately. Toggle sidebar via `Ctrl+e` or Ex commands `:tree`, `:explore`.
-  - `Search` tab (`Ctrl+Shift+F`): Asynchronous project-wide regex Grep search with a cancel button, safety limits, and click-to-jump results.
+  - `Files` tab: Browse directory contents in a Zed-style indented, collapsible tree. Background asynchronous loading ensures that cloud folders (OneDrive, Dropbox) or network shares never freeze the GUI, while an isolated scroll container prevents sidebar wheel bleed-through. Displays asynchronously computed recursive file counts on each folder (capped at `999+`, toggleable via `[appearance.gui].show_tree_file_count`), and provides a "Collapse All" button next to the Refresh button. Click `..` to move up, or click any file to open it immediately. Toggle sidebar via `Ctrl+e` or Ex commands `:tree`, `:explore`.
+  - `Search` tab (`Ctrl+Shift+F`): Asynchronous parallel regex Grep search with a cancel button, safety limits, an exclude-patterns input field, and `LayoutJob` keyword highlighting in results. Clicking a match jumps to the line and syncs the query with editor `hlsearch` (and `n` / `N` navigation).
   - `Outline` tab: Displays extracted Markdown headings and code symbols (`fn`, `struct`, `impl`, etc.); click any symbol to jump directly to its line.
-  - `Git` tab (read-only): Lists only modified, added, untracked, and deleted files, showing a red/green quick Diff preview (with 3 context lines) on click. Double-click a file or click a hunk header (`@@ line XX @@`) to jump straight to that line in the editor. No write-capable Git commands (stage / commit / revert) are exposed.
+  - `Git` tab (read-only): Lists only modified, added, untracked, and deleted files, displaying the changed file count alongside total added/deleted line counts (`{count}件 +N -M`) in the second header row. Shows a red/green quick Diff preview (with 3 context lines) on click. Double-click a file or click a hunk header (`@@ line XX @@`) to jump straight to that line in the editor. No write-capable Git commands (stage / commit / revert) are exposed.
 - **Project Visualizer Graph (`Visualize` / `:visualize`, `:graph`)**:
   - Activating View -> `Visualize (Project Graph)` or running `:visualize`, `:graph` switches the central editor canvas into an interactive 2D Force-Directed Graph.
   - Project files appear as nodes with radius reflecting file size and glow intensity encoding edit freshness. Dependency edges (`use`, `mod`, `#include`) pull related files together via simulated spring forces.
@@ -398,7 +398,7 @@ cargo run -p vivivi-gui -- -R file1.rs file2.rs
 - **Zen Mode (Distraction-Free Writing) & Ambient Color Noise (GUI Only / `F11`)**:
   - Press `F11` or select `View > Zen Mode` to hide the menu bar, tab bar, sidebar, status bar, and minimap so the editor expands across the full window width.
   - The floating top-right overlay includes a **Pomodoro Timer** (`25:00` work / `05:00` break cycles, start/pause/reset) and **Ambient Sound** (5 color noises, play/stop toggle, `0%–100%` volume slider). Audio automatically stops when exiting Zen mode.
-  - **Choosing from the 5 Color Noises** (asset-free real-time synthesis with gentle low-pass softening, ultra-slow subtle drift, and light stereo crossfeed): **White** (masking speech/noise), **Pink** (all-rounder `1/f` for long sessions), **Brown** (deep low-frequency focus), **Grey** (equal-loudness balanced masking), and **Green** (calm mid-range around `500 Hz`). Around `20%–40%` volume works best for focused work.
+  - **Choosing from the 5 Color Noises** (asset-free real-time synthesis with gentle low-pass softening, ultra-slow subtle drift, and light stereo crossfeed): **White** (masking speech/noise), **Pink** (all-rounder `1/f` for long sessions), **Brown** (deep low-frequency focus), **Grey** (equal-loudness balanced masking), and **Green** (calm mid-range around `500 Hz`). Hovering the sound selector or any dropdown item displays a tooltip describing that noise type. Around `20%–40%` volume works best for focused work.
   - **Sleep & Relaxation Tips**: Prefer low-stimulation **Pink → Brown → Green** at a quiet `15%–25%` volume. See `:help zen` (in Japanese) for full details.
 
 ---

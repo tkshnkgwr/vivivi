@@ -335,6 +335,8 @@ fn test_gui_zed_git_integration_rendering_and_hunk_modal() {
         file_statuses: statuses,
         ignored_paths: std::collections::HashSet::new(),
         dirty_dirs: std::collections::HashSet::new(),
+        total_added_lines: 2,
+        total_deleted_lines: 1,
     });
     core.git_head_lines = Some(vec![
         "line1".to_string(),
@@ -700,4 +702,69 @@ fn test_gui_sidebar_git_panel_renders_changed_files_and_quick_diff() {
     assert!(gui.core.git_snapshot.is_some());
 
     let _ = std::fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_gui_sidebar_git_panel_narrow_width_shows_total_diff_counts() {
+    let mut core = App::new("", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut statuses = std::collections::HashMap::new();
+    let dummy_file = std::path::PathBuf::from("Docs/VeryLongFileName.md");
+    statuses.insert(
+        vivivi_modes::normalize_git_path(&dummy_file),
+        vivivi_modes::GitFileStatus::Modified,
+    );
+    core.git_snapshot = Some(vivivi_modes::GitRepoSnapshot {
+        repo_root: std::env::current_dir().unwrap(),
+        branch: "feature/very-long-branch-name-for-narrow-sidebar".to_string(),
+        file_statuses: statuses,
+        ignored_paths: std::collections::HashSet::new(),
+        dirty_dirs: std::collections::HashSet::new(),
+        total_added_lines: 42,
+        total_deleted_lines: 7,
+    });
+
+    let mut gui = ViviviGuiApp::from_core(core);
+    gui.sidebar_open = true;
+    gui.sidebar_tab = SidebarTab::Git;
+    gui.sidebar_width = 160.0;
+
+    let ctx = egui::Context::default();
+    let mut out = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(1280.0, 800.0),
+            )),
+            ..Default::default()
+        },
+        |ui| {
+            gui.render_sidebar(ui);
+        },
+    );
+    out.textures_delta.clear();
+
+    let mut texts = Vec::new();
+    fn collect_texts(shape: &egui::epaint::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::epaint::Shape::Text(t) => out.push(t.galley.text().to_string()),
+            egui::epaint::Shape::Vec(list) => {
+                for s in list {
+                    collect_texts(s, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    for clipped in &out.shapes {
+        collect_texts(&clipped.shape, &mut texts);
+    }
+
+    assert!(
+        texts.iter().any(|t| t == "+42"),
+        "狭幅でも合計追加行数 +42 が描画されること: {texts:?}"
+    );
+    assert!(
+        texts.iter().any(|t| t == "-7"),
+        "狭幅でも合計削除行数 -7 が描画されること: {texts:?}"
+    );
 }

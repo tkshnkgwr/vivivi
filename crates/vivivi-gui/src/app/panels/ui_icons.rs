@@ -53,6 +53,8 @@ pub(crate) enum UiIcon {
     Close,
     /// 上下2本のループ矢印（Files 更新・同期）
     Sync,
+    /// 上下向き内側シェブロン＋中央線（Files 全て折りたたむ）
+    CollapseAll,
     /// Git ブランチ（縦幹線＋分岐＋3ノード）
     GitBranch,
     /// 鍵閉じ（読み込み専用）
@@ -382,6 +384,14 @@ pub(crate) fn paint_ui_icon(painter: &egui::Painter, rect: Rect, icon: UiIcon, c
             let bot_tip = p(-0.62, 0.44);
             painter.line_segment([bot_tip, p(-0.28, 0.42)], stroke);
             painter.line_segment([bot_tip, p(-0.62, 0.78)], stroke);
+        }
+        UiIcon::CollapseAll => {
+            // 上下から中央へ寄るシェブロン 2 本＋中央の区切り線
+            let top_chevron = vec![p(-0.46, -0.78), p(0.0, -0.30), p(0.46, -0.78)];
+            painter.add(egui::Shape::line(top_chevron, stroke));
+            painter.line_segment([p(-0.76, 0.0), p(0.76, 0.0)], stroke);
+            let bot_chevron = vec![p(-0.46, 0.78), p(0.0, 0.30), p(0.46, 0.78)];
+            painter.add(egui::Shape::line(bot_chevron, stroke));
         }
         UiIcon::GitBranch => {
             // 縦幹線＋右上分岐＋3つの丸ノード

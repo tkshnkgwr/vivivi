@@ -6,7 +6,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Rust 2024](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](https://www.rust-lang.org)
-[![Version](https://img.shields.io/badge/version-v1.13.0-brightgreen.svg)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v1.14.0-brightgreen.svg)](Cargo.toml)
 [![Platform](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://github.com/tkshnkgwr/vivivi)
 
 [English](./README.md) | [日本語](./README_JA.md)
@@ -27,7 +27,7 @@ It would be a privilege if former ViVi or OpenViVi users find a home here, thoug
 * **Development Approach**:  
   The Rust implementation is developed in active collaboration with AI (Gemini). As I am relatively new to GitHub and open-source workflows, I appreciate your patience and understanding.
 * **Current Status**:  
-  Official Stable Release (`v1.13.0`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` (0.38) are implemented and share a unified headless core.
+  Official Stable Release (`v1.14.0`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` (0.38) are implemented and share a unified headless core.
 * **GUI & TUI Dual Architecture**:  
   Use `vivivi` for ultra-fast terminal/SSH workflows, or launch `vivivi-gui` for a modern desktop experience with PlemolJP typography, Zed-style color themes (`zed-one-dark` / `zed-one-light`), Japanese/English GUI menus, Zen Mode (`F11`) with Pomodoro timer & 5 procedural color noises, Side-by-Side Diff viewer, sidebar Grep search, offline Mermaid diagram preview & PDF embedding, read-only `.zip` archive browsing, inline Japanese IME, and gravity-drop deletion animations.
 
@@ -77,8 +77,8 @@ It faithfully ports the core Vi editing mechanics and data structures while inte
   - Transparently hides quote marks while reading, exposing raw text on the cursor line for precision editing.
 - 📐 **Unicode Box-Drawing (Keisen) Auto-Joining**:
   - Seamlessly draws and connects Unicode box characters (U+2500 - U+254B) using `Ctrl + Arrow keys`, automatically resolving corners, T-junctions, and cross intersections.
-- 🔍 **External Grep & Quickfix List (`:grep`, `:cnext`, `:cprev`)**:
-  - Fast whole-workspace text search via `ripgrep` (`rg`) or `git grep`, with quickfix navigation across matches.
+- 🔍 **Fast Grep Search & Quickfix (`:grep`, `:cnext`, `:cprev`, Sidebar `Search`)**:
+  - Pure-Rust fast workspace search featuring single-open reads and parallel worker search (16+ files), configurable exclude folders/patterns (`[tools].grep_exclude_patterns` & sidebar field), `LayoutJob` keyword highlighting, and editor `hlsearch` sync on jump.
 - 🏷️ **CTags Tag Jump & Generation (`:tag`, `:tags`, `:maketags`, `Ctrl-]`, `Ctrl-t`)**:
   - Instant navigation to symbol definitions using `tags` files, complete with tag stack history.
 - 📁 **Code Folding (`zf`, `zo`, `zc`, `za`, `zd`, `:fold`)**:
@@ -110,8 +110,9 @@ It faithfully ports the core Vi editing mechanics and data structures while inte
 - 🌐 **2D Force-Directed Project Visualizer (`:visualize`, `:graph`) & Self-Update (`moult-update`)**:
   - Visualizes file sizes, edit freshness, and include dependencies as an interactive 2D physics graph.
   - Background GitHub Releases update checking with `ETag` 304 caching, mandatory SHA-256 verification, download cancellation (`:updatecancel`), version skipping (`:updateskip`), unsaved-buffer `E37` protection, and Windows lock-free in-place pair binary swapping preserving open tabs (`:checkupdate`, `:update`, `:restart`).
-- 🔀 **Zed-Style Git Integration & GUI File Tree Context Menu**:
-  - Zero-dependency async `git` CLI engine coloring sidebar Files tree & tab bar (`M`/`U`/`A`/`R`/`!`), rendering real-time `HEAD`-relative left gutter diff bars (GUI & TUI), and showing branch + diff summary (`🔀 main (+12 -3)`) in the status bar.
+- 🔀 **Zed-Style Git Integration & File Tree Enhancements**:
+  - Zero-dependency async `git` CLI engine coloring sidebar Files tree & tab bar (`M`/`U`/`A`/`R`/`!`), powering the read-only Git panel (changed file count + total `+N -M` line counts + quick Diff preview), rendering real-time `HEAD`-relative left gutter diff bars (GUI & TUI), and showing branch + diff summary (`🔀 main (+12 -3)`) in the status bar.
+  - Includes async recursive folder file counts in the `Files` tree (capped at `999+`, toggleable in settings) and a one-click "Collapse All" button.
   - Supports `]c` / `[c` hunk navigation, gutter-click & `:gitdiff` / `:hunk` red/green diff popups, undoable `:gitrevert`, `:gitadd` / `:gitunstage`, and right-click file actions ("Open in New Tab", "Open", "Git Stage") in the left `Files` panel.
 - 🪟 **Windows Explorer Integration (UAC-Free)**:
   - Toggle "Open with Vivivi" (file & folder context menus), Windows 11 "Open with", and "Send to" (`SendTo`) shortcuts directly from Settings -> General without administrator privileges.

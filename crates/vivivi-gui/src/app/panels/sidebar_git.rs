@@ -197,9 +197,16 @@ impl ViviviGuiApp {
                 .values()
                 .filter(|st| **st != GitFileStatus::Ignored)
                 .count();
-            (s.branch.clone(), s.repo_root.clone(), count)
+            (
+                s.branch.clone(),
+                s.repo_root.clone(),
+                count,
+                s.total_added_lines,
+                s.total_deleted_lines,
+            )
         });
 
+        // 1 行目: ブランチ名 + 右寄せ更新ボタン（狭幅でも更新ボタンや増減行数が押し出されないよう2段構成）
         ui.horizontal(|ui| {
             ui_icons::ui_icon(
                 ui,
@@ -211,32 +218,15 @@ impl ViviviGuiApp {
                     pal.fg_dimmed
                 },
             );
-            match &snapshot_meta {
-                Some((branch, _, count)) => {
-                    ui.add(
-                        egui::Label::new(
-                            egui::RichText::new(branch)
-                                .color(pal.fg_text)
-                                .size(11.5)
-                                .strong(),
-                        )
-                        .truncate(),
-                    );
-                    ui.label(
-                        egui::RichText::new(format!("{count}件"))
-                            .color(pal.fg_dimmed)
-                            .size(11.0),
-                    );
-                }
-                None => {
-                    ui.label(
-                        egui::RichText::new("Git")
-                            .color(pal.fg_dimmed)
-                            .size(11.5)
-                            .strong(),
-                    );
-                }
-            }
+            let branch_text = match &snapshot_meta {
+                Some((branch, _, _, _, _)) => branch.as_str(),
+                None => "Git",
+            };
+            let branch_color = if snapshot_meta.is_some() {
+                pal.fg_text
+            } else {
+                pal.fg_dimmed
+            };
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if self.core.is_git_refresh_pending() {
@@ -264,8 +254,49 @@ impl ViviviGuiApp {
                         refresh_clicked = true;
                     }
                 }
+
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(branch_text)
+                                .color(branch_color)
+                                .size(11.5)
+                                .strong(),
+                        )
+                        .truncate(),
+                    );
+                });
             });
         });
+
+        // 2 行目: 変更対象件数 + 合計追加／削除行数
+        if let Some((_, _, count, total_added, total_deleted)) = &snapshot_meta {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                ui.label(
+                    egui::RichText::new(format!("{count}件"))
+                        .color(pal.fg_dimmed)
+                        .size(11.0),
+                );
+                if *count > 0 || *total_added > 0 || *total_deleted > 0 {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 3.0;
+                        ui.label(
+                            egui::RichText::new(format!("+{total_added}"))
+                                .color(pal.accent_green)
+                                .size(11.0),
+                        )
+                        .on_hover_text("変更全体の合計追加行数");
+                        ui.label(
+                            egui::RichText::new(format!("-{total_deleted}"))
+                                .color(pal.accent_red)
+                                .size(11.0),
+                        )
+                        .on_hover_text("変更全体の合計削除行数");
+                    });
+                }
+            });
+        }
 
         if refresh_clicked {
             self.core
@@ -275,7 +306,7 @@ impl ViviviGuiApp {
 
         ui.separator();
 
-        let Some((_branch, repo_root, _count)) = snapshot_meta else {
+        let Some((_branch, repo_root, _count, _total_added, _total_deleted)) = snapshot_meta else {
             ui.label(
                 egui::RichText::new("Git リポジトリではありません")
                     .color(pal.fg_dimmed)

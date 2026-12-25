@@ -96,6 +96,8 @@ pub struct SettingsDialogState {
     /// 不可視文字記号編集用バッファ (char / String)
     pub space_char_buf: String,
     pub eol_char_buf: String,
+    /// Grep 検索除外パターン編集用バッファ（カンマ区切り）
+    pub grep_exclude_buf: String,
     /// Windows エクスプローラー連携のドラフト状態
     pub shell_integration_draft: crate::shell_integration::ShellIntegrationState,
     /// ダイアログを開いた時点の OS 側エクスプローラー連携状態
@@ -114,6 +116,7 @@ impl SettingsDialogState {
             backup_config: current_config.clone(),
             space_char_buf: current_config.invisibles.space.to_string(),
             eol_char_buf: current_config.invisibles.eol.to_string(),
+            grep_exclude_buf: current_config.tools.grep_exclude_patterns.join(", "),
             shell_integration_draft: shell_state,
             shell_integration_initial: shell_state,
         }
@@ -125,6 +128,7 @@ impl SettingsDialogState {
         self.backup_config = current_config.clone();
         self.space_char_buf = current_config.invisibles.space.to_string();
         self.eol_char_buf = current_config.invisibles.eol.to_string();
+        self.grep_exclude_buf = current_config.tools.grep_exclude_patterns.join(", ");
         let shell_state = crate::shell_integration::detect_current_state();
         self.shell_integration_draft = shell_state;
         self.shell_integration_initial = shell_state;
@@ -325,6 +329,12 @@ impl ViviviGuiApp {
                     .to_string();
                 self.settings_dialog.eol_char_buf =
                     self.settings_dialog.draft_config.invisibles.eol.to_string();
+                self.settings_dialog.grep_exclude_buf = self
+                    .settings_dialog
+                    .draft_config
+                    .tools
+                    .grep_exclude_patterns
+                    .join(", ");
             }
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -414,6 +424,7 @@ impl ViviviGuiApp {
         self.minimap_open = draft.appearance.gui.show_minimap;
         self.minimap_width = draft.appearance.gui.minimap_width;
         self.particles.enabled = draft.appearance.gui.enable_gravity_drop;
+        self.grep_exclude_filter = draft.tools.grep_exclude_patterns.join(", ");
         if !Self::theme_name_matches(&self.active_theme.meta.name, &draft.appearance.theme) {
             self.active_theme = Theme::load_by_name(&draft.appearance.theme);
             crate::theme::apply_theme(ctx, &self.active_theme);

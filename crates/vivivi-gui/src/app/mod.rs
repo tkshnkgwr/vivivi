@@ -12,7 +12,9 @@ mod modals;
 mod panels;
 mod settings_dialog;
 
-pub use async_tree::{AsyncFileTree, FileEntryNode, ScanStatus, VisibleTreeRow};
+pub use async_tree::{
+    AsyncFileTree, FileEntryNode, RecursiveFileCount, ScanStatus, VisibleTreeRow,
+};
 pub use settings_dialog::{SettingsCategory, SettingsDialogState};
 
 pub use input::egui_key_to_app_key;
@@ -160,8 +162,12 @@ pub struct ViviviGuiApp {
     pub grep_dir: String,
     /// Grep 検索で大文字小文字を区別しないか
     pub grep_ignore_case: bool,
+    /// 直近実行した Grep 検索の `ignore_case` 設定（ジャンプ後の `hlsearch` 連携用）
+    grep_active_ignore_case: bool,
     /// Grep 検索の拡張子フィルタ（カンマ区切り、既定値: `md,txt`）
     pub grep_ext_filter: String,
+    /// Grep 検索の除外フォルダ・パターン（カンマ区切り、設定値から初期化）
+    pub grep_exclude_filter: String,
     /// Grep 検索結果一覧
     pub grep_results: Vec<vivivi_modes::GrepMatch>,
     /// Grep 検索エラーメッセージ
@@ -322,7 +328,9 @@ impl ViviviGuiApp {
             grep_query: String::new(),
             grep_dir: initial_grep_dir,
             grep_ignore_case: true,
+            grep_active_ignore_case: true,
             grep_ext_filter: "md,txt".to_string(),
+            grep_exclude_filter: initial_config.tools.grep_exclude_patterns.join(", "),
             grep_results: Vec::new(),
             grep_error: None,
             grep_has_searched: false,
@@ -521,6 +529,12 @@ impl ViviviGuiApp {
             .map(|s| s.trim().trim_start_matches('.').to_string())
             .filter(|s| !s.is_empty())
             .collect();
+        let exclude_patterns: Vec<String> = self
+            .grep_exclude_filter
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
         let ignore_case = self.grep_ignore_case;
 
         let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -533,6 +547,7 @@ impl ViviviGuiApp {
         self.grep_truncated = false;
         self.grep_results.clear();
         self.grep_active_dir = search_dir.clone();
+        self.grep_active_ignore_case = ignore_case;
         self.grep_cancel = Some(cancel);
         self.grep_rx = Some(rx);
         self.grep_in_progress = true;
@@ -540,12 +555,16 @@ impl ViviviGuiApp {
 
         std::thread::spawn(move || {
             let ext_refs: Vec<&str> = exts.iter().map(|s| s.as_str()).collect();
+            let options = vivivi_modes::GrepOptions {
+                exclude_patterns,
+                ..vivivi_modes::GrepOptions::default()
+            };
             let result = vivivi_modes::execute_grep_cancellable(
                 &thread_dir,
                 &query,
                 ignore_case,
                 &ext_refs,
-                &vivivi_modes::GrepOptions::default(),
+                &options,
                 Some(&thread_cancel),
             );
             let _ = tx.send(result);
@@ -576,6 +595,25 @@ impl ViviviGuiApp {
         if let Some(win) = self.core.windows.get_mut(self.core.active_window) {
             win.cursor = self.core.cursor.clone();
             win.scroll = self.core.scroll;
+        }
+        // エディタ本文の hlsearch / n / N 移動へ検索パターンを連携
+        let pattern = self
+            .core
+            .vi
+            .grep_session
+            .as_ref()
+            .map(|s| s.pattern.clone())
+            .filter(|p| !p.is_empty())
+            .unwrap_or_else(|| self.grep_query.trim().to_string());
+        if !pattern.is_empty() {
+            let hl_pattern = if self.grep_active_ignore_case && !pattern.starts_with("(?i)") {
+                format!("(?i){pattern}")
+            } else {
+                pattern
+            };
+            self.core.migemo_last_regex = None;
+            self.core.vi.set_last_search_pattern(hl_pattern);
+            self.core.is_search_highlight_visible = true;
         }
         self.core.status_message = Some(format!(
             "{}:{} | {}",
@@ -727,6 +765,8 @@ impl eframe::App for ViviviGuiApp {
         // 非同期ツリーの完了・タイムアウト監視と再描画要求
         if self.async_tree.poll() {
             ctx.request_repaint();
+        } else if self.async_tree.is_counting_files() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         if let Some(err) = self.async_tree.take_last_child_error() {
             self.core.status_message = Some(err);

@@ -374,7 +374,9 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 ### 11.6 Fast Project Grep Search (`grep.rs` / OpenViVi & ViVi Base)
 - **Commands**: `:grep <pattern> [dir]`, `:cnext` / `:cn`, `:cprev` / `:cp`
 - **Specification**:
-  - Scans project files using regex patterns, skipping ignore directories (`.git`, `target`, `node_modules`, `dist`, `build`) and binary files.
+  - Scans project text files using regex patterns with single-open reads and parallel worker search (16+ files).
+  - Automatically skips binary files (NUL byte in first 1 KiB) and dot-prefixed hidden entries, plus user-configurable exclusions via `[tools].grep_exclude_patterns` (default: `["target", "node_modules", "build", "dist"]`, supporting `*` / `?` wildcards and relative paths) and the sidebar exclude field.
+  - Highlights matched keywords in the sidebar results via `LayoutJob` (adjusting for `trim()` leading whitespace) and syncs the query (including `(?i)` when case-insensitive) with editor `hlsearch` on jump.
   - Maintains an active search session navigable via `:cnext` / `:cprev`.
 
 ### 11.7 2-Pane Directory Browser (Filer / `filer.rs` / ViVi3/ViVi4 Base)
@@ -702,6 +704,9 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 ### 18.2 Keyboard & Command Integration (ViVi4 Base)
 - **Sidebar Toggle**:
   - Ex commands `:tree`, `:explore`, `:Explore` or `Ctrl+e` shortcut toggle sidebar visibility seamlessly in both GUI and TUI.
+- **Recursive Folder File Counts & Collapse All**:
+  - When `[appearance.gui].show_tree_file_count` (default: `true`) is enabled, computes and caches recursive file counts per folder in the background, aborting immediately at 999 files to display `999+` (excluding hidden folders, `target`, `node_modules`, `build`, `dist`, `__pycache__`).
+  - A "Collapse All" button (`collapse_all()`) next to the Refresh button collapses all expanded folders in one click.
 
 ---
 
@@ -818,6 +823,6 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 - **Zero-Lag Gutter Diffs**: Caches `git show HEAD:<rel_path>` lines in memory and recomputes `GitLineChange`, `Vec<GitHunk>`, and `GitDiffSummary` via the existing LCS diff engine (`vivivi_modes::diff::diff_slices`) only when buffer revisions change (automatically skipped in LargeFile mode).
 
 ### 22.2 UI Visualization, Hunk Actions & Ex Commands
-- **Visualization**: Color-coded sidebar Files tree & tab bar (Modified: yellow `M`, Untracked/Added: green `U`/`A`, Deleted/Conflicted: red, Ignored: dimmed), left editor gutter diff bars (GUI & TUI), and branch + diff summary (`🔀 branch (+A -D)`) in the status bar.
+- **Visualization**: Color-coded sidebar Files tree & tab bar (Modified: yellow `M`, Untracked/Added: green `U`/`A`, Deleted/Conflicted: red, Ignored: dimmed), read-only sidebar Git panel (2-row header showing changed file count plus total `+N -M` line counts and quick Diff preview), left editor gutter diff bars (GUI & TUI), and branch + diff summary (`🔀 branch (+A -D)`) in the status bar.
 - **Navigation & Preview**: Jump between hunks via `]c` / `[c` (`:gitnext` / `:gitprev`); inspect red/green highlighted Hunk Diff popups via gutter click or `:gitdiff` / `:hunk` (GUI & TUI).
 - **Lightweight Git Actions**: Undoable per-hunk revert (`:gitrevert` / `:hunkrevert`), file staging/unstaging (`:gitadd` / `:gitstage` / `:gitunstage` / `:gitstatus`), and right-click staging from the GUI Files tree.

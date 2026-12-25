@@ -136,6 +136,36 @@ impl ViviviGuiApp {
 
         ui.add_space(5.0);
         ui.separator();
+        ui.label(egui::RichText::new("【Grep 検索除外設定】").strong());
+        ui.label(
+            egui::RichText::new(
+                "カンマ区切りで除外フォルダ名またはパターン（* / ? 対応）を指定します。",
+            )
+            .color(pal.fg_dimmed),
+        );
+        ui.add_space(2.0);
+        if ui
+            .add(
+                egui::TextEdit::singleline(&mut self.settings_dialog.grep_exclude_buf)
+                    .desired_width(f32::INFINITY)
+                    .hint_text("例: target, node_modules, build, dist, *.min.js"),
+            )
+            .changed()
+        {
+            self.settings_dialog
+                .draft_config
+                .tools
+                .grep_exclude_patterns = self
+                .settings_dialog
+                .grep_exclude_buf
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
+        }
+
+        ui.add_space(5.0);
+        ui.separator();
         ui.label(egui::RichText::new("【インテリジェント入力支援機能】").strong());
         ui.label("• ローマ字日本語検索 (Migemo): 'g/' キーでローマ字のまま漢字バッファを検索");
         ui.label("• ダイナミックマクロ (Dynamic Macro): 'Alt-M' で直前の繰り返し操作を自動再現");

@@ -213,6 +213,7 @@ Layout and container mapping of Phase 5 features within egui:
 ### 8.1 Sidebar File Explorer (Box/NAS Resilient Design)
 * Managed inside `egui::SidePanel::left("file_explorer")` (`:tree` / `:Explore` / `Ctrl-e` toggle).
 * **Async On-Demand Lazy Loading**: Fetches only immediate children in background threads, completely shielding the UI thread from network SMB or Box Drive cloud placeholder synchronization stalls.
+* **Async Recursive File Counts & Collapse All**: When `[appearance.gui].show_tree_file_count` is enabled, calculates and caches recursive file counts per folder in the background (aborting immediately and displaying `999+` once reaching 999 files). A "Collapse All" button (`collapse_all()`) sits next to the Refresh button in the header.
 
 ### 8.2 Minimap Overview & Gigabyte File (1GB+) Viewport Culling
 * Docked on the right side of `CentralPanel`, highlighting the active viewport rectangle with smooth drag-to-scroll synchronization.

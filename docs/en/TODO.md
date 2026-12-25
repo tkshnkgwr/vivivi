@@ -76,7 +76,7 @@ Ideas currently deferred based on binary lightweightness, practical alternatives
 
 ## 3. Completed Milestones Summary
 
-Summary of major completed milestones from `v0.0.1-alpha` through `v1.13.0` (see [CHANGELOG.md](./CHANGELOG.md) for details).
+Summary of major completed milestones from `v0.0.1-alpha` through `v1.14.0` (see [CHANGELOG.md](./CHANGELOG.md) for details).
 
 | Phase / Version           | Major Completed Highlights                                                                                                              |
 | :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------- |
@@ -88,3 +88,4 @@ Summary of major completed milestones from `v0.0.1-alpha` through `v1.13.0` (see
 | Enhancements (v1.6–v1.8)  | Windows Explorer integration, Zed-style Git integration, Mermaid rendering & print SVG embedding, ZIP archive viewer, Zen Mode (Pomodoro + 5 color noises), Sidebar Grep, TSV mode, Japanese GUI menu, Side-by-Side Diff, Zed themes |
 | Growth & Opt (v1.9–v1.12) | Gigabyte File Lv.3 (`PieceTreeBuffer` + `memmap2` full editing), Sidebar Git Panel (read-only with quick Diff preview), auto-update UX improvements, bug fixes & quality refinements |
 | Usability & QA (v1.13)    | External file change detection & auto-reload (with confirmation banner), workspace/session persistence & restore (tabs, splits, cursors, expanded tree), dark mode contrast fix for restart badge & colored icon buttons, incremental refactoring (Waves 1–3) |
+| Search & UI (v1.14)       | Grep keyword highlighting & `hlsearch` sync, single-open & parallel search, configurable exclude patterns, Zen noise tooltips, recursive tree file counts (`999+`), Collapse All button, Git panel total `+N -M` line counts, parallelized CI release |

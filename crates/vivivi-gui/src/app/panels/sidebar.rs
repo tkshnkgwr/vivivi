@@ -146,24 +146,42 @@ pub(super) fn render_sidebar_tree_row(
         x += icon_w.max(15.0) + 5.0;
     }
 
-    // ラベル描画
-    let label_galley = painter.layout_no_wrap(
+    // 右端バッジ (Git ステータス / フォルダ配下ファイル数) を先に計測してラベル描画領域を確保
+    let badge_galley = spec
+        .badge
+        .filter(|(text, _)| !text.is_empty())
+        .map(|(text, color)| {
+            (
+                painter.layout_no_wrap(text.to_string(), egui::FontId::proportional(11.0), color),
+                color,
+            )
+        });
+    let badge_w = badge_galley
+        .as_ref()
+        .map(|(g, _)| g.size().x)
+        .unwrap_or(0.0);
+
+    // ラベル描画（右端バッジとの重なりを防ぐためクリップ領域を制限）
+    let label_right = if badge_w > 0.0 {
+        (rect.right() - badge_w - 12.0).max(x)
+    } else {
+        (rect.right() - 4.0).max(x)
+    };
+    let label_clip = egui::Rect::from_min_max(
+        egui::Pos2::new(x, rect.top()),
+        egui::Pos2::new(label_right, rect.bottom()),
+    );
+    let label_painter = ui.painter_at(label_clip);
+    let label_galley = label_painter.layout_no_wrap(
         spec.label.to_string(),
         egui::FontId::proportional(13.0),
         spec.text_color,
     );
     let label_pos = egui::Pos2::new(x, cy - label_galley.size().y * 0.5);
-    painter.galley(label_pos, label_galley, spec.text_color);
+    label_painter.galley(label_pos, label_galley, spec.text_color);
 
-    // 右端 Git ステータスバッジ描画 (M / U / A / R / !)
-    if let Some((badge_text, badge_color)) = spec.badge
-        && !badge_text.is_empty()
-    {
-        let badge_galley = painter.layout_no_wrap(
-            badge_text.to_string(),
-            egui::FontId::proportional(11.0),
-            badge_color,
-        );
+    // 右端バッジ描画 (M / U / A / R / ! またはフォルダ配下ファイル数)
+    if let Some((badge_galley, badge_color)) = badge_galley {
         let badge_pos = egui::Pos2::new(
             rect.right() - badge_galley.size().x - 6.0,
             cy - badge_galley.size().y * 0.5,
@@ -344,9 +362,10 @@ impl ViviviGuiApp {
             });
     }
 
-    /// Files タブ上部の見出しと手動更新ボタンを描画します。
+    /// Files タブ上部の見出し・一括折りたたみボタン・手動更新ボタンを描画します。
     fn render_files_tab_header(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
         let mut manual_refresh_clicked = false;
+        let mut collapse_all_clicked = false;
         ui.horizontal(|ui| {
             ui.label(
                 egui::RichText::new("PROJECT EXPLORER")
@@ -379,8 +398,33 @@ impl ViviviGuiApp {
                         manual_refresh_clicked = true;
                     }
                 }
+
+                let (collapse_rect, collapse_resp) =
+                    ui.allocate_exact_size(egui::Vec2::splat(18.0), egui::Sense::click());
+                let collapse_btn = collapse_resp
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text("全て折りたたむ");
+                if ui.is_rect_visible(collapse_rect) {
+                    let color = if collapse_btn.hovered() {
+                        pal.fg_text
+                    } else {
+                        pal.fg_dimmed
+                    };
+                    super::ui_icons::paint_ui_icon(
+                        ui.painter(),
+                        collapse_rect,
+                        super::ui_icons::UiIcon::CollapseAll,
+                        color,
+                    );
+                }
+                if collapse_btn.clicked() {
+                    collapse_all_clicked = true;
+                }
             });
         });
+        if collapse_all_clicked {
+            self.async_tree.collapse_all();
+        }
         if manual_refresh_clicked {
             self.refresh_sidebar_files();
         }
@@ -448,6 +492,7 @@ impl ViviviGuiApp {
         actions: &mut FilesTabActions,
     ) {
         let icon_theme = self.core.config.appearance.gui.icon_theme;
+        let show_file_count = self.core.config.appearance.gui.show_tree_file_count;
         for row in visible_rows {
             let icon = if row.is_dir {
                 if row.is_expanded { "📂" } else { "📁" }
@@ -478,6 +523,15 @@ impl ViviviGuiApp {
             let is_active = !row.is_dir && self.core.file_path.as_ref() == Some(&row.path);
             let git_st = self.core.git_status_for_path(&row.path);
             let (row_text_color, row_badge) = git_row_style(pal, git_st);
+            let dir_count_label = (row.is_dir && show_file_count)
+                .then_some(row.file_count)
+                .flatten()
+                .map(|fc| fc.format_label());
+            let badge = if row.is_dir {
+                dir_count_label.as_deref().map(|text| (text, pal.fg_dimmed))
+            } else {
+                row_badge
+            };
             let row_resp = ui
                 .push_id(&row.path, |ui| {
                     render_sidebar_tree_row(
@@ -497,7 +551,7 @@ impl ViviviGuiApp {
                                 pal.fg_dimmed
                             },
                             is_active,
-                            badge: if row.is_dir { None } else { row_badge },
+                            badge,
                         },
                     )
                 })
@@ -647,6 +701,10 @@ impl ViviviGuiApp {
 
             // 非同期走査ステータスに応じた耐障害表示（サイレント更新中は既存リストをチラつきなく維持）
             self.render_files_scan_status(ui, pal);
+
+            if self.core.config.appearance.gui.show_tree_file_count {
+                self.async_tree.request_missing_file_counts();
+            }
 
             let visible_rows = self.async_tree.visible_rows();
             if !visible_rows.is_empty() {

@@ -615,6 +615,15 @@ impl ViviviGuiApp {
                     .show_minimap,
                 "ミニマップを表示する (Show Minimap)",
             );
+            ui.checkbox(
+                &mut self
+                    .settings_dialog
+                    .draft_config
+                    .appearance
+                    .gui
+                    .show_tree_file_count,
+                "ファイルツリーのフォルダ配下ファイル数を表示する (Show Folder File Count)",
+            );
         });
     }
 

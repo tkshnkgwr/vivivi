@@ -301,9 +301,12 @@ impl ViviviGuiApp {
                                                 &mut selected_kind,
                                                 kind,
                                                 kind.label_ja(),
-                                            );
+                                            )
+                                            .on_hover_text(kind.description_ja());
                                         }
-                                    });
+                                    })
+                                    .response
+                                    .on_hover_text(current_kind.description_ja());
                                 if selected_kind != current_kind {
                                     self.ambient_audio.set_kind(selected_kind);
                                 }

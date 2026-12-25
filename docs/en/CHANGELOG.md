@@ -4,6 +4,37 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.14.0] - 2026-12-25
+
+### Added
+- **Grep Search Keyword Highlighting & Editor `hlsearch` Sync (`vivivi-vi`, `vivivi-gui`)**:
+  - Added `LayoutJob`-based match highlighting in sidebar `Search` results with leading-whitespace offset adjustment (`trim()`) and long-line windowing.
+  - Added `ViEngine::set_last_search_pattern()` so clicking a search match syncs the query (preserving `grep_ignore_case` via `(?i)`) with editor `hlsearch` and `n` / `N` navigation.
+- **Configurable Exclude Folders & Patterns for Grep (`vivivi-modes`, `vivivi-app`, `vivivi-gui`)**:
+  - Added `[tools].grep_exclude_patterns` (default: `["target", "node_modules", "build", "dist"]`, supporting `*` / `?` wildcards and relative paths), an exclude input field in the sidebar `Search` tab, and editing support under Preferences -> Tools.
+- **Zen Mode Noise Description Tooltips (`vivivi-gui`)**:
+  - Added `AmbientSoundKind::description_ja()` and attached hover tooltips to the ambient sound `ComboBox` and all 5 noise presets (White, Pink, Brown, Grey, Green).
+- **File Tree Recursive Folder File Counts & "Collapse All" Button (`vivivi-app`, `vivivi-gui`)**:
+  - Added async recursive folder file counting with caching and an immediate 999-file cap (`999+`), toggleable via `[appearance.gui].show_tree_file_count` (default `true`).
+  - Added a "Collapse All" icon button (`UiIcon::CollapseAll` / `collapse_all()`) next to the Refresh button in the `Files` tab header.
+- **Total Added / Deleted Line Counts in Git Panel (`vivivi-modes`, `vivivi-gui`)**:
+  - Added `parse_git_numstat()` and bounded recursive line counting for untracked files/directories, displaying `{count}件 +N -M` on a second header row resilient down to the minimum 160px sidebar width.
+
+### Changed
+- **Grep Search Performance Optimization (`vivivi-modes`)**:
+  - Combined double file opens (`is_binary_file()` + `fs::read_to_string()`) into a single `fs::read()` with leading-1 KiB NUL byte detection, and enabled parallel worker search via `std::thread::scope` for 16+ files.
+- **Parallelized CI Release Workflow (`.github/workflows/release.yml`)**:
+  - Split `verify` (fmt / clippy / test / doctest / doc) and `build-release` (Windows x86_64 build & packaging) into parallel jobs, publishing the GitHub Release in `publish-release` once both succeed.
+
+### Fixed
+- **Audit Fixes for Boundary Conditions, Rendering & Sync (`vivivi-modes`, `vivivi-gui`)**:
+  - Fixed a UTF-8 boundary slicing panic in `matches_exclude_pattern` on multibyte paths by switching to byte-slice comparison (plus normalizing leading `./` and `/`).
+  - Ensured deterministic parallel Grep ordering (`target_files.sort()`) and fixed false-positive `truncated = true` when match count equals `max_matches` exactly.
+  - Fixed missing repaints during async folder file counting (`is_counting_files()` + `request_repaint_after(50ms)`) and clipped folder labels so they never overlap right-aligned badges.
+  - Fixed highlight end offsets for matches spanning leading whitespace, and stopped Settings Cancel from overwriting sidebar-edited `grep_exclude_filter`.
+
+---
+
 ## [1.13.0] - 2026-12-23
 
 ### Added

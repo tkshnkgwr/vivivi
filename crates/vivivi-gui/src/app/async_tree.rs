@@ -4,10 +4,33 @@
 //! I/OブロックによるGUIスレッドのフリーズを根絶するため、バックグラウンドスレッドで
 //! ディレクトリ走査を行い、2.0秒タイムアウト監視と耐障害UIを提供します。
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
+
+/// フォルダ配下ファイル数の再帰集計上限（到達時は `999+` として打ち切る）。
+pub const MAX_RECURSIVE_FILE_COUNT: usize = 999;
+
+/// フォルダ配下の再帰ファイル数集計結果。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecursiveFileCount {
+    /// 集計されたファイル数（上限到達時は上限値）
+    pub count: usize,
+    /// 上限に到達して走査を打ち切ったかどうか
+    pub capped: bool,
+}
+
+impl RecursiveFileCount {
+    /// ツリー右端バッジ用の短い表示文字列（例: `"12"`, `"999+"`）を返します。
+    pub fn format_label(&self) -> String {
+        if self.capped {
+            format!("{}+", self.count)
+        } else {
+            self.count.to_string()
+        }
+    }
+}
 
 /// 走査された1件のファイルまたはディレクトリのエントリ情報
 #[derive(Debug, Clone)]
@@ -53,6 +76,8 @@ pub struct VisibleTreeRow {
     pub is_cloud_placeholder: bool,
     /// 子要素をバックグラウンド読込中であるか
     pub is_loading: bool,
+    /// フォルダ配下（再帰）のファイル数（計算済みフォルダのみ `Some`）
+    pub file_count: Option<RecursiveFileCount>,
 }
 
 impl FileEntryNode {
@@ -115,6 +140,12 @@ pub struct AsyncFileTree {
     pending_restore_expanded: HashSet<PathBuf>,
     /// 子ディレクトリ展開時に発生した直近のエラーメッセージ
     last_child_error: Option<String>,
+    /// フォルダパスごとの配下再帰ファイル数キャッシュ
+    folder_file_counts: HashMap<PathBuf, RecursiveFileCount>,
+    /// 現在バックグラウンドでファイル数計算中／要求済みのフォルダ集合
+    pending_count_dirs: HashSet<PathBuf>,
+    /// フォルダ配下ファイル数計算結果の受信チャネル
+    count_rx: Option<Receiver<(usize, PathBuf, RecursiveFileCount)>>,
 }
 
 impl AsyncFileTree {
@@ -132,6 +163,9 @@ impl AsyncFileTree {
             is_silent_refresh: false,
             pending_restore_expanded: HashSet::new(),
             last_child_error: None,
+            folder_file_counts: HashMap::new(),
+            pending_count_dirs: HashSet::new(),
+            count_rx: None,
         };
         tree.request_scan(initial_dir);
         tree
@@ -186,6 +220,9 @@ impl AsyncFileTree {
         let current_req = self.req_id;
         self.current_dir = dir.clone();
         self.pending_child_scans.clear();
+        self.folder_file_counts.clear();
+        self.pending_count_dirs.clear();
+        self.count_rx = None;
         let now = Instant::now();
         self.last_refresh_at = now;
         self.status = ScanStatus::Scanning { started_at: now };
@@ -324,7 +361,91 @@ impl AsyncFileTree {
             }
         }
 
+        // フォルダ配下ファイル数の非同期計算結果をドレイン
+        if let Some(ref rx) = self.count_rx {
+            let active_req = self.req_id;
+            let mut disconnected = false;
+            loop {
+                match rx.try_recv() {
+                    Ok((req_id, dir_path, count)) => {
+                        if req_id == active_req {
+                            self.pending_count_dirs.remove(&dir_path);
+                            self.folder_file_counts.insert(dir_path, count);
+                            needs_repaint = true;
+                        }
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        disconnected = true;
+                        break;
+                    }
+                }
+            }
+            if disconnected {
+                self.count_rx = None;
+                needs_repaint = true;
+            }
+        }
+
         needs_repaint
+    }
+
+    /// フォルダ配下ファイル数の非同期計算が進行中かどうかを返します。
+    pub fn is_counting_files(&self) -> bool {
+        self.count_rx.is_some()
+    }
+
+    /// 指定フォルダのキャッシュ済み配下ファイル数を返します。
+    pub fn folder_file_count(&self, path: &Path) -> Option<RecursiveFileCount> {
+        self.folder_file_counts.get(path).copied()
+    }
+
+    /// 表示中ツリー内の未計算フォルダに対して、配下ファイル数の非同期計算を開始します。
+    pub fn request_missing_file_counts(&mut self) {
+        if self.count_rx.is_some() {
+            return;
+        }
+        let mut missing = Vec::new();
+        collect_missing_count_dirs(
+            &self.entries,
+            &self.folder_file_counts,
+            &self.pending_count_dirs,
+            &mut missing,
+        );
+        if missing.is_empty() {
+            return;
+        }
+
+        for dir in &missing {
+            self.pending_count_dirs.insert(dir.clone());
+        }
+        let req_id = self.req_id;
+        let (tx, rx) = channel();
+        self.count_rx = Some(rx);
+
+        if std::thread::Builder::new()
+            .name(format!("async-tree-counter-{req_id}"))
+            .spawn(move || {
+                for dir in missing {
+                    let count = count_files_recursive_capped(&dir, MAX_RECURSIVE_FILE_COUNT);
+                    if tx.send((req_id, dir, count)).is_err() {
+                        break;
+                    }
+                }
+            })
+            .is_err()
+        {
+            self.pending_count_dirs.clear();
+            self.count_rx = None;
+        }
+    }
+
+    /// 展開中の全フォルダを一括で折りたたみます。
+    pub fn collapse_all(&mut self) {
+        collapse_all_nodes(&mut self.entries);
+        self.pending_child_scans.clear();
+        self.pending_restore_expanded.clear();
+        self.is_silent_refresh = false;
     }
 
     /// 指定ディレクトリの展開／折りたたみ状態を切り替えます。
@@ -402,7 +523,7 @@ impl AsyncFileTree {
     /// 展開状態を反映した階層ツリー表示用のフラット行一覧を返します。
     pub fn visible_rows(&self) -> Vec<VisibleTreeRow> {
         let mut out = Vec::new();
-        collect_visible_rows(&self.entries, 0, &mut out);
+        collect_visible_rows(&self.entries, 0, &self.folder_file_counts, &mut out);
         out
     }
 
@@ -473,7 +594,12 @@ fn find_node_mut<'a>(
     None
 }
 
-fn collect_visible_rows(nodes: &[FileEntryNode], depth: usize, out: &mut Vec<VisibleTreeRow>) {
+fn collect_visible_rows(
+    nodes: &[FileEntryNode],
+    depth: usize,
+    counts: &HashMap<PathBuf, RecursiveFileCount>,
+    out: &mut Vec<VisibleTreeRow>,
+) {
     for node in nodes {
         out.push(VisibleTreeRow {
             path: node.path.clone(),
@@ -484,10 +610,100 @@ fn collect_visible_rows(nodes: &[FileEntryNode], depth: usize, out: &mut Vec<Vis
             is_symlink: node.is_symlink,
             is_cloud_placeholder: node.is_cloud_placeholder,
             is_loading: node.is_loading_children,
+            file_count: node
+                .is_dir
+                .then(|| counts.get(&node.path).copied())
+                .flatten(),
         });
         if node.is_dir && node.is_expanded && !node.children.is_empty() {
-            collect_visible_rows(&node.children, depth + 1, out);
+            collect_visible_rows(&node.children, depth + 1, counts, out);
         }
+    }
+}
+
+fn collapse_all_nodes(nodes: &mut [FileEntryNode]) {
+    for node in nodes {
+        if node.is_dir {
+            node.is_expanded = false;
+            node.is_loading_children = false;
+            collapse_all_nodes(&mut node.children);
+        }
+    }
+}
+
+fn collect_missing_count_dirs(
+    nodes: &[FileEntryNode],
+    counts: &HashMap<PathBuf, RecursiveFileCount>,
+    pending: &HashSet<PathBuf>,
+    out: &mut Vec<PathBuf>,
+) {
+    for node in nodes {
+        if node.is_dir && !node.is_symlink && !node.is_cloud_placeholder {
+            if !counts.contains_key(&node.path) && !pending.contains(&node.path) {
+                out.push(node.path.clone());
+            }
+            if node.is_expanded && !node.children.is_empty() {
+                collect_missing_count_dirs(&node.children, counts, pending, out);
+            }
+        }
+    }
+}
+
+/// フォルダ配下のファイル数カウント時に除外するフォルダ名判定。
+fn is_excluded_count_dir(name: &str) -> bool {
+    name.starts_with('.')
+        || matches!(
+            name,
+            "target" | "node_modules" | "build" | "dist" | "__pycache__"
+        )
+}
+
+/// 指定ディレクトリ配下（再帰）のファイル数を上限 `cap` 付きで数えます。
+///
+/// 隠しフォルダ（`.` 始まり）、ビルド成果物（`target`, `node_modules`, `build`, `dist`, `__pycache__`）、
+/// シンボリックリンク、および Windows リパースポイント／クラウドプレースホルダーは除外します。
+/// 上限超過が確定した時点で即座に走査を打ち切り、`RecursiveFileCount { count: cap, capped: true }` を返します。
+pub(crate) fn count_files_recursive_capped(dir: &Path, cap: usize) -> RecursiveFileCount {
+    const MAX_DEPTH: usize = 32;
+    let mut stack = vec![(dir.to_path_buf(), 0usize)];
+    let mut count = 0usize;
+
+    while let Some((current, depth)) = stack.pop() {
+        let Ok(read_dir) = std::fs::read_dir(&current) else {
+            continue;
+        };
+        for entry in read_dir.flatten() {
+            let path = entry.path();
+            let Ok(meta) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if meta.file_type().is_symlink() || is_reparse_point_or_cloud(&meta) {
+                continue;
+            }
+            if meta.is_dir() {
+                if depth >= MAX_DEPTH {
+                    continue;
+                }
+                let name = entry.file_name();
+                if is_excluded_count_dir(&name.to_string_lossy()) {
+                    continue;
+                }
+                stack.push((path, depth + 1));
+            } else if meta.is_file() {
+                count += 1;
+                if count > cap {
+                    return RecursiveFileCount {
+                        count: cap,
+                        capped: true,
+                    };
+                }
+            }
+        }
+    }
+
+    RecursiveFileCount {
+        count,
+        capped: false,
     }
 }
 
@@ -580,13 +796,15 @@ fn is_reparse_point_or_cloud(meta: &std::fs::Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
     let attrs = meta.file_attributes();
     // FILE_ATTRIBUTE_REPARSE_POINT (0x00000400)
+    // FILE_ATTRIBUTE_OFFLINE (0x00001000)
     // FILE_ATTRIBUTE_RECALL_ON_OPEN (0x00040000)
     // FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS (0x00400000)
     const REPARSE_POINT: u32 = 0x00000400;
+    const OFFLINE: u32 = 0x00001000;
     const RECALL_ON_OPEN: u32 = 0x00040000;
     const RECALL_ON_DATA_ACCESS: u32 = 0x00400000;
 
-    (attrs & (REPARSE_POINT | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS)) != 0
+    (attrs & (REPARSE_POINT | OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS)) != 0
 }
 
 #[cfg(not(windows))]
@@ -745,5 +963,111 @@ mod tests {
             Some("保護されたシステムジャンクション")
         );
         assert!(tree.take_last_child_error().is_none());
+    }
+
+    #[test]
+    fn test_count_files_recursive_capped_and_excludes() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "vivivi_tree_count_{}_{}",
+            std::process::id(),
+            nanos
+        ));
+        std::fs::create_dir_all(root.join("sub/nested")).unwrap();
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::create_dir_all(root.join("target")).unwrap();
+        std::fs::create_dir_all(root.join("node_modules")).unwrap();
+
+        std::fs::write(root.join("a.txt"), "a").unwrap();
+        std::fs::write(root.join("sub/b.txt"), "b").unwrap();
+        std::fs::write(root.join("sub/nested/c.txt"), "c").unwrap();
+        // 除外フォルダ内は数えない
+        std::fs::write(root.join(".git/config"), "git").unwrap();
+        std::fs::write(root.join("target/out.bin"), "bin").unwrap();
+        std::fs::write(root.join("node_modules/pkg.js"), "js").unwrap();
+
+        let exact = count_files_recursive_capped(&root, 10);
+        assert_eq!(
+            exact,
+            RecursiveFileCount {
+                count: 3,
+                capped: false
+            }
+        );
+        assert_eq!(exact.format_label(), "3");
+
+        let capped = count_files_recursive_capped(&root, 2);
+        assert_eq!(
+            capped,
+            RecursiveFileCount {
+                count: 2,
+                capped: true
+            }
+        );
+        assert_eq!(capped.format_label(), "2+");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn test_async_tree_collapse_all_and_file_count_poll() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "vivivi_tree_collapse_{}_{}",
+            std::process::id(),
+            nanos
+        ));
+        let sub = root.join("folder");
+        std::fs::create_dir_all(sub.join("inner")).unwrap();
+        std::fs::write(sub.join("one.txt"), "1").unwrap();
+        std::fs::write(sub.join("inner/two.txt"), "2").unwrap();
+
+        let wait_scan = |tree: &mut AsyncFileTree| {
+            let start = Instant::now();
+            while tree.is_scanning() && start.elapsed() < Duration::from_secs(3) {
+                tree.poll();
+                std::thread::sleep(Duration::from_millis(15));
+            }
+        };
+
+        let mut tree = AsyncFileTree::new(root.clone());
+        wait_scan(&mut tree);
+
+        // フォルダを展開
+        assert!(tree.toggle_expand(&sub));
+        wait_scan(&mut tree);
+        assert!(tree.visible_rows().iter().any(|r| r.depth == 1));
+
+        // 一括折りたたみ
+        tree.collapse_all();
+        assert!(tree.visible_rows().iter().all(|r| r.depth == 0));
+
+        // 非同期ファイル数カウント
+        tree.request_missing_file_counts();
+        let start = Instant::now();
+        while tree.folder_file_count(&sub).is_none() && start.elapsed() < Duration::from_secs(3) {
+            tree.poll();
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        let row = tree
+            .visible_rows()
+            .into_iter()
+            .find(|r| r.path == sub)
+            .expect("folder 行が見つかること");
+        assert_eq!(
+            row.file_count,
+            Some(RecursiveFileCount {
+                count: 2,
+                capped: false
+            })
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
