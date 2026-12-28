@@ -316,7 +316,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ## 11. Tool Features & File Management Specification (ViVi3/ViVi4 Compatible)
 
-### 11.1 Persistent Undo (`undo.rs`, `buffer.rs` / Gvim Base & vivivi Original)
+### 11.1 Persistent Undo (`undo/`, `buffer/` / Gvim Base & vivivi Original)
 - **Overview**: Preserves full undo/redo transaction history across editor sessions or file reloads.
 - **Storage Location**: `.<filename>.undofile` in the same directory as the target file.
 - **Format**: Lightweight, zero-dependency plain-text format with escape sequence handling (`INSERT <pos> <text>`, `DELETE <pos> <text>`, `BLOCK_START`, `BLOCK_END`).
@@ -589,21 +589,23 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ## 16. Configuration Infrastructure, Themes & Modal Settings Specifications (vivivi Original)
 
-### 16.1 External TOML Themes & 5 Built-in Presets (`theme.rs` / vivivi Original)
+### 16.1 External TOML Themes & 7 Built-in Presets (`theme.rs` / vivivi Original)
 - **Theme Data Model (`Theme`, `ThemeColor`)**:
   - Defines a 24-bit RGB TrueColor color model managing color properties across editor canvas, sidebars, statusline, line numbers, cursor, and lexical syntax tokens (keywords, types, strings, numbers, comments, symbols).
-- **5 Standard Presets**:
+- **7 Standard Presets**:
   - `TokyoNight`: High-contrast dark theme based on modern navy blue with cyan and magenta accents.
   - `OpenViVi`: Classic dark theme paying homage to OpenViVi (Qt).
   - `ViViClassic`: Vintage retro styling inspired by Windows 9x/2000 era ViVi3/4.
   - `ViviviDark`: Clean, eye-friendly neutral dark theme.
   - `ViviviLight`: High-visibility daylight light theme.
+  - `ZedOneDark`: Modern balanced dark theme inspired by the Zed editor.
+  - `ZedOneLight`: Clean, legible light theme inspired by the Zed editor.
 - **TOML Decoupling & Bootstrap**:
   - Dynamically loads themes from `%USERPROFILE%\.vivivi\themes\<name>.toml`.
   - Automatically deploys bundled standard themes into `%USERPROFILE%\.vivivi\themes\` upon first run.
   - Supports live switching via `:colorscheme <name>` (or `:colo <name>`) and GUI/TUI settings dialogs.
 
-### 16.2 6-Category Configuration Schema & Ephemeral Mutation Rule (`config.rs`, `settings.rs` / vivivi Original)
+### 16.2 6-Category Configuration Schema & Ephemeral Mutation Rule (`config/`, `settings.rs` / vivivi Original)
 - **6 Core Categories (`AppConfig`)**:
   1. `[general]`: System clipboard integration, auto-save interval, and update check settings.
   2. `[appearance]`: Color theme, line numbers, relative numbers, line wrap, minimap, particle drops, and gutter markers.
@@ -626,7 +628,7 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
   - `Ctrl+Z` / `Ctrl+Y`: Undo and Redo across Insert and Normal modes.
   - `Ctrl+S`: Instant buffer write (`:w`).
 
-### 16.4 Selected Text Execution, Process Piping & Execution Dialog (`process.rs`, `tools.rs` / ViVi4 Base & vivivi Original)
+### 16.4 Selected Text Execution, Process Piping & Execution Dialog (`process.rs`, `tools/` / ViVi4 Base & vivivi Original)
 - **Partial Execution & Process Piping**:
   - `App::execute_selected_text()` / `App::pipe_selected_text()`: Passes selected text directly to the OS shell (`cmd /C` or `sh -c`) for execution, or pipes selection to an external process via stdin, replacing or inserting stdout into the buffer.
 - **Ex Command Integration**:
@@ -824,5 +826,20 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ### 22.2 UI Visualization, Hunk Actions & Ex Commands
 - **Visualization**: Color-coded sidebar Files tree & tab bar (Modified: yellow `M`, Untracked/Added: green `U`/`A`, Deleted/Conflicted: red, Ignored: dimmed), read-only sidebar Git panel (2-row header showing changed file count plus total `+N -M` line counts and quick Diff preview), left editor gutter diff bars (GUI & TUI), and branch + diff summary (`🔀 branch (+A -D)`) in the status bar.
+
+---
+
+## 23. SVG Preview & Lightweight Raster Image Viewer (`vivivi_gui::image_viewer` / vivivi Original)
+
+### 23.1 Supported Formats & Safety Limits
+- **Vector Format**: `.svg` (reusing the existing `resvg` pipeline, **4 MiB** size limit).
+- **Lightweight Raster Formats**: `.png`, `.jpg`/`.jpeg`, `.gif` (first static frame), `.webp`, `.bmp`, and `.ico` (minimal `image` crate features).
+  - File size limit: **32 MiB** (`MAX_IMAGE_FILE_BYTES`)
+  - Dimension limit: **8192 px** per side (`MAX_IMAGE_SIDE_PX`)
+- **LRU Texture Cache**: Retains up to **16** `egui::TextureHandle` entries (`MAX_IMAGE_CACHE_ENTRIES`), evicting the least recently used entry when exceeded.
+
+### 23.2 UI Controls & Markdown Preview Integration
+- **Central Image Viewer (`app/canvas/image_view.rs`)**: Features a monochrome line-art toolbar providing zoom controls (fit, 100%, zoom in/out), background toggle, SVG source edit toggle, and raster Hex view toggle.
+- **Markdown Preview Integration**: Renders fenced ```` ```svg ```` code blocks inline with per-block diagram/code toggling and click-to-zoom modal support.
 - **Navigation & Preview**: Jump between hunks via `]c` / `[c` (`:gitnext` / `:gitprev`); inspect red/green highlighted Hunk Diff popups via gutter click or `:gitdiff` / `:hunk` (GUI & TUI).
 - **Lightweight Git Actions**: Undoable per-hunk revert (`:gitrevert` / `:hunkrevert`), file staging/unstaging (`:gitadd` / `:gitstage` / `:gitunstage` / `:gitstatus`), and right-click staging from the GUI Files tree.

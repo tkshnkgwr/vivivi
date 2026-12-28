@@ -9,7 +9,7 @@ This document provides a comprehensive operational guide for `vivivi`, covering 
 | Mode Name   | Switch Key                      | Cursor Shape  | Responsibilities & Actions                                                           |
 | :---------- | :------------------------------ | :-----------: | :----------------------------------------------------------------------------------- |
 | **Normal**  | `Escape`                        |     Block     | Navigation, deletion, yanking, and command entry                                     |
-| **Insert**  | `i`, `a`, `o`, `O`              |   Bar (\|)    | Regular typing & Tab key insertion (continuous typing merged into single undo)       |
+| **Insert**  | `i`, `a`, `o`, `O`              |   Bar (`|`)   | Regular typing & Tab key insertion (continuous typing merged into single undo)       |
 | **Replace** | `R`                             | Underline (_) | In-place character overwrite (Tab key replaces with tab, returns to Normal on `Esc`) |
 | **Visual**  | `v` / `V` / `Ctrl-v` (`Ctrl-q`) |     Block     | Character-wise / Line-wise / Rectangular block selection (`Ctrl-q` alias supported)  |
 | **Command** | `:`                             |     Block     | Save (`:w`), quit (`:q`), substitute (`:s`), ex commands                             |
@@ -439,10 +439,11 @@ cargo run -p vivivi-gui -- -R file1.rs file2.rs
 - **Incremental CSV Column Widths**: Samples only the first 1,000 lines initially and expands column widths incrementally for edited and visible lines.
 - **Manual Toggle**: Run `:largemode` (or `:large`) at any time to toggle manually.
 
-### (6) Markdown Preview (`:mdpreview` / `:help`) & Mermaid Diagrams
+### (6) Markdown Preview (`:mdpreview` / `:help`), Mermaid/SVG Diagrams & Image Viewer
 - Both **TUI and GUI** previews (`:help [topic]` / `F1` and `:mdpreview` / `:mdp` / GUI `View -> Markdown Preview`) render Markdown in rich preview mode (headings, bordered/striped tables, code blocks, bold text, and inline code).
-- Press **`m`** (or use the `📖 プレビュー` / `📝 生Markdown` buttons in the GUI bar) to toggle between rendered preview and raw Markdown text.
-- **Mermaid Diagram Rendering (GUI)**: Fenced ```` ```mermaid ```` blocks render offline with pure Rust (`mermaid-rs-renderer` + `resvg`) matching the active theme palette. Each diagram provides a per-block Diagram/Code toggle, and **clicking a diagram (or its zoom button) opens a dedicated viewer modal supporting actual size (100%), fit-to-window, custom zoom (`+`/`-`/`0`/`f`), and scrolling** (`Esc`/`q` closes only the zoom modal).
+- Press **`m`** (or use the Preview / Raw Markdown toggle buttons in the GUI bar) to toggle between rendered preview and raw Markdown text.
+- **Mermaid & SVG Diagram Rendering (GUI)**: Fenced ```` ```mermaid ```` and ```` ```svg ```` blocks render offline with pure Rust (`mermaid-rs-renderer` + `resvg`) matching the active theme palette. Each diagram provides a per-block Diagram/Code toggle, and **clicking a diagram (or its zoom button) opens a dedicated viewer modal supporting actual size (100%), fit-to-window, custom zoom (`+`/`-`/`0`/`f`), and scrolling** (`Esc`/`q` closes only the zoom modal).
+- **SVG Preview & Lightweight Raster Image Viewer (GUI, `v1.15.0`)**: Opening `.svg`, `.png`, `.jpg`/`.jpeg`, `.gif`, `.webp`, `.bmp`, or `.ico` files displays them directly in the central pane with toolbar controls for zoom (fit, 100%, zoom in/out), background switching, SVG source edit toggle, and raster Hex view toggle (safety limits: 32 MiB / 8192 px raster, 4 MiB SVG, 16-entry LRU texture cache).
 
 ### (7) Aggregate Crash Dump (`vivicrsh.out` / `:crashdump`)
 - On unexpected crashes, all open unsaved tabs are aggregated into `%USERPROFILE%\.vivivi\logs\vivicrsh.out` using the ViVi 4-compatible `■ <path or [無名]>` header plus tab-indented body format.

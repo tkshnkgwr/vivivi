@@ -77,17 +77,19 @@ operator = "#89ddff"        # +, -, =, =>, :: 等
 
 ---
 
-## 4. 内蔵5大プリセットテーマ
+## 4. 内蔵7大プリセットテーマ
 
-初期起動時に `%USERPROFILE%\.vivivi\themes\` へ以下の5つの標準テーマが自動展開されます。
+初期起動時に `%USERPROFILE%\.vivivi\themes\` へ以下の7つの標準テーマが自動展開されます。
 
-| テーマファイル名    | テーマ名称       | スタイル | 特徴                                                    |
-| :------------------ | :--------------- | :------- | :------------------------------------------------------ |
-| `tokyo-night.toml`  | **Tokyo Night**  | Dark     | モダンな青藍系ダークテーマ。高コントラストで視認性抜群  |
-| `openvivi.toml`     | **OpenViVi**     | Dark     | Qt版 OpenViVi 復刻テーマ。黒基調に深みのあるアクセント  |
-| `vivi-classic.toml` | **ViVi Classic** | Light    | ViVi 3/4 伝統のクラシック白背景配色。明瞭なエディタ表示 |
-| `vivivi-dark.toml`  | **vivivi Dark**  | Dark     | vivivi 独自設計のミニマル・フラットダークテーマ         |
-| `vivivi-light.toml` | **vivivi Light** | Light    | 目に優しいウォーム系ペーパーホワイト調のライトテーマ    |
+| テーマファイル名     | テーマ名称        | スタイル | 特徴                                                    |
+| :------------------- | :---------------- | :------- | :------------------------------------------------------ |
+| `tokyo-night.toml`   | **Tokyo Night**   | Dark     | モダンな青藍系ダークテーマ。高コントラストで視認性抜群  |
+| `openvivi.toml`      | **OpenViVi**      | Dark     | Qt版 OpenViVi 復刻テーマ。黒基調に深みのあるアクセント  |
+| `vivi-classic.toml`  | **ViVi Classic**  | Light    | ViVi 3/4 伝統のクラシック白背景配色。明瞭なエディタ表示 |
+| `vivivi-dark.toml`   | **vivivi Dark**   | Dark     | vivivi 独自設計のミニマル・フラットダークテーマ         |
+| `vivivi-light.toml`  | **vivivi Light**  | Light    | 目に優しいウォーム系ペーパーホワイト調のライトテーマ    |
+| `zed-one-dark.toml`  | **Zed One Dark**  | Dark     | Zed エディタに着想を得たモダンで落ち着いたダークテーマ  |
+| `zed-one-light.toml` | **Zed One Light** | Light    | Zed エディタに着想を得たクリーンで高視認なライトテーマ  |
 
 ---
 

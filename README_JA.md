@@ -6,7 +6,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Rust 2024](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](https://www.rust-lang.org)
-[![Version](https://img.shields.io/badge/version-v1.14.0-brightgreen.svg)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v1.15.1-brightgreen.svg)](Cargo.toml)
 [![Platform](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://github.com/tkshnkgwr/vivivi)
 
 [English](./README.md) | [日本語](./README_JA.md)
@@ -27,9 +27,9 @@
 * **開発体制**:  
   Rustによるコード実装は、AI（Gemini）と相談しながら進めています。また、筆者自身GitHubの運用全般に不慣れな点が多く、至らない点があるかと思いますがご容赦ください。
 * **現在のステータス**:  
-  正式版（`v1.14.0`）をリリースしました。共通のヘッドレスコア（`vivivi-app`）を基盤として、ターミナルTUI版（`vivivi`）とデスクトップGUI版（`vivivi-gui` / `egui` + `eframe` 0.38）の両方が動作します。
+  正式版（`v1.15.1`）をリリースしました。共通のヘッドレスコア（`vivivi-app`）を基盤として、ターミナルTUI版（`vivivi`）とデスクトップGUI版（`vivivi-gui` / `egui` + `eframe` 0.38）の両方が動作します。
 * **TUI ＆ GUI ハイブリッド構成**:  
-  コンソールやSSH環境では超軽量な `vivivi`（TUI）、デスクトップ環境では Tokyo Night / Zed 風テーマ（`zed-one-dark` / `zed-one-light`）・PlemolJP 等幅フォント・日英切替可能なGUIメニュー（既定：日本語）・Zen モード（`F11`・ポモドーロタイマー・カラーノイズ5種集中音響）・2ファイル並列 Diff ビューア・サイドバー Grep 検索・Mermaid 図プレビュー＆PDF埋め込み・`.zip` アーカイブ閲覧・日本語IMEインライン変換・削除文字落下アニメーションを備えた `vivivi-gui`（GUI）をシームレスに使い分けられます。
+  コンソールやSSH環境では超軽量な `vivivi`（TUI）、デスクトップ環境では Tokyo Night / Zed 風テーマ（`zed-one-dark` / `zed-one-light`）・単色線画 UI アイコン・PlemolJP 等幅フォント・日英切替可能なGUIメニュー（既定：日本語）・Zen モード（`F11`・ポモドーロタイマー・カラーノイズ5種集中音響）・2ファイル並列 Diff ビューア・サイドバー Grep 検索・Mermaid/SVG 図プレビュー＆限定ラスター画像ビューア・PDF 埋め込み・`.zip` アーカイブ閲覧・日本語IMEインライン変換・削除文字落下アニメーションを備えた `vivivi-gui`（GUI）をシームレスに使い分けられます。
 
 ---
 
@@ -101,7 +101,7 @@ Unicode罫線の自動結合、インラインCSV/TSV高速整列・編集、Mig
 - 🪟 **Windowsライク操作体系 ＆ 外部プロセス連携 (`Shift+矢印`, `Ctrl+C/V`, `:!`, `:w !`)**:
   - `Shift+矢印` での範囲選択や `Ctrl+C/V/X/A/Z/Y/S` が Vi モードとシームレスに共存。外部シェルコマンド実行（`:!<cmd>`）やバッファ流し込み（`:w !<cmd>`）にも対応。
 - ⚙️ **6大カテゴリ設定基盤 ＆ GUI/TUI 設定ダイアログ (`Ctrl+,`, `:preferences`)**:
-  - `%USERPROFILE%\.vivivi\config.toml` による6大カテゴリ設定管理と5大ビルトインテーマ。GUI設定ダイアログおよび TUI フローティング設定パネルからキーボード／マウスで直感的に変更可能。
+  - `%USERPROFILE%\.vivivi\config.toml` による6大カテゴリ設定管理と7大ビルトインテーマ。GUI設定ダイアログおよび TUI フローティング設定パネルからキーボード／マウスで直感的に変更可能。
 - 🔢 **バイナリモード / Hex Editor (`:hex`, `:binary`, `:text`, ViVi 3 / ViVi 4 準拠)**:
   - アドレスオフセット・16進ダンプ・ASCII文字列の3列同期グリッド表示。上位/下位ニブル単位の16進直接編集、ASCII直接置換、Undo/Redoに対応。
 - 🧠 **LSP (Language Server Protocol) クライアント ＆ Tree-sitter 構文木統合**:
@@ -114,6 +114,11 @@ Unicode罫線の自動結合、インラインCSV/TSV高速整列・編集、Mig
   - 追加クレートゼロの `git` CLI 非同期エンジンにより、サイドバー Files ツリー＆タブバーの色分け・バッジ（`M`/`U`/`A`/`R`/`!`）、閲覧専用 Git パネル（変更件数＋トータル `+N -M` 行数・簡易 Diff プレビュー）、GUI/TUI 左ガター Diff 縦バー、ステータスバーのブランチ名＋差分サマリー（`🔀 main (+12 -3)`）を表示。
   - `Files` ツリーのフォルダ配下再帰ファイル数表示（上限 `999+`・ON/OFF 設定可）および「全て折りたたむ」ボタンを完備。
   - `]c` / `[c` による Hunk 移動、ガタークリック＆`:gitdiff` / `:hunk` の赤緑ハイライト Hunk Diff ポップアップ、Undo 可能な `:gitrevert`、`:gitadd` / `:gitunstage`、および左 Files パネル右クリックの「新しいタブで開く」「Git ステージング」に対応。
+- 🖼️ **SVG プレビュー ＆ 限定ラスター画像ビューア（GUI、`v1.15.0`）**:
+  - `.svg`（`resvg` 描画）および `.png` / `.jpg` / `.jpeg` / `.gif` / `.webp` / `.bmp` / `.ico` を中央ペインで直接表示。ズーム、背景切替、SVG ソース編集切替、ラスター Hex 表示切替、LRU テクスチャキャッシュ（32 MiB / 8192 px / SVG 4 MiB 上限ガード）を搭載。
+  - Markdown プレビュー内でも ```` ```svg ```` コードブロックの図／コード切替インライン表示に対応。
+- 🎨 **GUI 単色線画アイコン統一（`v1.14.1`）**:
+  - ステータスバー・サイドバー・トップバーの Sidebar/Minimap トグル・各種モーダル・設定ダイアログ・Zen モード・Visualize ガイドの絵文字アイコンを単色ベクター線画アイコンへ統一。
 - 🪟 **Windows エクスプローラー連携（UAC 不要）**:
   - 設定画面「一般」タブから「Vivivi で開く」（ファイル／フォルダ右クリック）、Windows 11「プログラムから開く」、「送る (SendTo)」を管理者権限なしで ON/OFF 可能。
 
@@ -144,14 +149,14 @@ graph TD
     Modes --> Core
 ```
 
-| クレート名     | 役割・責務                                                                         | 依存クレート                 |
-| :------------- | :--------------------------------------------------------------------------------- | :--------------------------- |
-| `vivivi-core`  | テキストバッファ、行管理、カーソル、Undo/Redo、文字コード・改行早期判別            | なし                         |
+| クレート名     | 役割・責務                                                                         | 依存クレート                  |
+| :------------- | :--------------------------------------------------------------------------------- | :---------------------------- |
+| `vivivi-core`  | テキストバッファ、行管理、カーソル、Undo/Redo、文字コード・改行早期判別            | なし                          |
 | `vivivi-vi`    | Vi状態機械、コマンドパーサー、レジスタ、矩形編集、exコマンド                       | `vivivi-core`, `vivivi-modes` |
-| `vivivi-modes` | CSV/TSV、Unicode罫線、アウトライン、Git Diff、Hex、LSP、Tree-sitter                | `vivivi-core`                |
-| `moult-update` | GitHub Releases 照会、SHA-256検証、Windowsインプレース・スワップ自己更新           | なし (独立汎用クレート)      |
-| `vivivi-app`   | ヘッドレス共通セッション基盤 (`App`, `Tab`, `WindowTreeNode`) ＆ TUI本体           | Core / Vi / Modes / Moult    |
-| `vivivi-gui`   | デスクトップGUI (`egui` / `eframe`)、日本語IME統合、ミニマップ、2Dグラフ、落下演出 | 全クレート                   |
+| `vivivi-modes` | CSV/TSV、Unicode罫線、アウトライン、Git Diff、Hex、LSP、Tree-sitter                | `vivivi-core`                 |
+| `moult-update` | GitHub Releases 照会、SHA-256検証、Windowsインプレース・スワップ自己更新           | なし (独立汎用クレート)       |
+| `vivivi-app`   | ヘッドレス共通セッション基盤 (`App`, `Tab`, `WindowTreeNode`) ＆ TUI本体           | Core / Vi / Modes / Moult     |
+| `vivivi-gui`   | デスクトップGUI (`egui` / `eframe`)、日本語IME統合、ミニマップ、2Dグラフ、落下演出 | 全クレート                    |
 
 ---
 

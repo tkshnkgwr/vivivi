@@ -4,6 +4,23 @@
 
 ---
 
+## [1.15.1] - 2026-12-28
+
+### Fixed
+- **端末初期化・境界値エッジケースの安全性強化（`vivivi-app`, `vivivi-gui`）**:
+  - `TerminalGuard` の生成位置を `enable_raw_mode()?` 直後へ早期化し、端末初期化（`execute!`）失敗時の raw モード残留を防止（`crates/vivivi-app/src/tui/mod.rs`）。
+  - TUI アウトラインスクロール位置の算出を `saturating_sub` / `saturating_add` + `u16::try_from` に変更し、`u16::MAX` 超過時の切り捨てを防止（`crates/vivivi-app/src/tui/ui/outline.rs`）。
+  - GUI 論理矩形算出時に非有限値（`NaN` / `inf`）フォールバックと `clamp(1.0, f32::from(u16::MAX))` を明示化（`crates/vivivi-gui/src/app/canvas/mod.rs`）。
+- **手動リリース再実行時のタグチェックアウト修正（CI）**:
+  - `.github/workflows/release.yml` の `actions/checkout@v4`（2 箇所）に `ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}` を追加し、過去タグを指定した手動再実行時のバージョン不一致を防止。
+
+### Changed
+- **クレートメタデータ統一 ＆ 日英ドキュメント全面同期**:
+  - ワークスペース全クレート（`vivivi-core`, `vivivi-vi`, `vivivi-modes`, `vivivi-app`, `vivivi-gui`）の `Cargo.toml` に `repository.workspace = true` を追加して統一。
+  - `README.md` / `README_JA.md` および `docs/{ja,en}/` を全面同期（`docs/en/SETTINGS_DESIGN.md` のハブ＆スポーク再編、ビルトインテーマ 7 種反映、`v1.15.0` 画像ビューア仕様・`TEST_REPORT.md` 実測値 926 passed 反映、Markdown 構文崩れ・テーブル垂直整列修正）。
+
+---
+
 ## [1.15.0] - 2026-12-25
 
 ### Added

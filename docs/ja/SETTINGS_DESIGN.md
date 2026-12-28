@@ -29,7 +29,7 @@
 | 仕様書名                                          | 役割・内容                                                    | 主な対象ファイル / 項目                               |
 | :------------------------------------------------ | :------------------------------------------------------------ | :---------------------------------------------------- |
 | **[`config_spec.md`](settings/config_spec.md)**   | エディタ基本動作・表示・キーマップの設定仕様と自動配備        | `%USERPROFILE%\.vivivi\config.toml`                   |
-| **[`themes_spec.md`](settings/themes_spec.md)**   | TUI / GUI 共通テーマカラー定義、内蔵5大テーマ、ホットリロード | `%USERPROFILE%\.vivivi\themes\*.toml`                 |
+| **[`themes_spec.md`](settings/themes_spec.md)**   | TUI / GUI 共通テーマカラー定義、内蔵7大テーマ、ホットリロード | `%USERPROFILE%\.vivivi\themes\*.toml`                 |
 | **[`window_state.md`](settings/window_state.md)** | GUI ウィンドウ位置・サイズ・最大化の記憶と画面外脱出ガード    | `%USERPROFILE%\.vivivi\cache\window_state.json`       |
 | **[`dialog_ui.md`](settings/dialog_ui.md)**       | egui / Ratatui 設定画面ワイヤーフレーム、Exコマンド境界ルール | 設定ダイアログ、`:set`, `:colorscheme`, `:mkvivivirc` |
 
@@ -45,7 +45,9 @@
 │   ├── openvivi.toml          # OpenViVi 復刻テーマ (Qt版の洗練されたダーク)
 │   ├── vivi-classic.toml      # ViVi 3/4 伝統のクラシック配色 (白背景/灰背景)
 │   ├── vivivi-dark.toml       # vivivi 標準モダンダークテーマ
-│   └── vivivi-light.toml      # vivivi 標準モダンライトテーマ
+│   ├── vivivi-light.toml      # vivivi 標準モダンライトテーマ
+│   ├── zed-one-dark.toml      # Zed 風モダンダークテーマ
+│   └── zed-one-light.toml     # Zed 風モダンライトテーマ
 ├── types\                     # (将来) タイプ別設定 (CPP, Rust, Markdown等)
 │   ├── rust.toml
 │   └── markdown.toml
@@ -94,7 +96,7 @@
    - `themes/<name>.toml` の構造体定義（serde Serialize/Deserialize）。
    - `%USERPROFILE%\.vivivi\themes\` からのファイル読み込みと動的テーマ生成。
 2. **ステップ 2: 初期起動ブートストラップ処理の実装 (`vivivi-app::config`)**
-   - `%USERPROFILE%\.vivivi\` および `themes/` の自動作成・内蔵5大テーマの自動書き出し。
+   - `%USERPROFILE%\.vivivi\` および `themes/` の自動作成・内蔵7大テーマの自動書き出し。
 3. **ステップ 3: GUI ウィンドウ状態の保存と復元 (`vivivi-gui::window_state`)**
    - 起動時の `window_state.json` 読込（画面外安全ガード付き）と終了時の座標・サイズ自動保存。
 4. **ステップ 4: GUI メニューバーからの動的テーマ切り替え接続**

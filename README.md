@@ -6,7 +6,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Rust 2024](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](https://www.rust-lang.org)
-[![Version](https://img.shields.io/badge/version-v1.15.0-brightgreen.svg)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v1.15.1-brightgreen.svg)](Cargo.toml)
 [![Platform](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://github.com/tkshnkgwr/vivivi)
 
 [English](./README.md) | [日本語](./README_JA.md)
@@ -27,9 +27,9 @@ It would be a privilege if former ViVi or OpenViVi users find a home here, thoug
 * **Development Approach**:  
   The Rust implementation is developed in active collaboration with AI (Gemini). As I am relatively new to GitHub and open-source workflows, I appreciate your patience and understanding.
 * **Current Status**:  
-  Official Stable Release (`v1.15.0`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` (0.38) are implemented and share a unified headless core.
+  Official Stable Release (`v1.15.1`). Both the full-featured terminal TUI (`vivivi`) and the native desktop GUI (`vivivi-gui`) powered by `egui` / `eframe` (0.38) are implemented and share a unified headless core.
 * **GUI & TUI Dual Architecture**:  
-  Use `vivivi` for ultra-fast terminal/SSH workflows, or launch `vivivi-gui` for a modern desktop experience with PlemolJP typography, Zed-style color themes (`zed-one-dark` / `zed-one-light`), Japanese/English GUI menus, Zen Mode (`F11`) with Pomodoro timer & 5 procedural color noises, Side-by-Side Diff viewer, sidebar Grep search, offline Mermaid diagram preview & PDF embedding, read-only `.zip` archive browsing, inline Japanese IME, and gravity-drop deletion animations.
+  Use `vivivi` for ultra-fast terminal/SSH workflows, or launch `vivivi-gui` for a modern desktop experience with PlemolJP typography, monochrome line-art UI icons, Zed-style color themes (`zed-one-dark` / `zed-one-light`), Japanese/English GUI menus, Zen Mode (`F11`) with Pomodoro timer & 5 procedural color noises, Side-by-Side Diff viewer, sidebar Grep search, offline Mermaid & SVG diagram preview / raster image viewer & PDF embedding, read-only `.zip` archive browsing, inline Japanese IME, and gravity-drop deletion animations.
 
 ---
 
@@ -101,7 +101,7 @@ It faithfully ports the core Vi editing mechanics and data structures while inte
 - 🪟 **Windows-Style Editing & External Process Piping (`Shift+Arrows`, `Ctrl+C/V`, `:!`, `:w !`)**:
   - `Shift+Arrow` selection and `Ctrl+C/V/X/A/Z/Y/S` seamlessly coexist with Vi modes. Run shell commands directly (`:!<cmd>`) or stream buffers into external process stdin (`:w !<cmd>`).
 - ⚙️ **6-Category Configuration & GUI/TUI Preferences Modal (`Ctrl+,`, `:preferences`)**:
-  - Manage settings via `%USERPROFILE%\.vivivi\config.toml` across 6 categories with 5 bundled themes. Configure interactively via GUI dialog or centered floating TUI modal.
+  - Manage settings via `%USERPROFILE%\.vivivi\config.toml` across 6 categories with 7 bundled themes. Configure interactively via GUI dialog or centered floating TUI modal.
 - 🔢 **Binary Mode / Hex Editor (`:hex`, `:binary`, `:text`, ViVi 3 / ViVi 4 Compatible)**:
   - Synchronized 3-column grid displaying address offsets, 16-byte hex dumps, and printable ASCII characters. Supports high/low nibble editing, direct ASCII replacement, byte search, and Undo/Redo.
 - 🧠 **LSP (Language Server Protocol) Client & Tree-sitter AST Integration**:
@@ -114,6 +114,11 @@ It faithfully ports the core Vi editing mechanics and data structures while inte
   - Zero-dependency async `git` CLI engine coloring sidebar Files tree & tab bar (`M`/`U`/`A`/`R`/`!`), powering the read-only Git panel (changed file count + total `+N -M` line counts + quick Diff preview), rendering real-time `HEAD`-relative left gutter diff bars (GUI & TUI), and showing branch + diff summary (`🔀 main (+12 -3)`) in the status bar.
   - Includes async recursive folder file counts in the `Files` tree (capped at `999+`, toggleable in settings) and a one-click "Collapse All" button.
   - Supports `]c` / `[c` hunk navigation, gutter-click & `:gitdiff` / `:hunk` red/green diff popups, undoable `:gitrevert`, `:gitadd` / `:gitunstage`, and right-click file actions ("Open in New Tab", "Open", "Git Stage") in the left `Files` panel.
+- 🖼️ **SVG Preview & Lightweight Raster Image Viewer (GUI, `v1.15.0`)**:
+  - Open `.svg` (via `resvg`), `.png`, `.jpg`/`.jpeg`, `.gif`, `.webp`, `.bmp`, and `.ico` directly in the central pane with zoom controls, background switching, SVG source edit toggle, raster Hex view toggle, and LRU texture caching (32 MiB / 8192 px / 4 MiB SVG limits).
+  - Markdown preview also renders fenced ```` ```svg ```` blocks inline with per-block diagram/code toggling.
+- 🎨 **Unified Monochrome Line-Art UI Icons (`v1.14.1`)**:
+  - Replaces emoji icons across the GUI (status bar, sidebar, top bar Sidebar/Minimap toggles, modals, settings dialog, Zen mode, and Visualizer) with crisp monochrome vector line-art icons.
 - 🪟 **Windows Explorer Integration (UAC-Free)**:
   - Toggle "Open with Vivivi" (file & folder context menus), Windows 11 "Open with", and "Send to" (`SendTo`) shortcuts directly from Settings -> General without administrator privileges.
 
@@ -144,14 +149,14 @@ graph TD
     Modes --> Core
 ```
 
-| Crate Name     | Responsibilities & Roles                                                       | Dependencies                 |
-| :------------- | :----------------------------------------------------------------------------- | :--------------------------- |
-| `vivivi-core`  | GapBuffer, line manager, cursor, Undo/Redo, early charset & newline detection  | None                         |
+| Crate Name     | Responsibilities & Roles                                                       | Dependencies                  |
+| :------------- | :----------------------------------------------------------------------------- | :---------------------------- |
+| `vivivi-core`  | GapBuffer, line manager, cursor, Undo/Redo, early charset & newline detection  | None                          |
 | `vivivi-vi`    | Vi state machine, command parser, registers, block editing, ex commands        | `vivivi-core`, `vivivi-modes` |
-| `vivivi-modes` | CSV/TSV, Unicode box drawing, outline, Git diff, Hex, LSP, Tree-sitter         | `vivivi-core`                |
-| `moult-update` | GitHub Releases query, SHA-256 verification, Windows in-place binary swap      | None (Standalone crate)      |
-| `vivivi-app`   | Headless editor session library (`App`, `Tab`, `WindowTreeNode`) & TUI binary  | Core / Vi / Modes / Moult    |
-| `vivivi-gui`   | Native desktop GUI (`egui` / `eframe`), inline IME, minimap, 2D graph, physics | All crates                   |
+| `vivivi-modes` | CSV/TSV, Unicode box drawing, outline, Git diff, Hex, LSP, Tree-sitter         | `vivivi-core`                 |
+| `moult-update` | GitHub Releases query, SHA-256 verification, Windows in-place binary swap      | None (Standalone crate)       |
+| `vivivi-app`   | Headless editor session library (`App`, `Tab`, `WindowTreeNode`) & TUI binary  | Core / Vi / Modes / Moult     |
+| `vivivi-gui`   | Native desktop GUI (`egui` / `eframe`), inline IME, minimap, 2D graph, physics | All crates                    |
 
 ---
 

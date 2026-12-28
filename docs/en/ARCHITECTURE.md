@@ -44,14 +44,14 @@ graph TD
     Modes --> Core
 ```
 
-| Crate Name     | Responsibilities & Roles                                                                                                    | Dependencies                 |
-| :------------- | :-------------------------------------------------------------------------------------------------------------------------- | :--------------------------- |
-| `vivivi-core`  | GapBuffer, line manager, cursor, UndoMgr, persistent undo (undofile), early charset/newline detection, bracket match        | None                         |
+| Crate Name     | Responsibilities & Roles                                                                                                    | Dependencies                  |
+| :------------- | :-------------------------------------------------------------------------------------------------------------------------- | :---------------------------- |
+| `vivivi-core`  | GapBuffer, line manager, cursor, UndoMgr, persistent undo (undofile), early charset/newline detection, bracket match        | None                          |
 | `vivivi-vi`    | Vi state machine, command parser, register history, motions, visual block, custom extensions, folding, ex commands          | `vivivi-core`, `vivivi-modes` |
-| `vivivi-modes` | Editing assists & tooling: keisen, CSV, expr subst, DIFF, Git, template, ToDo, folding, grep, filer, PDF, Hex, LSP, AST     | `vivivi-core`                |
-| `moult-update` | GitHub Releases async query, SHA-256 verification, Windows in-place binary swap, synchronized GUI/TUI pair upgrade          | None (Standalone crate)      |
-| `vivivi-app`   | Headless session core (`App`, `Tab`, `WindowTreeNode`), Ratatui TUI frontend, configuration & theme management              | Core / Vi / Modes / Moult    |
-| `vivivi-gui`   | Native desktop GUI (`egui` / `eframe`), inline Japanese IME, minimap, gravity-drop animation, 2D force-directed graph       | All crates                   |
+| `vivivi-modes` | Editing assists & tooling: keisen, CSV, expr subst, DIFF, Git, template, ToDo, folding, grep, filer, PDF, Hex, LSP, AST     | `vivivi-core`                 |
+| `moult-update` | GitHub Releases async query, SHA-256 verification, Windows in-place binary swap, synchronized GUI/TUI pair upgrade          | None (Standalone crate)       |
+| `vivivi-app`   | Headless session core (`App`, `Tab`, `WindowTreeNode`), Ratatui TUI frontend, configuration & theme management              | Core / Vi / Modes / Moult     |
+| `vivivi-gui`   | Native desktop GUI (`egui` / `eframe`), inline Japanese IME, minimap, gravity-drop animation, 2D force-directed graph       | All crates                    |
 
 ---
 
@@ -99,14 +99,15 @@ Standalone application-agnostic self-update crate.
 
 ### 4.5 `vivivi-app`
 Provides the headless session layer and terminal TUI frontend.
-- `config/` (`mod.rs`, `types.rs`, `template.rs`) / `theme.rs` / `panic_log.rs`: 6-category TOML configuration, 5 built-in color themes, panic logs, and `vivicrsh.out` aggregate crash dump engine.
+- `config/` (`mod.rs`, `types.rs`, `template.rs`) / `theme.rs` / `panic_log.rs`: 6-category TOML configuration, 7 built-in color themes, panic logs, and `vivicrsh.out` aggregate crash dump engine.
 - `tui/app/`: Session state & LargeFile mode (`mod.rs`), multi-tab management (`tabs.rs`), window splitting (`windows.rs`), file I/O (`files.rs`), external file change detection (`file_watch.rs`), safety guards (`runtime_guards.rs`), external process piping (`process.rs`), Hex/LSP/Tree-sitter orchestration (`lsp_treesitter.rs`), Zed-style Git integration (`git.rs`), and editing helpers (`editing_ops.rs`, `dialogs_and_config.rs`, `update.rs`, `tools/`).
 - `tui/event/`: Key dispatch (`mod.rs`, `modes.rs`), modals (`modals.rs`), Hex input (`hex.rs`), Windows shortcuts (`windows_keys.rs`), and Ex command execution (`ex/mod.rs`, `ex/settings/`, `ex/substitute.rs`, `ex/text.rs`, `ex/tools/` [`mod.rs`, `diff_and_grep.rs`, `lsp_and_ast.rs`, `views_and_meta.rs`]).
 - `tui/ui/`: Modular TUI widgets & shared help Markdown parser (`editor.rs`, `help.rs`, `markdown.rs`, `hex_view.rs`, `lsp_view.rs`, `outline.rs`, `status.rs`, `settings.rs`, `cmd_exec.rs`).
 
 ### 4.6 `vivivi-gui`
 Provides the native desktop GUI frontend powered by `egui` / `eframe`.
-- `app/`: Main update loop (`mod.rs`), canvas renderer (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_line.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `minimap.rs`, `scrollbar.rs` [3-lane Overview Ruler scrollbar]), input & IME protection & particles (`input/`: `mod.rs`, `event_handlers.rs`, `keymap.rs`), UI panels (`panels/`: `mod.rs`, `icon_renderer.rs` [9 vector icon themes], `ui_icons.rs`, `top_bar.rs`, `menu_dropdown.rs`, `sidebar.rs`, `sidebar_search.rs`, `sidebar_outline.rs`, `sidebar_git.rs` [read-only Git panel], `bottom_bar.rs`, `zen.rs`), modals (`modals/`: `mod.rs`, `diff_viewer.rs`, `git_hunk.rs`, `help_preview.rs`, `markdown_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`), 2-pane preferences dialog (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`), and asynchronous file tree (`async_tree.rs`).
+- `app/`: Main update loop (`mod.rs`), canvas renderer (`canvas/`: `mod.rs`, `editor_pane.rs`, `editor_pane_line.rs`, `editor_pane_pointer.rs`, `csv_grid.rs`, `cursor.rs`, `helpers.rs`, `hex.rs`, `image_view.rs`, `minimap.rs`, `scrollbar.rs` [3-lane Overview Ruler scrollbar]), input & IME protection & particles (`input/`: `mod.rs`, `event_handlers.rs`, `keymap.rs`), UI panels (`panels/`: `mod.rs`, `icon_renderer.rs` [9 vector icon themes], `ui_icons.rs`, `top_bar.rs`, `menu_dropdown.rs`, `sidebar.rs`, `sidebar_search.rs`, `sidebar_outline.rs`, `sidebar_git.rs` [read-only Git panel], `bottom_bar.rs`, `zen.rs`), modals (`modals/`: `mod.rs`, `diff_viewer.rs`, `git_hunk.rs`, `help_preview.rs`, `markdown_preview.rs`, `history_filer.rs`, `lsp_cmd.rs`, `save_as.rs`, `tips.rs`), 2-pane preferences dialog (`settings_dialog/`: `mod.rs`, `tabs_basic.rs`, `tabs_advanced.rs`), and asynchronous file tree (`async_tree.rs`).
+- `image_viewer.rs`: SVG (`resvg` pipeline) and lightweight raster image (PNG / JPEG / GIF / WebP / BMP / ICO) decoding, safety limits, and LRU texture caching.
 - `session.rs`: Workspace/session persistence and restore (tabs, splits, cursors, expanded tree).
 - `ambient_audio.rs`: Procedural ambient sound synthesis (5 color noises: White, Pink, Brown, Grey, Green with gentle low-pass softening, ultra-slow subtle drift, and light stereo crossfeed) for Zen mode with lazy-initialized `cpal` output stream management.
 - `mermaid.rs`: Pure-Rust Mermaid diagram SVG generation (`mermaid-rs-renderer`) and `resvg` rasterization with lazy font initialization, theme-aware LRU texture caching, and click-to-zoom viewer state.

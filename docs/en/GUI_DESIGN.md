@@ -194,18 +194,19 @@ Layout and container mapping of Phase 5 features within egui:
 ```text
 +-----------------------------------------------------------------------------------------+
 | TopBottomPanel::top("menu_bar") : Menu Bar / Tab Bar (Multi-tab switching)              |
-+-----------------------------------------------------------------------------------------+
-| SidePanel::left("sidebar") | CentralPanel ("editor_workspace")                       |                                         |             |     |
-| :------------------------- | :------------------------------------------------------ | :-------------------------------------- | :---------- | :-- |
-|                            |                                                         | View Mode: Text / Hex Editor / 2D Graph | Minimap     |     |
-| ▼ project/                 |                                                         | Line No │ Code Buffer (Painter)         | Overview    |     |
-| ▶ src/                     |                                                         | 1       │ fn main() {                   | [Bird's-eye |     |
-| main.rs                    |                                                         | 2       │     println!("Hello");        | ==          |     |
-| lib.rs                     |                                                         | 3       │ }                             |             |     |
-| Cargo.toml                 | +----------------------------------------+------------+ |                                         |             |     |
-|                            | [Topmost Floating Area] LSP completions / Hover docs    |                                         |             |     |
-|                            | [Painter Overlay] Physical falling character animation  |                                         |             |     |
-+-----------------------------------------------------------------------------------------+
++----------------------------+-----------------------------------------------+------------+
+| SidePanel::left("sidebar") | CentralPanel ("editor_workspace")             | Minimap    |
+|                            | View: Text / Hex / Image / 2D Graph           | (Overview) |
+| ▼ project/                 | --------------------------------------------- | ---------- |
+|   ▶ src/                   | LineNo │ Code Buffer (Painter)                | [Overview] |
+|     main.rs                | 1      │ fn main() {                          | ==         |
+|     lib.rs                 | 2      │     println!("Hello");               |            |
+|     Cargo.toml             | 3      │ }                                    |            |
+|                            | +-------------------------------------------+ |            |
+|                            | | [Floating Area] LSP completions / Hover   | |            |
+|                            | | [Painter Overlay] Falling char particles  | |            |
+|                            | +-------------------------------------------+ |            |
++----------------------------+-----------------------------------------------+------------+
 | TopBottomPanel::bottom("status_bar") : Mode, Line/Col, Update Alert, Ex Command Line    |
 +-----------------------------------------------------------------------------------------+
 ```
@@ -346,5 +347,3 @@ Implement a particle manager for falling character deletion animations:
 | **Per-Row Heap Allocations in Render**   | Frequent malloc/free of char/flag vecs | Positioned scratch buffers (`chars_buf`, `search_matched_buf`) outside loop for zero allocations.  |
 | **String Allocation on CJK Glyphs**      | Heap allocations when rendering CJK    | Replaced `ch.to_string()` with `ch.encode_utf8(&mut [0u8; 4])` for stack-based glyph rendering.    |
 | **Mass Windows Font Bulk Loading**       | Slow startup & large glyph cache miss  | Streamlined font loader to prioritize PlemolJP and fall back to at most 1 system font.             |
-
-```

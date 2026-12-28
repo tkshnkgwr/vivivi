@@ -77,17 +77,19 @@ operator = "#89ddff"        # +, -, =, =>, ::, etc.
 
 ---
 
-## 4. Five Built-In Preset Themes
+## 4. Seven Built-In Preset Themes
 
-On initial startup, the following five standard themes are automatically deployed to `%USERPROFILE%\.vivivi\themes\`.
+On initial startup, the following seven standard themes are automatically deployed to `%USERPROFILE%\.vivivi\themes\`.
 
-| Theme Filename      | Theme Name       | Style | Characteristics                                                       |
-| :------------------ | :--------------- | :---- | :-------------------------------------------------------------------- |
-| `tokyo-night.toml`  | **Tokyo Night**  | Dark  | Modern indigo-blue dark theme with high contrast and crisp legibility |
-| `openvivi.toml`     | **OpenViVi**     | Dark  | Revival of the Qt OpenViVi theme; deep accents on a dark base         |
-| `vivi-classic.toml` | **ViVi Classic** | Light | Traditional ViVi 3/4 classic white background for clear readability   |
-| `vivivi-dark.toml`  | **vivivi Dark**  | Dark  | Minimal, flat dark theme designed specifically for vivivi             |
-| `vivivi-light.toml` | **vivivi Light** | Light | Eye-friendly warm paper-white light theme                             |
+| Theme Filename       | Theme Name        | Style | Characteristics                                                       |
+| :------------------- | :---------------- | :---- | :-------------------------------------------------------------------- |
+| `tokyo-night.toml`   | **Tokyo Night**   | Dark  | Modern indigo-blue dark theme with high contrast and crisp legibility |
+| `openvivi.toml`      | **OpenViVi**      | Dark  | Revival of the Qt OpenViVi theme; deep accents on a dark base         |
+| `vivi-classic.toml`  | **ViVi Classic**  | Light | Traditional ViVi 3/4 classic white background for clear readability   |
+| `vivivi-dark.toml`   | **vivivi Dark**   | Dark  | Minimal, flat dark theme designed specifically for vivivi             |
+| `vivivi-light.toml`  | **vivivi Light**  | Light | Eye-friendly warm paper-white light theme                             |
+| `zed-one-dark.toml`  | **Zed One Dark**  | Dark  | Modern, balanced dark theme inspired by Zed editor                    |
+| `zed-one-light.toml` | **Zed One Light** | Light | Clean, crisp light theme inspired by Zed editor                       |
 
 ---
 

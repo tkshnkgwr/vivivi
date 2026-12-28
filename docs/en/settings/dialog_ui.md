@@ -50,7 +50,7 @@ Refining the feature-rich property sheets of ViVi 3/4, `vivivi` provides a moder
 ## 2. Theme Selection & Real-Time Preview UI
 
 - **Direct Switching from the Menu Bar**:
-  - `[View(V)] -> [Color Theme(T)] -> [OpenViVi / ViViClassic / TokyoNight / ViviviDark / ViviviLight]`
+  - `[View(V)] -> [Color Theme(T)] -> [OpenViVi / ViViClassic / TokyoNight / ViviviDark / ViviviLight / ZedOneDark / ZedOneLight]`
 - **Real-Time Application**:
   - Selecting a theme immediately updates the entire editor's rendering style and automatically saves the active theme to `config.toml`.
 
@@ -58,7 +58,7 @@ Refining the feature-rich property sheets of ViVi 3/4, `vivivi` provides a moder
 
 ## 3. TUI Settings Screen Specification (Ratatui: Centered Floating Window)
 
-- **How to Open**: Run `:preferences` or `:set` (with no arguments) from the command line to open the popup.
+- **How to Open**: Run `:preferences` or `:settings` from the command line to open the popup.
 - **Key Controls**:
   - `j` / `k`: Move up / down through settings items
   - `h` / `l`: Expand / collapse categories

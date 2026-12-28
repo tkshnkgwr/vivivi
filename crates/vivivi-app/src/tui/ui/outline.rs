@@ -75,7 +75,12 @@ pub fn render_outline(frame: &mut Frame, app: &App, area: Rect) {
 
     let inner_height = area.height.saturating_sub(2) as usize;
     let scroll_y = if inner_height > 0 && app.selected_outline_idx >= inner_height {
-        (app.selected_outline_idx - inner_height + 1) as u16
+        u16::try_from(
+            app.selected_outline_idx
+                .saturating_sub(inner_height)
+                .saturating_add(1),
+        )
+        .unwrap_or(u16::MAX)
     } else {
         0
     };

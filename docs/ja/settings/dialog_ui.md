@@ -50,7 +50,7 @@ ViVi 3/4 の多機能なプロパティシートを踏襲・洗練させ、モ�
 ## 2. テーマ選択・リアルタイムプレビューUI
 
 - **メニューバーからの直接切替**:
-  - `[表示(V)] -> [カラーテーマ(T)] -> [OpenViVi / ViViClassic / TokyoNight / ViviviDark / ViviviLight]`
+  - `[表示(V)] -> [カラーテーマ(T)] -> [OpenViVi / ViViClassic / TokyoNight / ViviviDark / ViviviLight / ZedOneDark / ZedOneLight]`
 - **リアルタイム反映**:
   - メニュー選択と同時にエディタ全体の描画スタイルが即時切り替わり、`config.toml` のアクティブテーマが自動更新・保存されます。
 
@@ -58,7 +58,7 @@ ViVi 3/4 の多機能なプロパティシートを踏襲・洗練させ、モ�
 
 ## 3. TUI 設定画面仕様（Ratatui: 中央フローティングウィンドウ）
 
-- **起動方法**: コマンドラインから `:preferences` または `:set`（引数なし）でポップアップ表示。
+- **起動方法**: コマンドラインから `:preferences` または `:settings` でポップアップ表示。
 - **キー操作体系**:
   - `j` / `k`: 設定項目の上下移動
   - `h` / `l`: カテゴリの展開・折り畳み

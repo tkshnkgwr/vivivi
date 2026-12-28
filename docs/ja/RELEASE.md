@@ -28,9 +28,8 @@ ls target/release/vivivi.exe, target/release/vivivi-gui.exe
 
 ## 3. GitHub Actions 自動リリース (`.github/workflows/release.yml`)
 
-`v*` 形式の注釈付きタグ（例: `v1.0.0`）を Push すると、GitHub Actions が自動起動して以下を一括実行します。
+`v*` 形式の注釈付きタグ（例: `v1.0.0`）を Push するか、`workflow_dispatch` で対象タグ名（`inputs.tag`）を指定して手動実行すると、GitHub Actions が対象タグをチェックアウトして以下を実行します。
 
-1. `cargo fmt --check` / `cargo clippy --workspace --all-targets -- -D warnings` / `cargo test --workspace --all-targets` の検証
-2. Windows x86_64 リリースビルド（`vivivi.exe` / `vivivi-gui.exe`）
-3. ポータブルアーカイブ `vivivi-<version>-windows-x86_64.zip`（`doc/help/`・`README`・`LICENSE` 同梱）および `vivivi-<version>-windows-x86_64.zip.sha256` の生成
-4. GitHub Releases への自動公開（タグ名に `-` を含まない場合は正式版 Latest Release として公開、`moult-update` の `:update` 自己更新と自動連携）
+1. **`verify` ジョブ**: `cargo fmt --check` / `cargo clippy --workspace --all-targets -- -D warnings` / `cargo test --workspace --all-targets` / `cargo test --workspace --doc` / `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items` を検証
+2. **`build-release` ジョブ**（`verify` と並列実行）: タグと `Cargo.toml` バージョンの一致検証後、Windows x86_64 リリースビルド（`vivivi.exe` / `vivivi-gui.exe`）を実行し、ポータブルアーカイブ `vivivi-<version>-windows-x86_64.zip`（`doc/help/`・`README`・`LICENSE` 同梱）および `.sha256` を生成
+3. **`publish-release` ジョブ**（両ジョブ完了後）: GitHub Releases へ自動公開（タグ名に `-` を含まない場合は正式版 Latest Release として公開、`moult-update` の `:update` 自己更新と自動連携）

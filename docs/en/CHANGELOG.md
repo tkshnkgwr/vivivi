@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.15.1] - 2026-12-28
+
+### Fixed
+- **Safety Hardening for Terminal Guard & Boundary Clamping (`vivivi-app`, `vivivi-gui`)**:
+  - Moved `TerminalGuard` initialization immediately after `enable_raw_mode()?` so raw mode is reliably restored if subsequent terminal setup fails (`crates/vivivi-app/src/tui/mod.rs`).
+  - Replaced unchecked `as u16` truncation in TUI outline scrolling with `saturating_sub` / `saturating_add` and `u16::try_from(...).unwrap_or(u16::MAX)` (`crates/vivivi-app/src/tui/ui/outline.rs`).
+  - Added explicit finite-value fallback and `clamp(1.0, f32::from(u16::MAX))` when computing GUI logical editor rectangles (`crates/vivivi-gui/src/app/canvas/mod.rs`).
+- **Tag Checkout on Manual Release Dispatch (CI)**:
+  - Added `ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}` to both `actions/checkout@v4` steps in `.github/workflows/release.yml` so manual reruns against older tags check out the requested tag.
+
+### Changed
+- **Workspace Metadata Unification & Full Bilingual Docs Sync**:
+  - Added `repository.workspace = true` across `vivivi-core`, `vivivi-vi`, `vivivi-modes`, `vivivi-app`, and `vivivi-gui` `Cargo.toml` manifests.
+  - Synchronized `README.md`, `README_JA.md`, and `docs/{ja,en}/` (reorganized `docs/en/SETTINGS_DESIGN.md` into the hub-and-spoke layout, updated built-in theme count to 7, documented `v1.15.0` image viewer specs and `TEST_REPORT.md` 926 passed results, and fixed Markdown layout/table alignment).
+
+---
+
 ## [1.15.0] - 2026-12-25
 
 ### Added

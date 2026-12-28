@@ -116,9 +116,9 @@ pub fn run(mut app: App) -> anyhow::Result<()> {
     }
 
     enable_raw_mode()?;
+    let _terminal_guard = TerminalGuard;
     let mut stdout = stdout();
     execute!(stdout, EnterAlternateScreen, EnableBracketedPaste)?;
-    let _terminal_guard = TerminalGuard;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 

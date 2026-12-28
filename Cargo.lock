@@ -5606,7 +5606,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vivivi-app"
-version = "1.15.0"
+version = "1.15.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -5626,7 +5626,7 @@ dependencies = [
 
 [[package]]
 name = "vivivi-core"
-version = "1.15.0"
+version = "1.15.1"
 dependencies = [
  "criterion",
  "encoding_rs",
@@ -5635,7 +5635,7 @@ dependencies = [
 
 [[package]]
 name = "vivivi-gui"
-version = "1.15.0"
+version = "1.15.1"
 dependencies = [
  "anyhow",
  "cpal",
@@ -5659,7 +5659,7 @@ dependencies = [
 
 [[package]]
 name = "vivivi-modes"
-version = "1.15.0"
+version = "1.15.1"
 dependencies = [
  "criterion",
  "encoding_rs",
@@ -5691,7 +5691,7 @@ dependencies = [
 
 [[package]]
 name = "vivivi-vi"
-version = "1.15.0"
+version = "1.15.1"
 dependencies = [
  "regex",
  "vivivi-core",

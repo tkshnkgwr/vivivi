@@ -241,11 +241,18 @@ impl ViviviGuiApp {
                 let padding = 6.0;
 
                 // 分割ウィンドウの論理矩形算出および App 側キャッシュの更新（Ctrl-W h/j/k/l 用）
+                let clamp_to_u16 = |v: f32| -> u16 {
+                    if v.is_finite() {
+                        v.clamp(1.0, f32::from(u16::MAX)) as u16
+                    } else {
+                        1
+                    }
+                };
                 let logical_full_rect = LogicalRect::new(
                     0,
                     0,
-                    editor_rect.width().max(1.0) as u16,
-                    editor_rect.height().max(1.0) as u16,
+                    clamp_to_u16(editor_rect.width()),
+                    clamp_to_u16(editor_rect.height()),
                 );
                 let window_rects = self
                     .core
