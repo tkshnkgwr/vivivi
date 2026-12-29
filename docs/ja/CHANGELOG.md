@@ -4,6 +4,32 @@
 
 ---
 
+## [1.16.0] - 2026-12-29
+
+### Added
+- **定番 Vim カラーテーマ 6 種の追加（全 13 種内蔵・`vivivi-app`）**:
+  - `desert`、`gruvbox-dark`（エイリアス `gruvbox`）、`molokai`、`solarized-light`、`nord`、`catppuccin-mocha`（エイリアス `catppuccin`）をビルトインテーマへ追加し、`%USERPROFILE%\.vivivi\themes\` への自動展開と `:colo` / メニューバー / 設定画面からの即時切替に対応。
+  - `ThemeMeta` に後方互換の `description` フィールド（`#[serde(default)]`）を追加し、GUI 設定画面では `[Dark]/[Light]` ラベル・項目ホバー解説・5 色スウォッチ＆説明文バーを表示、TUI 設定モーダルにも説明を表示。
+- **設定画面のサブカテゴリ化と説明文の大幅充実（`vivivi-gui`）**:
+  - 設定ダイアログの固定サイズ（`920×640`）を維持したまま、左ペインにインデント展開される全 11 サブカテゴリ（`SettingsSubCategory`）を導入し、全画面でスクロールなしに一望できるよう再構成。
+  - 独自ツール配下に「ローマ字検索 (Migemo)」専用サブカテゴリ（外部 SKK 辞書 `SKK-JISYO.L` / `.M` の配置先・自動検出・文字コード自動判別ガイド）および「入力支援・マクロ」専用サブカテゴリ（Dabbrev / Dynamic Macro / LexEdit / Abbreviation / Zen-Coding の詳細例）を新設。
+- **`:se nowrap` / CSV モード時の下端横スクロールバー（`vivivi-gui`）**:
+  - 折り返し無効時のみエディタ下端へ横スクロールバー（`14px`）を表示し、クリック／ドラッグ・横ホイール・`Shift`+ホイール・バー上ホイールに対応。
+  - 短い行にカーソルがある状態でも長い行の右側を閲覧できるよう、手動横スクロール位置を次フレームの `adjust_scroll` 引き戻しから保護する仕組みを導入。
+
+### Changed
+- **2 ペイン・ファイラー（`:filer`）の TUI / GUI 視認性・操作性改善（`vivivi-modes`, `vivivi-app`, `vivivi-gui`）**:
+  - `FilerPane` に `scroll_offset` と `adjust_scroll()` を導入し、TUI 版 Filer のスクロールを GUI 版と同じ「画面内移動ではスクロールせず上下端到達時のみ最小限スクロール」方式へ統一。
+  - GUI 版 Filer に中央縦セパレータと枠線・背景色付きペインカードを導入し、左右の境目およびアクティブペインを一目で判別できるよう改善。
+- **日英ドキュメント・オンラインヘルプ同期**:
+  - `docs/{ja,en}/{SETTINGS_DESIGN,SPECIFICATION,USER_GUIDE}.md`、`docs/{ja,en}/settings/themes_spec.md`、`doc/help/{index,theme}.md` を内蔵 13 種テーマ仕様へ同期。
+
+### Fixed
+- **`:se wrap` 時のマウスホイール上スクロール引き戻し（ガタつき）を修正（`vivivi-gui`）**:
+  - 折り返し有効時の上方向ホイールスクロールで、論理行ベースではなく折り返し後の視覚行数・折り畳みを考慮して可視最終行を算出するよう `apply_editor_mouse_wheel` と描画時ソフトラップ補正の基準を統一し、E2E 回帰テストを追加。
+
+---
+
 ## [1.15.1] - 2026-12-28
 
 ### Fixed

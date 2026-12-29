@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.16.0] - 2026-12-29
+
+### Added
+- **6 Classic Vim Built-In Color Themes (13 Presets Total, `vivivi-app`)**:
+  - Added `desert`, `gruvbox-dark` (alias `gruvbox`), `molokai`, `solarized-light`, `nord`, and `catppuccin-mocha` (alias `catppuccin`) to the built-in presets with automatic deployment to `%USERPROFILE%\.vivivi\themes\` and instant switching via `:colo`, menu bar, and Preferences.
+  - Added backward-compatible `description` (`#[serde(default)]`) to `ThemeMeta`, displaying `[Dark]`/`[Light]` labels, hover tooltips, and a 5-color swatch + description bar in the GUI Preferences dialog, as well as theme descriptions in the TUI Preferences modal.
+- **Subcategories & Expanded Guides in Preferences Dialog (`vivivi-gui`)**:
+  - Kept the fixed `920×640` dialog dimensions while introducing 11 indented subcategories (`SettingsSubCategory`) in the left navigation pane so every page fits without scrolling.
+  - Added dedicated subcategories under Tools for **Migemo Romaji Japanese Search** (including external SKK dictionary `SKK-JISYO.L`/`.M` placement, auto-detection, and encoding notes) and **Intelligent Editing Assistants & Macros** (Dabbrev, Dynamic Macro, LexEdit, Abbreviation, and Zen-Coding).
+- **Horizontal Scrollbar in `:se nowrap` / CSV Mode (`vivivi-gui`)**:
+  - Added a `14px` bottom horizontal scrollbar when line wrapping is disabled, supporting click/drag, horizontal wheel, `Shift`+wheel, and wheel-over-bar scrolling.
+  - Preserved manual horizontal scroll positions across frames so users can inspect long lines even when the cursor rests on a shorter line.
+
+### Changed
+- **Two-Pane Filer (`:filer`) TUI & GUI Usability Enhancements (`vivivi-modes`, `vivivi-app`, `vivivi-gui`)**:
+  - Added `scroll_offset` and `adjust_scroll()` to `FilerPane` so the TUI Filer matches the GUI Filer's minimal viewport-stable scrolling behavior.
+  - Added a center vertical separator and framed pane cards with distinct active/inactive styling to the GUI Filer so the left/right boundary is clearly visible.
+- **Bilingual Documentation & Online Help Sync**:
+  - Updated `docs/{ja,en}/{SETTINGS_DESIGN,SPECIFICATION,USER_GUIDE}.md`, `docs/{ja,en}/settings/themes_spec.md`, and `doc/help/{index,theme}.md` to reflect all 13 built-in themes.
+
+### Fixed
+- **Mouse Wheel Upward Scroll Snap-Back Under `:se wrap` (`vivivi-gui`)**:
+  - Unified visual-row and fold calculation between `apply_editor_mouse_wheel` and the soft-wrap canvas adjustment so upward scrolling near the bottom of wrapped documents no longer snaps back on the next frame, with an E2E regression test.
+
+---
+
 ## [1.15.1] - 2026-12-28
 
 ### Fixed
