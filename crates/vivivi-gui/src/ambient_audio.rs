@@ -46,6 +46,26 @@ impl AmbientSoundKind {
         }
     }
 
+    /// 英語表示名を返します。
+    pub fn label_en(&self) -> &'static str {
+        match self {
+            Self::White => "White Noise",
+            Self::Pink => "Pink Noise",
+            Self::Brown => "Brown Noise",
+            Self::Grey => "Grey Noise",
+            Self::Green => "Green Noise",
+        }
+    }
+
+    /// 言語フラグに応じた表示名を返します。
+    pub fn label(&self, is_ja: bool) -> &'static str {
+        if is_ja {
+            self.label_ja()
+        } else {
+            self.label_en()
+        }
+    }
+
     /// 各カラーノイズの特徴を説明する日本語ツールチップ文を返します。
     pub fn description_ja(&self) -> &'static str {
         match self {
@@ -64,6 +84,36 @@ impl AmbientSoundKind {
             Self::Green => {
                 "500Hz 前後の中域を中心としたノイズ。森の風や川のせせらぎに近い穏やかな背景音。"
             }
+        }
+    }
+
+    /// 各カラーノイズの特徴を説明する英語ツールチップ文を返します。
+    pub fn description_en(&self) -> &'static str {
+        match self {
+            Self::White => {
+                "Equal energy across frequencies with softened highs. Good for uniform noise masking."
+            }
+            Self::Pink => {
+                "1/f roll-off toward higher frequencies. Soft and easy on the ears for long focus sessions."
+            }
+            Self::Brown => {
+                "Deep 1/f² low-frequency rumble like a distant waterfall. Calming for deep thinking."
+            }
+            Self::Grey => {
+                "Perceptually balanced equal-loudness curve. Sounds flat and natural across all bands."
+            }
+            Self::Green => {
+                "Mid-band noise centered around 500 Hz. Gentle background reminiscent of wind in trees."
+            }
+        }
+    }
+
+    /// 言語フラグに応じたツールチップ説明文を返します。
+    pub fn description(&self, is_ja: bool) -> &'static str {
+        if is_ja {
+            self.description_ja()
+        } else {
+            self.description_en()
         }
     }
 

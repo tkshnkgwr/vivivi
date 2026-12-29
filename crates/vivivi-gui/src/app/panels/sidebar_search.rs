@@ -86,6 +86,8 @@ pub(crate) fn build_highlighted_grep_preview(
 impl ViviviGuiApp {
     /// サイドバーの Search（Grep 検索）タブを描画します。
     pub(super) fn render_search_tab(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         ui.label(
             egui::RichText::new("GREP SEARCH")
                 .color(pal.fg_dimmed)
@@ -98,7 +100,7 @@ impl ViviviGuiApp {
         let query_resp = ui.add(
             egui::TextEdit::singleline(&mut self.grep_query)
                 .desired_width(f32::INFINITY)
-                .hint_text("検索文字列 / 正規表現..."),
+                .hint_text(tr("検索文字列 / 正規表現...", "Search text / regex...")),
         );
         if self.grep_focus_input {
             query_resp.request_focus();
@@ -109,7 +111,11 @@ impl ViviviGuiApp {
         }
 
         ui.add_space(4.0);
-        let dir_hint = format!("対象フォルダ (既定: {})", self.current_dir.display());
+        let dir_hint = if is_ja {
+            format!("対象フォルダ (既定: {})", self.current_dir.display())
+        } else {
+            format!("Target folder (default: {})", self.current_dir.display())
+        };
         let dir_resp = ui.add(
             egui::TextEdit::singleline(&mut self.grep_dir)
                 .desired_width(f32::INFINITY)
@@ -123,7 +129,10 @@ impl ViviviGuiApp {
         let ext_resp = ui.add(
             egui::TextEdit::singleline(&mut self.grep_ext_filter)
                 .desired_width(f32::INFINITY)
-                .hint_text("拡張子フィルタ (例: md,txt)"),
+                .hint_text(tr(
+                    "拡張子フィルタ (例: md,txt)",
+                    "Extensions (e.g. md,txt)",
+                )),
         );
         if ext_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             trigger_search = true;
@@ -133,7 +142,10 @@ impl ViviviGuiApp {
         let exclude_resp = ui.add(
             egui::TextEdit::singleline(&mut self.grep_exclude_filter)
                 .desired_width(f32::INFINITY)
-                .hint_text("除外フォルダ/パターン (例: target,node_modules,*.min.js)"),
+                .hint_text(tr(
+                    "除外フォルダ/パターン (例: target,node_modules,*.min.js)",
+                    "Exclude folders/globs (e.g. target,node_modules,*.min.js)",
+                )),
         );
         if exclude_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             trigger_search = true;
@@ -141,11 +153,18 @@ impl ViviviGuiApp {
 
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.grep_ignore_case, "Aa 大小無視");
+            ui.checkbox(
+                &mut self.grep_ignore_case,
+                tr("Aa 大小無視", "Aa Ignore case"),
+            );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if self.grep_in_progress {
-                    if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Close, "中止")
-                        .clicked()
+                    if super::ui_icons::ui_icon_button(
+                        ui,
+                        super::ui_icons::UiIcon::Close,
+                        tr("中止", "Stop"),
+                    )
+                    .clicked()
                     {
                         trigger_cancel = true;
                     }
@@ -153,7 +172,7 @@ impl ViviviGuiApp {
                 } else if super::ui_icons::ui_icon_button(
                     ui,
                     super::ui_icons::UiIcon::Search,
-                    "検索",
+                    tr("検索", "Search"),
                 )
                 .clicked()
                 {
@@ -174,6 +193,8 @@ impl ViviviGuiApp {
 
     /// Grep 検索の状態表示と結果一覧（仮想スクロール）を描画します。
     fn render_search_results(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         if let Some(ref err) = self.grep_error {
             ui.label(egui::RichText::new(err).color(pal.accent_red).size(11.5));
             return;
@@ -183,7 +204,7 @@ impl ViviviGuiApp {
             ui.horizontal(|ui| {
                 ui.add(egui::Spinner::new().size(12.0));
                 ui.label(
-                    egui::RichText::new("検索中...")
+                    egui::RichText::new(tr("検索中...", "Searching..."))
                         .color(pal.accent_blue)
                         .size(11.0),
                 );
@@ -193,9 +214,15 @@ impl ViviviGuiApp {
 
         if self.grep_has_searched {
             let count_text = if self.grep_truncated {
-                format!("{} 件の一致（上限のため打ち切り）", self.grep_results.len())
-            } else {
+                if is_ja {
+                    format!("{} 件の一致（上限のため打ち切り）", self.grep_results.len())
+                } else {
+                    format!("{} matches (truncated)", self.grep_results.len())
+                }
+            } else if is_ja {
                 format!("{} 件の一致", self.grep_results.len())
+            } else {
+                format!("{} matches", self.grep_results.len())
             };
             let count_color = if self.grep_truncated {
                 pal.accent_yellow

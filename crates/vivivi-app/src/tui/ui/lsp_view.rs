@@ -33,7 +33,10 @@ pub fn render_lsp_hover(frame: &mut Frame, app: &App, size: Rect) {
 
     let block = Block::default()
         .borders(Borders::ALL)
-        .title(" LSP Hover (型・ドキュメント情報) [Esc で閉じる] ")
+        .title(app.tr(
+            " LSP Hover (型・ドキュメント情報) [Esc で閉じる] ",
+            " LSP Hover [Esc to close] ",
+        ))
         .border_style(Style::default().fg(Color::Cyan));
 
     let lines: Vec<Line> = hover_text
@@ -73,18 +76,27 @@ pub fn render_lsp_diagnostics(frame: &mut Frame, app: &App, size: Rect) {
 
     super::clear_modal_area(frame, popup_area);
 
+    let is_ja = app.is_ja();
     let block = Block::default()
         .borders(Borders::ALL)
-        .title(" LSP 診断情報 (Diagnostics) [:lsp diag でトグル] ")
+        .title(crate::i18n::tr(
+            is_ja,
+            " LSP 診断情報 (Diagnostics) [:lsp diag でトグル] ",
+            " LSP Diagnostics [:lsp diag to toggle] ",
+        ))
         .border_style(Style::default().fg(Color::Yellow));
 
     let inner = block.inner(popup_area);
     frame.render_widget(block, popup_area);
 
     if diags.is_empty() {
-        let empty_msg = Paragraph::new("診断情報（エラー・警告）はありません。")
-            .style(Style::default().fg(Color::Green))
-            .alignment(Alignment::Center);
+        let empty_msg = Paragraph::new(crate::i18n::tr(
+            is_ja,
+            "診断情報（エラー・警告）はありません。",
+            "No diagnostics.",
+        ))
+        .style(Style::default().fg(Color::Green))
+        .alignment(Alignment::Center);
         frame.render_widget(empty_msg, inner);
         return;
     }
@@ -108,7 +120,11 @@ pub fn render_lsp_diagnostics(frame: &mut Frame, app: &App, size: Rect) {
             Style::default().fg(sev_color).add_modifier(Modifier::BOLD),
         );
         let span2 = Span::styled(
-            format!("行 {line_num}:{col_num} ({src}): "),
+            if is_ja {
+                format!("行 {line_num}:{col_num} ({src}): ")
+            } else {
+                format!("Ln {line_num}:{col_num} ({src}): ")
+            },
             Style::default().fg(Color::Cyan),
         );
         let span3 = Span::raw(d.message.clone());

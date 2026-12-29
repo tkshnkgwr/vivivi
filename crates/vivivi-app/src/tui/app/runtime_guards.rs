@@ -34,8 +34,11 @@ impl App {
     pub fn guard_read_only(&mut self) -> bool {
         if self.is_read_only {
             self.status_message = Some(
-                "🔒 読み込み専用モードです（編集するには :set noro で解除してください）"
-                    .to_string(),
+                self.tr(
+                    "🔒 読み込み専用モードです（編集するには :set noro で解除してください）",
+                    "Read-only mode (run :set noro to unlock editing)",
+                )
+                .to_string(),
             );
             true
         } else {

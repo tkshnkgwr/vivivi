@@ -37,6 +37,8 @@ impl ViviviGuiApp {
         if !self.core.lsp_show_diagnostics_panel {
             return;
         }
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         let mut open = self.core.lsp_show_diagnostics_panel;
         egui::Window::new("LSP Diagnostics (:lsp diag)")
             .open(&mut open)
@@ -55,8 +57,11 @@ impl ViviviGuiApp {
 
                     if diags.is_empty() {
                         ui.label(
-                            egui::RichText::new("(診断エラー・警告はありません)")
-                                .color(pal.fg_dimmed),
+                            egui::RichText::new(tr(
+                                "(診断エラー・警告はありません)",
+                                "(No diagnostics)",
+                            ))
+                            .color(pal.fg_dimmed),
                         );
                     } else {
                         egui::ScrollArea::vertical().show(ui, |ui| {
@@ -88,7 +93,10 @@ impl ViviviGuiApp {
                                         )
                                         .sense(egui::Sense::click()),
                                     )
-                                    .on_hover_text("クリックして該当行へジャンプ")
+                                    .on_hover_text(tr(
+                                        "クリックして該当行へジャンプ",
+                                        "Click to jump to line",
+                                    ))
                                     .clicked()
                                 {
                                     jump_to = Some((line_no, char_no));
@@ -111,25 +119,27 @@ impl ViviviGuiApp {
         if !self.core.show_cmd_exec_dialog {
             return;
         }
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         let mut open = self.core.show_cmd_exec_dialog;
         let mut should_execute = false;
         let mut should_close = false;
-        egui::Window::new("外部コマンド実行 (cmdExecDlg)")
+        egui::Window::new(tr("外部コマンド実行", "Run External Command"))
             .id(egui::Id::unique("vivivi_cmd_exec_dialog"))
             .open(&mut open)
             .default_size([620.0, 420.0])
             .resizable(true)
             .show(ctx, |ui| {
                 ui.label(
-                    egui::RichText::new("実行モード")
+                    egui::RichText::new(tr("実行モード", "Mode"))
                         .color(pal.fg_dimmed)
                         .strong(),
                 );
                 ui.horizontal_wrapped(|ui| {
                     let modes = [
-                        (0usize, "1. 実行のみ (結果確認)"),
-                        (1usize, "2. バッファ挿入 (:r!)"),
-                        (2usize, "3. 選択行置換 (:[range]!)"),
+                        (0usize, tr("1. 実行のみ (結果確認)", "1. Run only (preview)")),
+                        (1usize, tr("2. バッファ挿入 (:r!)", "2. Insert output (:r!)")),
+                        (2usize, tr("3. 選択行置換 (:[range]!)", "3. Filter lines (:[range]!)")),
                     ];
                     for (idx, label) in modes {
                         ui.selectable_value(&mut self.core.cmd_exec_mode, idx, label);
@@ -138,20 +148,23 @@ impl ViviviGuiApp {
 
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("コマンド:").color(pal.fg_text));
+                    ui.label(egui::RichText::new(tr("コマンド:", "Command:")).color(pal.fg_text));
                     let edit_resp = ui.add_sized(
                         [ui.available_width() - 140.0, 24.0],
                         egui::TextEdit::singleline(&mut self.core.cmd_exec_input)
                             .font(egui::FontId::monospace(13.0))
-                            .hint_text("例: git status, date, sort"),
+                            .hint_text(tr(
+                                "例: git status, date, sort",
+                                "e.g. git status, date, sort",
+                            )),
                     );
                     if edit_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         should_execute = true;
                     }
-                    if ui.button("▶ 実行 (Enter)").clicked() {
+                    if ui.button(tr("▶ 実行 (Enter)", "▶ Run (Enter)")).clicked() {
                         should_execute = true;
                     }
-                    if ui.button("閉じる").clicked() {
+                    if ui.button(tr("閉じる", "Close")).clicked() {
                         should_close = true;
                     }
                 });
@@ -159,16 +172,17 @@ impl ViviviGuiApp {
                 ui.add_space(8.0);
                 ui.separator();
                 ui.label(
-                    egui::RichText::new("実行結果 / プレビュー")
+                    egui::RichText::new(tr("実行結果 / プレビュー", "Output / Preview"))
                         .color(pal.fg_dimmed)
                         .size(12.0),
                 );
                 egui::ScrollArea::both()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        let preview = self.core.cmd_exec_output_preview.as_deref().unwrap_or(
+                        let preview = self.core.cmd_exec_output_preview.as_deref().unwrap_or(tr(
                             "(まだ実行されていません - コマンドを入力して Enter または「実行」を押してください)",
-                        );
+                            "(Not run yet - enter a command and press Enter or Run)",
+                        ));
                         ui.add(
                             egui::Label::new(
                                 egui::RichText::new(preview)

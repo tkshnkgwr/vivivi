@@ -128,23 +128,50 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
         lang_str
     );
 
+    let is_ja = app.is_ja();
     let update_badge = match app.update_status() {
-        moult_update::UpdateStatus::Checking => " [🔄 更新確認中...]".to_string(),
+        moult_update::UpdateStatus::Checking => {
+            if is_ja {
+                " [🔄 更新確認中...]".to_string()
+            } else {
+                " [Checking updates...]".to_string()
+            }
+        }
         moult_update::UpdateStatus::UpdateAvailable(ref rel) => {
-            format!(" [⬆ v{}利用可能 (:update)]", rel.version)
+            if is_ja {
+                format!(" [⬆ v{}利用可能 (:update)]", rel.version)
+            } else {
+                format!(" [v{} available (:update)]", rel.version)
+            }
         }
         moult_update::UpdateStatus::Downloading { downloaded, total } => {
             if let Some(tot) = total {
                 let pct = (downloaded * 100).checked_div(tot).unwrap_or(0);
-                format!(" [🔄 {pct}% (:update)]")
-            } else {
+                if is_ja {
+                    format!(" [🔄 {pct}% (:update)]")
+                } else {
+                    format!(" [DL {pct}% (:update)]")
+                }
+            } else if is_ja {
                 " [🔄 DL中...]".to_string()
+            } else {
+                " [Downloading...]".to_string()
             }
         }
         moult_update::UpdateStatus::ReadyToApply { ref release, .. } => {
-            format!(" [✨ v{}準備完了 (:restart)]", release.version)
+            if is_ja {
+                format!(" [✨ v{}準備完了 (:restart)]", release.version)
+            } else {
+                format!(" [v{} ready (:restart)]", release.version)
+            }
         }
-        moult_update::UpdateStatus::Failed(_) => " [⚠ 更新エラー]".to_string(),
+        moult_update::UpdateStatus::Failed(_) => {
+            if is_ja {
+                " [⚠ 更新エラー]".to_string()
+            } else {
+                " [Update error]".to_string()
+            }
+        }
         _ => String::new(),
     };
 
@@ -180,7 +207,11 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
                 0
             };
             if diags_count > 0 {
-                format!(" [{sname}: {diags_count}件警告/エラー]")
+                if is_ja {
+                    format!(" [{sname}: {diags_count}件警告/エラー]")
+                } else {
+                    format!(" [{sname}: {diags_count} issues]")
+                }
             } else {
                 format!(" [{sname}]")
             }
@@ -298,11 +329,21 @@ pub fn is_error_status_message(msg: &str) -> bool {
     if header.contains("開きました")
         || header.contains("保存しました")
         || header.contains("集約ダンプしました")
+        || header.starts_with("Opened ")
+        || header.starts_with("Saved ")
+        || header.starts_with("Wrote ")
     {
         return false;
     }
 
-    header.contains("未保存") || header.contains("エラー") || header.contains("見つかりません")
+    header.contains("未保存")
+        || header.contains("エラー")
+        || header.contains("見つかりません")
+        || header.contains("Unsaved")
+        || header.contains("error")
+        || header.contains("Error")
+        || header.contains("Failed")
+        || header.contains("not found")
 }
 
 #[cfg(test)]

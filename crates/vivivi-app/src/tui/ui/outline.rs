@@ -68,7 +68,7 @@ pub fn render_outline(frame: &mut Frame, app: &App, area: Rect) {
 
     if lines.is_empty() {
         lines.push(Line::from(Span::styled(
-            " (シンボルなし)",
+            app.tr(" (シンボルなし)", " (No symbols)"),
             Style::default().fg(Color::DarkGray),
         )));
     }

@@ -414,7 +414,10 @@ impl ViviviGuiApp {
         if app_key.code == KeyCode::Esc {
             if self.core.show_filer && self.core.filer_confirm_delete {
                 self.core.filer_confirm_delete = false;
-                self.core.status_message = Some("削除をキャンセルしました".to_string());
+                self.core.status_message = Some(
+                    self.tr("削除をキャンセルしました", "Delete cancelled")
+                        .to_string(),
+                );
             } else if !(flags.is_text_widget_modal
                 && (!self.ime_preedit.is_empty() || flags.ime_was_active_at_frame_start))
             {

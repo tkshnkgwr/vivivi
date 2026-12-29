@@ -52,12 +52,17 @@ fn calculate_popup_area(area: Rect) -> Rect {
 /// TUI 設定ダイアログを描画します。
 pub fn render_settings_modal(frame: &mut Frame, app: &App, area: Rect) {
     let popup_area = calculate_popup_area(area);
+    let is_ja = app.is_ja();
 
     // 背景を安全にクリア（全角文字の境界重なり防止）
     clear_modal_area(frame, popup_area);
 
     let theme_name = &app.config.appearance.theme;
-    let title = format!(" 設定 (Preferences) - [{theme_name}] ");
+    let title = if is_ja {
+        format!(" 設定 - [{theme_name}] ")
+    } else {
+        format!(" Preferences - [{theme_name}] ")
+    };
 
     let main_block = Block::default()
         .borders(Borders::ALL)
@@ -86,7 +91,7 @@ pub fn render_settings_modal(frame: &mut Frame, app: &App, area: Rect) {
     // 上部を左右 2 カラム（カテゴリ一覧: 28, 詳細項目: 残り幅）に分割
     let left_width = 28.min(chunks[0].width.saturating_sub(30));
     let col_chunks = Layout::horizontal([
-        Constraint::Length(left_width), // 左: カテゴリツリー (幅28でカテゴリ名見切れ防止)
+        Constraint::Length(left_width), // 左: カテゴリツリー
         Constraint::Min(1),             // 右: 詳細設定項目
     ])
     .split(chunks[0]);
@@ -98,19 +103,31 @@ pub fn render_settings_modal(frame: &mut Frame, app: &App, area: Rect) {
     render_items_pane(frame, app, col_chunks[1]);
 
     // 3. 最下部: 操作ヘルプバー
-    render_footer_help(frame, chunks[1]);
+    render_footer_help(frame, is_ja, chunks[1]);
 }
 
 /// 左ペイン: 6大カテゴリ一覧（数字・アイコン・名前を垂直整列）
 fn render_categories_pane(frame: &mut Frame, app: &App, area: Rect) {
-    let categories = [
-        ("1.", "⚙", "一般 (General)"),
-        ("2.", "☼", "外観 (Appearance)"),
-        ("3.", "👁", "不可視 (Invisibles)"),
-        ("4.", "✏", "編集 (Editing)"),
-        ("5.", "⚒", "ツール (Tools)"),
-        ("6.", "⌨", "キーマップ (Keymap)"),
-    ];
+    let is_ja = app.is_ja();
+    let categories = if is_ja {
+        [
+            ("1.", "⚙", "一般"),
+            ("2.", "☼", "外観"),
+            ("3.", "👁", "不可視文字"),
+            ("4.", "✏", "編集"),
+            ("5.", "⚒", "ツール"),
+            ("6.", "⌨", "キーマップ"),
+        ]
+    } else {
+        [
+            ("1.", "⚙", "General"),
+            ("2.", "☼", "Appearance"),
+            ("3.", "👁", "Invisibles"),
+            ("4.", "✏", "Editing"),
+            ("5.", "⚒", "Tools"),
+            ("6.", "⌨", "Keymap"),
+        ]
+    };
 
     let is_focused = !app.tui_settings_in_items;
 
@@ -119,7 +136,6 @@ fn render_categories_pane(frame: &mut Frame, app: &App, area: Rect) {
         .enumerate()
         .map(|(idx, (num, icon, name))| {
             let is_selected = idx == app.tui_settings_category;
-            // プレフィックスを正確に2カラム固定（絵文字幅のブレを排除）
             let prefix = if is_selected { "▶ " } else { "  " };
             let padded_icon = pad_display_width(icon, 2);
             let text = format!("{prefix}{num} {padded_icon} {name}");
@@ -162,7 +178,6 @@ fn render_items_pane(frame: &mut Frame, app: &App, area: Rect) {
     let items_data = get_category_items(app, app.tui_settings_category);
 
     let right_width = area.width as usize;
-    // prefix: 2カラム, label: 30カラム（最長ラベル28幅も確実に吸収）, val: 22カラム, desc: 残り幅
     let label_target_width = 30;
     let val_target_width = if right_width >= 72 { 22 } else { 18 };
 
@@ -189,7 +204,6 @@ fn render_items_pane(frame: &mut Frame, app: &App, area: Rect) {
             let padded_label = pad_display_width(label, label_target_width);
             let padded_val = pad_display_width(val, val_target_width);
 
-            // 残りの利用可能幅に合わせて説明文を表示（枠突き破り防止）
             let consumed = 2 + label_target_width + val_target_width + 1;
             let desc_avail = right_width.saturating_sub(consumed);
             let formatted_desc = if desc_avail > 0 {
@@ -231,66 +245,81 @@ fn render_items_pane(frame: &mut Frame, app: &App, area: Rect) {
 /// カテゴリインデックスに応じた項目リストを取得します: `(ラベル, 現在値, 説明)`
 pub fn get_category_items(app: &App, category_idx: usize) -> Vec<(String, String, String)> {
     let cfg = &app.config;
+    let is_ja = app.is_ja();
+    let tr = |ja: &'static str, en: &'static str| crate::i18n::tr(is_ja, ja, en).to_string();
     match category_idx {
         0 => vec![
             (
-                "文字エンコーディング".to_string(),
+                tr("文字エンコーディング", "Default Encoding"),
                 format!("[ {} ]", cfg.general.default_encoding),
                 "utf-8 / sjis / euc-jp".to_string(),
             ),
             (
-                "デフォルト改行形式".to_string(),
+                tr("デフォルト改行形式", "Default Line Ending"),
                 format!("[ {} ]", cfg.general.default_fileformat),
                 "unix (LF) / dos (CRLF)".to_string(),
             ),
             (
-                "クリップボード同期".to_string(),
+                tr("クリップボード同期", "Clipboard Sync"),
                 format!("[ {} ]", cfg.general.clipboard),
                 "none / unnamed / unnamedplus".to_string(),
             ),
             (
-                "クラッシュリカバリ".to_string(),
+                tr("クラッシュリカバリ", "Crash Recovery"),
                 format!("[{}]", if cfg.general.crash_recovery { "x" } else { " " }),
-                "異常終了時自動スワップ保存".to_string(),
+                tr("異常終了時自動スワップ保存", "Auto-save swap files"),
             ),
             (
-                "自動更新確認".to_string(),
+                tr("自動更新確認", "Check for Updates"),
                 format!("[{}]", if cfg.general.check_update { "x" } else { " " }),
-                "起動時の新版チェック".to_string(),
+                tr("起動時の新版チェック", "Check on startup"),
+            ),
+            (
+                tr("表示言語", "Display Language"),
+                tr("[ 日本語 ]", "[ English ]"),
+                tr("ja / en (Space切替)", "ja / en (Space to toggle)"),
             ),
         ],
         1 => vec![
             (
-                "カラーテーマ".to_string(),
+                tr("カラーテーマ", "Color Theme"),
                 format!("[ {} ]", cfg.appearance.theme),
-                format!(
-                    "{}: {} (Space切替)",
-                    app.active_theme.variant_label(),
-                    app.active_theme.display_description()
-                ),
+                if is_ja {
+                    format!(
+                        "{}: {} (Space切替)",
+                        app.active_theme.variant_label(),
+                        app.active_theme.display_description_for(true)
+                    )
+                } else {
+                    format!(
+                        "{}: {} (Space)",
+                        app.active_theme.variant_label(),
+                        app.active_theme.display_description_for(false)
+                    )
+                },
             ),
             (
-                "行番号表示 (number)".to_string(),
+                tr("行番号表示", "Line Numbers"),
                 format!("[{}]", if app.show_line_numbers { "x" } else { " " }),
                 ":set nu / :set nonu".to_string(),
             ),
             (
-                "相対行番号 (relativenumber)".to_string(),
+                tr("相対行番号", "Relative Numbers"),
                 format!("[{}]", if app.relative_number { "x" } else { " " }),
                 ":set rnu / :set nornu".to_string(),
             ),
             (
-                "行折り返し (wrap)".to_string(),
+                tr("行折り返し", "Word Wrap"),
                 format!("[{}]", if app.wrap { "x" } else { " " }),
                 ":set wrap / :set nowrap".to_string(),
             ),
             (
-                "変更行ガター強調 (gutter)".to_string(),
+                tr("変更行ガター強調", "Change Markers"),
                 format!("[{}]", if app.change_tracker.enabled { "x" } else { " " }),
-                "黄:未保存, 緑:保存済み".to_string(),
+                tr("黄:未保存, 緑:保存済み", "Yellow:unsaved, Green:saved"),
             ),
             (
-                "ミニマップ表示 (GUI)".to_string(),
+                tr("ミニマップ表示 (GUI)", "Show Minimap (GUI)"),
                 format!(
                     "[{}]",
                     if cfg.appearance.gui.show_minimap {
@@ -304,7 +333,7 @@ pub fn get_category_items(app: &App, category_idx: usize) -> Vec<(String, String
         ],
         2 => vec![
             (
-                "不可視文字表示 (list)".to_string(),
+                tr("不可視文字表示", "Show Invisibles"),
                 format!(
                     "[{}]",
                     if app.list_chars_config.enabled {
@@ -316,49 +345,53 @@ pub fn get_category_items(app: &App, category_idx: usize) -> Vec<(String, String
                 ":set list / :set nolist".to_string(),
             ),
             (
-                "全角スペース強調".to_string(),
+                tr("全角スペース強調", "Full-width Space"),
                 format!("[ {} ]", cfg.invisibles.zenkaku_space),
-                "全角2マス幅ワインレッド背景".to_string(),
+                tr("全角2マス幅強調表示", "2-cell highlight"),
             ),
             (
-                "半角スペース記号".to_string(),
+                tr("半角スペース記号", "Space Glyph"),
                 format!("[ {} ]", cfg.invisibles.space),
                 ":set listchars=space:·".to_string(),
             ),
             (
-                "タブ文字表示記号".to_string(),
+                tr("タブ文字表示記号", "Tab Glyph"),
                 format!("[ {} ]", cfg.invisibles.tab),
                 ":set listchars=tab:▸---".to_string(),
             ),
             (
-                "改行記号 (EOL)".to_string(),
+                tr("改行記号", "EOL Glyph"),
                 format!("[ {} ]", cfg.invisibles.eol),
                 ":set listchars=eol:$".to_string(),
             ),
         ],
         3 => vec![
             (
-                "タブ幅 (tabstop)".to_string(),
-                format!("[ {} マス ]", app.tab_width),
-                ":set ts=N (Spaceで+2)".to_string(),
+                tr("タブ幅", "Tab Width"),
+                if is_ja {
+                    format!("[ {} マス ]", app.tab_width)
+                } else {
+                    format!("[ {} cols ]", app.tab_width)
+                },
+                tr(":set ts=N (Spaceで+2)", ":set ts=N (Space +2)"),
             ),
             (
-                "スペース展開 (expandtab)".to_string(),
+                tr("スペース展開", "Expand Tab"),
                 format!("[{}]", if cfg.editing.expand_tab { "x" } else { " " }),
-                "Tab入力を空白へ展開".to_string(),
+                tr("Tab入力を空白へ展開", "Insert spaces on Tab"),
             ),
             (
-                "罫線保護編集 (keisen)".to_string(),
+                tr("罫線保護編集", "Keisen Protect"),
                 format!("[{}]", if cfg.editing.keisen_protect { "x" } else { " " }),
-                "枠線内文字伸縮保護".to_string(),
+                tr("枠線内文字伸縮保護", "Keep box borders aligned"),
             ),
             (
-                "対応括弧の強調表示 (%)".to_string(),
+                tr("対応括弧の強調表示 (%)", "Match Brackets (%)"),
                 format!("[{}]", if cfg.editing.match_paren { "x" } else { " " }),
-                "対応ペアハイライト".to_string(),
+                tr("対応ペアハイライト", "Highlight bracket pairs"),
             ),
             (
-                "動的補完大文字同一視".to_string(),
+                tr("動的補完大文字同一視", "Dabbrev Ignore Case"),
                 format!(
                     "[{}]",
                     if cfg.editing.dabbrev_ignorecase {
@@ -367,27 +400,27 @@ pub fn get_category_items(app: &App, category_idx: usize) -> Vec<(String, String
                         " "
                     }
                 ),
-                "dabbrev 大文字小文字無視".to_string(),
+                tr("dabbrev 大文字小文字無視", "Case-insensitive dabbrev"),
             ),
             (
-                "検索大文字同一視 (ic)".to_string(),
+                tr("検索大文字同一視", "Search Ignore Case"),
                 format!("[{}]", if cfg.editing.ignorecase { "x" } else { " " }),
                 ":set ignorecase".to_string(),
             ),
             (
-                "スマートケース (scs)".to_string(),
+                tr("スマートケース", "Smart Case"),
                 format!("[{}]", if cfg.editing.smartcase { "x" } else { " " }),
                 ":set smartcase".to_string(),
             ),
             (
-                "保存時末尾空白削除 (trim)".to_string(),
+                tr("保存時末尾空白削除", "Trim on Save"),
                 format!("[{}]", if cfg.editing.trim_on_save { "x" } else { " " }),
                 ":set trim / :set notrim".to_string(),
             ),
         ],
         4 => vec![
             (
-                "文字削除落下演出 (Particles)".to_string(),
+                tr("文字削除落下演出", "Delete Particles"),
                 format!(
                     "[{}]",
                     if cfg.appearance.gui.enable_gravity_drop {
@@ -396,10 +429,10 @@ pub fn get_category_items(app: &App, category_idx: usize) -> Vec<(String, String
                         " "
                     }
                 ),
-                "OpenViVi 物理落下ギミック".to_string(),
+                tr("OpenViVi 物理落下ギミック", "Gravity drop animation"),
             ),
             (
-                "省電力制御 (Reactive Sleep)".to_string(),
+                tr("省電力制御", "Reactive Idle Sleep"),
                 format!(
                     "[{}]",
                     if cfg.appearance.gui.reactive_idle_sleep {
@@ -408,52 +441,52 @@ pub fn get_category_items(app: &App, category_idx: usize) -> Vec<(String, String
                         " "
                     }
                 ),
-                "アイドル時 CPU 0% 制御".to_string(),
+                tr("アイドル時 CPU 0% 制御", "0% CPU when idle"),
             ),
             (
-                "Migemo ローマ字日本語検索".to_string(),
-                "[ 有効 (g/) ]".to_string(),
-                "内蔵辞書による高速検索".to_string(),
+                tr("Migemo ローマ字検索", "Migemo Romaji Search"),
+                tr("[ 有効 (g/) ]", "[ Enabled (g/) ]"),
+                tr("内蔵辞書による高速検索", "Built-in romaji dictionary"),
             ),
             (
-                "ダイナミックマクロ".to_string(),
-                "[ 有効 (Alt-M) ]".to_string(),
-                "直前の反復打鍵を自動再現".to_string(),
+                tr("ダイナミックマクロ", "Dynamic Macro"),
+                tr("[ 有効 (Alt-M) ]", "[ Enabled (Alt-M) ]"),
+                tr("直前の反復打鍵を自動再現", "Auto-repeat recent edits"),
             ),
             (
-                "字句編集予測 (LexEdit)".to_string(),
-                "[ 有効 (Ctrl-J) ]".to_string(),
-                "バッファ文脈からの自動予測".to_string(),
+                tr("字句編集予測 (LexEdit)", "LexEdit Prediction"),
+                tr("[ 有効 (Ctrl-J) ]", "[ Enabled (Ctrl-J) ]"),
+                tr("バッファ文脈からの自動予測", "Context token prediction"),
             ),
         ],
         _ => vec![
             (
-                "Normal: 移動".to_string(),
+                tr("Normal: 移動", "Normal: Move"),
                 "h, j, k, l".to_string(),
-                "左, 下, 上, 右 移動".to_string(),
+                tr("左, 下, 上, 右 移動", "Left, Down, Up, Right"),
             ),
             (
-                "Normal: モード切替".to_string(),
+                tr("Normal: モード切替", "Normal: Modes"),
                 "i, a, o, v, V, Ctrl-v".to_string(),
-                "挿入, 追記, 行追加, 選択".to_string(),
+                tr("挿入, 追記, 行追加, 選択", "Insert, Append, Line, Visual"),
             ),
             (
-                "Normal: アンドゥ/リドゥ".to_string(),
+                tr("Normal: アンドゥ/リドゥ", "Normal: Undo/Redo"),
                 "u / Ctrl-r".to_string(),
-                "元に戻す / やり直す".to_string(),
+                tr("元に戻す / やり直す", "Undo / Redo"),
             ),
             (
-                "Normal: 設定ダイアログ".to_string(),
+                tr("Normal: 設定ダイアログ", "Normal: Preferences"),
                 ":preferences / :settings".to_string(),
-                "本設定パネルを開く".to_string(),
+                tr("本設定パネルを開く", "Open this dialog"),
             ),
             (
-                "Normal: ファイラー".to_string(),
+                tr("Normal: ファイラー", "Normal: Filer"),
                 ":filer".to_string(),
-                "2ペイン・ファイラー起動".to_string(),
+                tr("2ペイン・ファイラー起動", "Launch 2-pane filer"),
             ),
             (
-                "Insert: 予測・補完".to_string(),
+                tr("Insert: 予測・補完", "Insert: Assist"),
                 "Ctrl-j, Ctrl-;, Ctrl-l".to_string(),
                 "LexEdit, Abbrev, Dabbrev".to_string(),
             ),
@@ -462,9 +495,14 @@ pub fn get_category_items(app: &App, category_idx: usize) -> Vec<(String, String
 }
 
 /// 最下部: 操作ヘルプバー
-fn render_footer_help(frame: &mut Frame, area: Rect) {
-    let help_line = Line::from(vec![Span::styled(
+fn render_footer_help(frame: &mut Frame, is_ja: bool, area: Rect) {
+    let help_text = crate::i18n::tr(
+        is_ja,
         " [j/k]:移動  [h/l/Tab]:ペイン切替  [Space]:トグル/変更  [s]:保存して閉じる  [Esc/q]:閉じる ",
+        " [j/k]:Move  [h/l/Tab]:Pane  [Space]:Toggle  [s]:Save & Close  [Esc/q]:Close ",
+    );
+    let help_line = Line::from(vec![Span::styled(
+        help_text,
         Style::default().fg(Color::Black).bg(Color::Cyan),
     )]);
     let paragraph = Paragraph::new(help_line);

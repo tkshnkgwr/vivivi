@@ -36,7 +36,11 @@ impl App {
         self.filer = Some(filer);
         self.show_filer = true;
         self.status_message = Some(
-            "2ペイン ファイラー起動 (Tab: 左右切替, Enter: 開く/入る, q/Esc: 閉じる)".to_string(),
+            self.tr(
+                "2ペイン ファイラー起動 (Tab: 左右切替, Enter: 開く/入る, q/Esc: 閉じる)",
+                "2-Pane Filer (Tab: switch, Enter: open, q/Esc: close)",
+            )
+            .to_string(),
         );
     }
 
@@ -88,10 +92,14 @@ impl App {
         self.regenerate_print_preview();
         self.show_preview = true;
         self.preview_scroll = 0;
-        self.status_message = Some(format!(
-            "印刷プレビュー (幅:{}桁) [p:PDF保存, -/+:幅変更, j/k:スクロール, q/Esc:閉じる]",
-            self.preview_columns
-        ));
+        let cols = self.preview_columns;
+        self.status_message = Some(if self.is_ja() {
+            format!(
+                "印刷プレビュー (幅:{cols}桁) [p:PDF保存, -/+:幅変更, j/k:スクロール, q/Esc:閉じる]"
+            )
+        } else {
+            format!("Print Preview (w:{cols} cols) [p:PDF, -/+:width, j/k:scroll, q/Esc:close]")
+        });
     }
 
     /// 現在のバッファと `preview_columns` から印刷プレビュー行を再生成します。
@@ -119,7 +127,11 @@ impl App {
         if self.show_preview && self.preview_is_print {
             self.regenerate_print_preview();
         }
-        self.status_message = Some(format!("印刷プレビュー横幅: {clamped} 桁"));
+        self.status_message = Some(if self.is_ja() {
+            format!("印刷プレビュー横幅: {clamped} 桁")
+        } else {
+            format!("Print preview width: {clamped} cols")
+        });
     }
 
     /// 印刷プレビューの横幅サイズを相対値（例: `-10` / `+10`）で調整します。
@@ -169,7 +181,11 @@ impl App {
         }
 
         let display_path = out_path.display().to_string();
-        self.status_message = Some(format!("PDFを出力しました: {display_path}"));
+        self.status_message = Some(if self.is_ja() {
+            format!("PDFを出力しました: {display_path}")
+        } else {
+            format!("Exported PDF: {display_path}")
+        });
         Ok(out_path)
     }
 
@@ -192,7 +208,10 @@ impl App {
             true,
         );
         let path = crate::print_engine::open_os_print_dialog(&html)?;
-        self.status_message = Some("OS 印刷ダイアログを起動しました".to_string());
+        self.status_message = Some(
+            self.tr("OS 印刷ダイアログを起動しました", "Opened OS print dialog")
+                .to_string(),
+        );
         Ok(path)
     }
 
@@ -238,7 +257,13 @@ impl App {
             self.apply_config(&backup);
         }
         self.show_preferences_dialog = false;
-        self.status_message = Some("設定変更を破棄して設定画面を閉じました".to_string());
+        self.status_message = Some(
+            self.tr(
+                "設定変更を破棄して設定画面を閉じました",
+                "Discarded changes and closed Preferences",
+            )
+            .to_string(),
+        );
     }
 
     /// 外部設定構造体 [`crate::config::AppConfig`] を現在の実行時状態に適用します。
@@ -336,18 +361,31 @@ impl App {
         if cmd.is_empty() {
             return;
         }
+        let is_ja = self.is_ja();
         match self.cmd_exec_mode {
             0 => {
                 // 実行のみ (結果プレビュー)
                 match self.execute_shell_command(&cmd) {
                     Ok(out) => {
                         self.cmd_exec_output_preview = Some(out);
-                        self.status_message = Some(format!("!{cmd} ➔ 実行完了"));
+                        self.status_message = Some(if is_ja {
+                            format!("!{cmd} ➔ 実行完了")
+                        } else {
+                            format!("!{cmd} -> done")
+                        });
                         self.request_file_tree_refresh();
                     }
                     Err(e) => {
-                        self.cmd_exec_output_preview = Some(format!("エラー: {e}"));
-                        self.status_message = Some(format!("コマンド実行エラー: {e}"));
+                        self.cmd_exec_output_preview = Some(if is_ja {
+                            format!("エラー: {e}")
+                        } else {
+                            format!("Error: {e}")
+                        });
+                        self.status_message = Some(if is_ja {
+                            format!("コマンド実行エラー: {e}")
+                        } else {
+                            format!("Command error: {e}")
+                        });
                     }
                 }
             }
@@ -355,12 +393,24 @@ impl App {
                 // バッファ挿入 (:r !)
                 match self.read_command_into_buffer(&cmd, None) {
                     Ok(count) => {
-                        self.status_message = Some(format!(":r !{cmd} ➔ {count} 行を挿入しました"));
+                        self.status_message = Some(if is_ja {
+                            format!(":r !{cmd} ➔ {count} 行を挿入しました")
+                        } else {
+                            format!(":r !{cmd} -> inserted {count} lines")
+                        });
                         self.close_cmd_exec_dialog();
                     }
                     Err(e) => {
-                        self.cmd_exec_output_preview = Some(format!("エラー: {e}"));
-                        self.status_message = Some(format!("コマンド読込エラー: {e}"));
+                        self.cmd_exec_output_preview = Some(if is_ja {
+                            format!("エラー: {e}")
+                        } else {
+                            format!("Error: {e}")
+                        });
+                        self.status_message = Some(if is_ja {
+                            format!("コマンド読込エラー: {e}")
+                        } else {
+                            format!("Read error: {e}")
+                        });
                     }
                 }
             }
@@ -375,13 +425,24 @@ impl App {
                 };
                 match self.filter_range_with_command(&cmd, start, end) {
                     Ok(count) => {
-                        self.status_message =
-                            Some(format!(":[range]!{cmd} ➔ {count} 行に置換しました"));
+                        self.status_message = Some(if is_ja {
+                            format!(":[range]!{cmd} ➔ {count} 行に置換しました")
+                        } else {
+                            format!(":[range]!{cmd} -> replaced {count} lines")
+                        });
                         self.close_cmd_exec_dialog();
                     }
                     Err(e) => {
-                        self.cmd_exec_output_preview = Some(format!("エラー: {e}"));
-                        self.status_message = Some(format!("置換エラー: {e}"));
+                        self.cmd_exec_output_preview = Some(if is_ja {
+                            format!("エラー: {e}")
+                        } else {
+                            format!("Error: {e}")
+                        });
+                        self.status_message = Some(if is_ja {
+                            format!("置換エラー: {e}")
+                        } else {
+                            format!("Filter error: {e}")
+                        });
                     }
                 }
             }

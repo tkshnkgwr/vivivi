@@ -122,13 +122,24 @@ impl App {
     /// 進行中のダウンロードをキャンセルします。
     pub fn cancel_update_download(&mut self) {
         self.update_manager.cancel_download();
-        self.status_message = Some("アップデートのダウンロードをキャンセルしました".to_string());
+        self.status_message = Some(
+            self.tr(
+                "アップデートのダウンロードをキャンセルしました",
+                "Update download cancelled",
+            )
+            .to_string(),
+        );
     }
 
     /// 現在利用可能なバージョンをスキップ対象として設定に記録します。
     pub fn skip_available_update(&mut self) -> Result<String, String> {
         let Some(rel) = self.available_release_info() else {
-            return Err("スキップできる更新バージョンがありません".to_string());
+            return Err(self
+                .tr(
+                    "スキップできる更新バージョンがありません",
+                    "No update available to skip",
+                )
+                .to_string());
         };
         let ver = rel.version.clone();
         if let Some(log_path) = self.update_manager.config().log_path.as_deref() {
@@ -151,7 +162,11 @@ impl App {
             .status_handle()
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = moult_update::UpdateStatus::UpToDate;
-        let msg = format!("v{ver} の自動更新通知をスキップしました");
+        let msg = if self.is_ja() {
+            format!("v{ver} の自動更新通知をスキップしました")
+        } else {
+            format!("Skipped update notification for v{ver}")
+        };
         self.status_message = Some(msg.clone());
         Ok(msg)
     }
@@ -315,32 +330,43 @@ impl App {
         }
         self.last_polled_update_status = Some(current.clone());
 
+        let is_ja = self.is_ja();
         let notify = self.update_notify_enabled.load(Ordering::Relaxed);
         match current {
             moult_update::UpdateStatus::UpToDate if notify => {
                 self.update_notify_enabled.store(false, Ordering::Relaxed);
-                self.status_message = Some(format!(
-                    "✓ 最新バージョンです (v{})",
-                    self.update_manager.config().current_version
-                ));
+                let ver = &self.update_manager.config().current_version;
+                self.status_message = Some(if is_ja {
+                    format!("✓ 最新バージョンです (v{ver})")
+                } else {
+                    format!("Up to date (v{ver})")
+                });
             }
             moult_update::UpdateStatus::UpdateAvailable(ref rel) if notify => {
                 self.update_notify_enabled.store(false, Ordering::Relaxed);
-                self.status_message = Some(format!(
-                    "⬆ 新バージョン v{} が利用可能です（:update でダウンロード）",
-                    rel.version
-                ));
+                let ver = &rel.version;
+                self.status_message = Some(if is_ja {
+                    format!("⬆ 新バージョン v{ver} が利用可能です（:update でダウンロード）")
+                } else {
+                    format!("Update v{ver} available (:update to download)")
+                });
             }
             moult_update::UpdateStatus::ReadyToApply { ref release, .. } => {
                 self.update_notify_enabled.store(false, Ordering::Relaxed);
-                self.status_message = Some(format!(
-                    "✨ v{} の準備が完了しました（:restart で適用・再起動）",
-                    release.version
-                ));
+                let ver = &release.version;
+                self.status_message = Some(if is_ja {
+                    format!("✨ v{ver} の準備が完了しました（:restart で適用・再起動）")
+                } else {
+                    format!("v{ver} ready (:restart to apply)")
+                });
             }
             moult_update::UpdateStatus::Failed(ref err) if notify => {
                 self.update_notify_enabled.store(false, Ordering::Relaxed);
-                self.status_message = Some(format!("アップデートエラー: {err}"));
+                self.status_message = Some(if is_ja {
+                    format!("アップデートエラー: {err}")
+                } else {
+                    format!("Update error: {err}")
+                });
             }
             _ => {}
         }

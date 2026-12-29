@@ -303,14 +303,21 @@ pub(super) fn handle_secondary_modals(app: &mut App, key: KeyEvent, is_esc: bool
                 if let Some(target_path) = all_entries.get(app.selected_recent_idx).cloned() {
                     if app.buffer.is_modified() {
                         app.status_message = Some(
-                            "E37: 前回の変更が保存されていません。先に保存するか新しいタブ (:tabnew) で開いてください"
-                                .to_string(),
+                            app.tr(
+                                "E37: 前回の変更が保存されていません。先に保存するか新しいタブ (:tabnew) で開いてください",
+                                "E37: Unsaved changes. Save first or open in a new tab (:tabnew)",
+                            )
+                            .to_string(),
                         );
                         return true;
                     }
                     app.show_recent_modal = false;
                     if let Err(e) = app.open_file(target_path) {
-                        app.status_message = Some(format!("ファイル読込エラー: {e}"));
+                        app.status_message = Some(if app.is_ja() {
+                            format!("ファイル読込エラー: {e}")
+                        } else {
+                            format!("Open error: {e}")
+                        });
                     }
                 }
             }
@@ -320,9 +327,17 @@ pub(super) fn handle_secondary_modals(app: &mut App, key: KeyEvent, is_esc: bool
                     let p = crate::tui::app::get_recent_file_path();
                     let _ = app.recent_manager.save_to_file(&p);
                     if is_fav {
-                        app.status_message = Some(format!("お気に入りに追加: {:?}", target_path));
+                        app.status_message = Some(if app.is_ja() {
+                            format!("お気に入りに追加: {:?}", target_path)
+                        } else {
+                            format!("Added favorite: {:?}", target_path)
+                        });
                     } else {
-                        app.status_message = Some(format!("お気に入りを解除: {:?}", target_path));
+                        app.status_message = Some(if app.is_ja() {
+                            format!("お気に入りを解除: {:?}", target_path)
+                        } else {
+                            format!("Removed favorite: {:?}", target_path)
+                        });
                     }
                 }
             }
@@ -346,7 +361,11 @@ pub(super) fn handle_secondary_modals(app: &mut App, key: KeyEvent, is_esc: bool
                     } else if app.selected_recent_idx >= remaining {
                         app.selected_recent_idx = remaining - 1;
                     }
-                    app.status_message = Some(format!("履歴から削除: {:?}", target_path));
+                    app.status_message = Some(if app.is_ja() {
+                        format!("履歴から削除: {:?}", target_path)
+                    } else {
+                        format!("Removed from history: {:?}", target_path)
+                    });
                 }
             }
             _ => {}
@@ -381,10 +400,13 @@ pub(super) fn handle_secondary_modals(app: &mut App, key: KeyEvent, is_esc: bool
 
 /// 2ペインファイラー表示中のキーハンドリング
 fn handle_filer_key(app: &mut App, key: KeyEvent, is_esc: bool) {
+    let is_ja = app.is_ja();
     if app.filer_confirm_delete {
         if is_esc || matches!(key.code, KeyCode::Char('n' | 'N')) {
             app.filer_confirm_delete = false;
-            app.status_message = Some("削除をキャンセルしました".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(is_ja, "削除をキャンセルしました", "Delete cancelled").to_string(),
+            );
             return;
         }
         if matches!(key.code, KeyCode::Char('y' | 'Y') | KeyCode::Enter) {
@@ -393,15 +415,27 @@ fn handle_filer_key(app: &mut App, key: KeyEvent, is_esc: bool) {
                 match filer.delete_selected() {
                     Ok(0) => {
                         app.status_message = Some(
-                            "削除対象がありません（親ディレクトリ「..」は削除できません）"
-                                .to_string(),
+                            crate::i18n::tr(
+                                is_ja,
+                                "削除対象がありません（親ディレクトリ「..」は削除できません）",
+                                "Nothing to delete (cannot delete '..')",
+                            )
+                            .to_string(),
                         );
                     }
                     Ok(cnt) => {
-                        app.status_message = Some(format!("{cnt} 件のファイルを削除しました"));
+                        app.status_message = Some(if is_ja {
+                            format!("{cnt} 件のファイルを削除しました")
+                        } else {
+                            format!("Deleted {cnt} item(s)")
+                        });
                     }
                     Err(e) => {
-                        app.status_message = Some(format!("削除失敗: {e}"));
+                        app.status_message = Some(if is_ja {
+                            format!("削除失敗: {e}")
+                        } else {
+                            format!("Delete failed: {e}")
+                        });
                     }
                 }
             }
@@ -413,7 +447,8 @@ fn handle_filer_key(app: &mut App, key: KeyEvent, is_esc: bool) {
     if is_esc || key.code == KeyCode::Char('q') {
         app.filer_confirm_delete = false;
         app.close_filer();
-        app.status_message = Some("ファイラーを閉じました".to_string());
+        app.status_message =
+            Some(crate::i18n::tr(is_ja, "ファイラーを閉じました", "Closed filer").to_string());
         return;
     }
     let mut to_open = None;
@@ -477,32 +512,54 @@ fn handle_filer_key(app: &mut App, key: KeyEvent, is_esc: bool) {
                 }
                 Ok(None) => {}
                 Err(e) => {
-                    app.status_message = Some(format!("エラー: {e}"));
+                    app.status_message = Some(if is_ja {
+                        format!("エラー: {e}")
+                    } else {
+                        format!("Error: {e}")
+                    });
                 }
             },
             KeyCode::Char('c') => match filer.copy_to_other() {
                 Ok(cnt) => {
-                    app.status_message =
-                        Some(format!("{cnt} 件のファイルを反対画面へコピーしました"));
+                    app.status_message = Some(if is_ja {
+                        format!("{cnt} 件のファイルを反対画面へコピーしました")
+                    } else {
+                        format!("Copied {cnt} item(s) to opposite pane")
+                    });
                 }
                 Err(e) => {
-                    app.status_message = Some(format!("コピー失敗: {e}"));
+                    app.status_message = Some(if is_ja {
+                        format!("コピー失敗: {e}")
+                    } else {
+                        format!("Copy failed: {e}")
+                    });
                 }
             },
             KeyCode::Char('m') => match filer.move_to_other() {
                 Ok(cnt) => {
-                    app.status_message =
-                        Some(format!("{cnt} 件のファイルを反対画面へ移動しました"));
+                    app.status_message = Some(if is_ja {
+                        format!("{cnt} 件のファイルを反対画面へ移動しました")
+                    } else {
+                        format!("Moved {cnt} item(s) to opposite pane")
+                    });
                 }
                 Err(e) => {
-                    app.status_message = Some(format!("移動失敗: {e}"));
+                    app.status_message = Some(if is_ja {
+                        format!("移動失敗: {e}")
+                    } else {
+                        format!("Move failed: {e}")
+                    });
                 }
             },
             KeyCode::Char('d') | KeyCode::Delete | KeyCode::Char('x') => {
                 app.filer_confirm_delete = true;
                 app.status_message = Some(
-                    "選択中のファイルを削除しますか？ [y/Enter: 削除実行 / n/Esc: キャンセル]"
-                        .to_string(),
+                    crate::i18n::tr(
+                        is_ja,
+                        "選択中のファイルを削除しますか？ [y/Enter: 削除実行 / n/Esc: キャンセル]",
+                        "Delete selected item(s)? [y/Enter: Delete / n/Esc: Cancel]",
+                    )
+                    .to_string(),
                 );
             }
             _ => {}
@@ -515,16 +572,28 @@ fn handle_filer_key(app: &mut App, key: KeyEvent, is_esc: bool) {
     if let Some(path) = to_open {
         if app.buffer.is_modified() {
             app.status_message = Some(
-                "E37: 前回の変更が保存されていません。先に保存するか新しいタブ (:tabnew) で開いてください"
-                    .to_string(),
+                crate::i18n::tr(
+                    is_ja,
+                    "E37: 前回の変更が保存されていません。先に保存するか新しいタブ (:tabnew) で開いてください",
+                    "E37: Unsaved changes. Save first or open in a new tab (:tabnew)",
+                )
+                .to_string(),
             );
             return;
         }
         app.close_filer();
         if let Err(e) = app.open_file(path.clone()) {
-            app.status_message = Some(format!("ファイル読込エラー: {e}"));
+            app.status_message = Some(if is_ja {
+                format!("ファイル読込エラー: {e}")
+            } else {
+                format!("Open error: {e}")
+            });
         } else {
-            app.status_message = Some(format!("ファイルを開きました: {}", path.display()));
+            app.status_message = Some(if is_ja {
+                format!("ファイルを開きました: {}", path.display())
+            } else {
+                format!("Opened: {}", path.display())
+            });
         }
     }
 }
@@ -571,6 +640,14 @@ fn toggle_tui_settings_item(app: &mut App) {
             // 更新チェック
             4 => {
                 app.config.general.check_update = !app.config.general.check_update;
+            }
+            // 表示言語 ("ja" / "en")
+            5 => {
+                app.config.general.menu_language = if app.is_ja() {
+                    "en".to_string()
+                } else {
+                    "ja".to_string()
+                };
             }
             _ => {}
         },

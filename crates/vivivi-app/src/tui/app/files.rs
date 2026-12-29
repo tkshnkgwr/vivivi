@@ -252,14 +252,25 @@ impl App {
             #[cfg(not(test))]
             self.request_git_refresh(None);
 
-            self.status_message = Some(format!(
-                "\"{path:?}\" 書込完了 [{}/{}] (DiffLog & Undo永続化)",
-                self.encoding.name(),
-                self.newline.name()
-            ));
+            self.status_message = Some(if self.is_ja() {
+                format!(
+                    "\"{path:?}\" 書込完了 [{}/{}] (DiffLog & Undo永続化)",
+                    self.encoding.name(),
+                    self.newline.name()
+                )
+            } else {
+                format!(
+                    "Saved \"{path:?}\" [{}/{}]",
+                    self.encoding.name(),
+                    self.newline.name()
+                )
+            });
             Ok(())
         } else {
-            let msg = "E32: ファイル名が指定されていません (:w <ファイル名>)";
+            let msg = self.tr(
+                "E32: ファイル名が指定されていません (:w <ファイル名>)",
+                "E32: No file name (:w <filename>)",
+            );
             self.status_message = Some(msg.to_string());
             Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, msg))
         }
@@ -440,32 +451,69 @@ impl App {
         self.current_smart_selection = None;
         self.refresh_disk_stamp();
 
+        let is_ja = self.is_ja();
         self.status_message = Some(if is_ro && is_large {
-            format!(
-                "🔒 [RO] [LargeFile] 読み込み専用・大容量軽量モードで開きました [{}/{} / {}行]: {:?}",
-                self.encoding.name(),
-                self.newline.name(),
-                self.buffer.line_count(),
-                self.file_path
-            )
+            if is_ja {
+                format!(
+                    "🔒 [RO] [LargeFile] 読み込み専用・大容量軽量モードで開きました [{}/{} / {}行]: {:?}",
+                    self.encoding.name(),
+                    self.newline.name(),
+                    self.buffer.line_count(),
+                    self.file_path
+                )
+            } else {
+                format!(
+                    "Opened [RO] [LargeFile] [{}/{} / {}L]: {:?}",
+                    self.encoding.name(),
+                    self.newline.name(),
+                    self.buffer.line_count(),
+                    self.file_path
+                )
+            }
         } else if is_ro {
-            format!(
-                "🔒 [RO] 読み込み専用ファイルとして開きました（解除: :set noro）[{}/{}]: {:?}",
-                self.encoding.name(),
-                self.newline.name(),
-                self.file_path
-            )
+            if is_ja {
+                format!(
+                    "🔒 [RO] 読み込み専用ファイルとして開きました（解除: :set noro）[{}/{}]: {:?}",
+                    self.encoding.name(),
+                    self.newline.name(),
+                    self.file_path
+                )
+            } else {
+                format!(
+                    "Opened read-only (:set noro to unlock) [{}/{}]: {:?}",
+                    self.encoding.name(),
+                    self.newline.name(),
+                    self.file_path
+                )
+            }
         } else if is_large {
+            if is_ja {
+                format!(
+                    "[LargeFile] 大容量軽量モードで開きました [{}/{} / {}行]: {:?}",
+                    self.encoding.name(),
+                    self.newline.name(),
+                    self.buffer.line_count(),
+                    self.file_path
+                )
+            } else {
+                format!(
+                    "Opened [LargeFile] [{}/{} / {}L]: {:?}",
+                    self.encoding.name(),
+                    self.newline.name(),
+                    self.buffer.line_count(),
+                    self.file_path
+                )
+            }
+        } else if is_ja {
             format!(
-                "[LargeFile] 大容量軽量モードで開きました [{}/{} / {}行]: {:?}",
+                "ファイルを開きました [{}/{}]: {:?}",
                 self.encoding.name(),
                 self.newline.name(),
-                self.buffer.line_count(),
                 self.file_path
             )
         } else {
             format!(
-                "ファイルを開きました [{}/{}]: {:?}",
+                "Opened [{}/{}]: {:?}",
                 self.encoding.name(),
                 self.newline.name(),
                 self.file_path

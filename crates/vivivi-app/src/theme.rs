@@ -77,9 +77,12 @@ pub struct ThemeMeta {
     pub name: String,
     pub author: String,
     pub variant: String, // "dark" または "light"
-    /// テーマの特徴や雰囲気を表す説明文（既存 TOML 互換のため省略可）
+    /// テーマの特徴や雰囲気を表す日本語説明文（既存 TOML 互換のため省略可）
     #[serde(default)]
     pub description: String,
+    /// テーマの特徴や雰囲気を表す英語説明文（既存 TOML 互換のため省略可）
+    #[serde(default)]
+    pub description_en: String,
 }
 
 /// UI 背景・前景カラー定義。
@@ -161,6 +164,7 @@ impl Theme {
                 author: "folke / vivivi port".to_string(),
                 variant: "dark".to_string(),
                 description: "モダンな青藍系ダークテーマ。高コントラストで視認性抜群".to_string(),
+                description_en: "Modern indigo dark theme with crisp contrast".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x1a, 0x1b, 0x26),
@@ -208,6 +212,7 @@ impl Theme {
                 author: "vivisuke / vivivi port".to_string(),
                 variant: "dark".to_string(),
                 description: "Qt版 OpenViVi 復刻テーマ。黒基調に深みのあるアクセント".to_string(),
+                description_en: "Classic Qt OpenViVi palette with deep accents".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x1e, 0x1e, 0x1e),
@@ -255,6 +260,7 @@ impl Theme {
                 author: "Tsuda Nobuhide / vivivi port".to_string(),
                 variant: "light".to_string(),
                 description: "ViVi 3/4 伝統のクラシック白背景配色。明瞭なエディタ表示".to_string(),
+                description_en: "Traditional ViVi 3/4 light theme with crisp contrast".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0xff, 0xff, 0xff),
@@ -302,6 +308,7 @@ impl Theme {
                 author: "vivivi developers".to_string(),
                 variant: "dark".to_string(),
                 description: "vivivi 独自設計のミニマル・フラットダークテーマ".to_string(),
+                description_en: "Minimal flat dark theme designed for vivivi".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x12, 0x12, 0x14),
@@ -349,6 +356,7 @@ impl Theme {
                 author: "vivivi developers".to_string(),
                 variant: "light".to_string(),
                 description: "目に優しいウォーム系ペーパーホワイト調のライトテーマ".to_string(),
+                description_en: "Warm paper-white light theme easy on the eyes".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0xfa, 0xf8, 0xf5),
@@ -396,6 +404,7 @@ impl Theme {
                 author: "vivivi developers".to_string(),
                 variant: "dark".to_string(),
                 description: "Zed エディタに着想を得たモダンで落ち着いたダークテーマ".to_string(),
+                description_en: "Calm modern dark theme inspired by Zed".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x28, 0x2c, 0x33),
@@ -443,6 +452,7 @@ impl Theme {
                 author: "vivivi developers".to_string(),
                 variant: "light".to_string(),
                 description: "Zed エディタに着想を得たクリーンで高視認なライトテーマ".to_string(),
+                description_en: "Clean high-legibility light theme inspired by Zed".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0xfa, 0xfa, 0xfa),
@@ -492,6 +502,7 @@ impl Theme {
                 author: "Hans Fugal / vivivi port".to_string(),
                 variant: "dark".to_string(),
                 description: "gVim 伝統の砂色・暖色クラシックテーマ".to_string(),
+                description_en: "Classic warm sandy dark theme from gVim".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x33, 0x33, 0x33),
@@ -541,6 +552,7 @@ impl Theme {
                 author: "morhetz / vivivi port".to_string(),
                 variant: "dark".to_string(),
                 description: "暖色レトロ・アースカラーの王道ダークテーマ".to_string(),
+                description_en: "Retro warm earthy dark theme".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x28, 0x28, 0x28),
@@ -590,6 +602,7 @@ impl Theme {
                 author: "Tomas Restrepo / vivivi port".to_string(),
                 variant: "dark".to_string(),
                 description: "高コントラストでビビッドな定番ダークテーマ".to_string(),
+                description_en: "Vivid high-contrast classic dark theme".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x1b, 0x1d, 0x1e),
@@ -639,6 +652,7 @@ impl Theme {
                 author: "Ethan Schoonover / vivivi port".to_string(),
                 variant: "light".to_string(),
                 description: "目に優しいクリーム色背景の定番ライトテーマ".to_string(),
+                description_en: "Classic light theme with soothing cream background".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0xfd, 0xf6, 0xe3),
@@ -688,6 +702,7 @@ impl Theme {
                 author: "Arctic Ice Studio / vivivi port".to_string(),
                 variant: "dark".to_string(),
                 description: "寒色・北欧ブルーグレーの端正なダークテーマ".to_string(),
+                description_en: "Cool arctic blue-grey minimalist dark theme".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x2e, 0x34, 0x40),
@@ -737,6 +752,7 @@ impl Theme {
                 author: "Catppuccin / vivivi port".to_string(),
                 variant: "dark".to_string(),
                 description: "モダンで穏やかなパステル系ダークテーマ".to_string(),
+                description_en: "Soothing modern pastel dark theme".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x1e, 0x1e, 0x2e),
@@ -796,23 +812,51 @@ impl Theme {
         }
     }
 
-    /// UI 表示用のテーマ説明文を返します。
+    /// UI 表示用のテーマ説明文を返します（日本語既定）。
     ///
     /// `meta.description` が空の場合は、同名ビルトインテーマの既定説明または作者情報へフォールバックします。
     pub fn display_description(&self) -> String {
-        let trimmed = self.meta.description.trim();
-        if !trimmed.is_empty() {
-            return trimmed.to_string();
-        }
-        if let Some(builtin) = Self::find_builtin_by_name(&self.meta.name)
-            && !builtin.meta.description.is_empty()
-        {
-            return builtin.meta.description;
-        }
-        if !self.meta.author.trim().is_empty() {
-            format!("カスタムテーマ ({})", self.meta.author.trim())
+        self.display_description_for(true)
+    }
+
+    /// 言語フラグに応じた UI 表示用テーマ説明文を返します。
+    ///
+    /// 英語表示 (`is_ja == false`) では日本語テキストを返さず、英語説明または作者情報へフォールバックします。
+    pub fn display_description_for(&self, is_ja: bool) -> String {
+        if is_ja {
+            let trimmed = self.meta.description.trim();
+            if !trimmed.is_empty() {
+                return trimmed.to_string();
+            }
+            if let Some(builtin) = Self::find_builtin_by_name(&self.meta.name)
+                && !builtin.meta.description.is_empty()
+            {
+                return builtin.meta.description;
+            }
+            if !self.meta.author.trim().is_empty() {
+                format!("カスタムテーマ ({})", self.meta.author.trim())
+            } else {
+                "カスタムテーマ".to_string()
+            }
         } else {
-            "カスタムテーマ".to_string()
+            let trimmed_en = self.meta.description_en.trim();
+            if !trimmed_en.is_empty() {
+                return trimmed_en.to_string();
+            }
+            if let Some(builtin) = Self::find_builtin_by_name(&self.meta.name)
+                && !builtin.meta.description_en.is_empty()
+            {
+                return builtin.meta.description_en;
+            }
+            let trimmed = self.meta.description.trim();
+            if !trimmed.is_empty() && trimmed.is_ascii() {
+                return trimmed.to_string();
+            }
+            if !self.meta.author.trim().is_empty() {
+                format!("Custom theme ({})", self.meta.author.trim())
+            } else {
+                "Custom theme".to_string()
+            }
         }
     }
 
@@ -854,10 +898,13 @@ impl Theme {
             && let Ok(content) = std::fs::read_to_string(&path)
             && let Ok(mut theme) = Self::from_toml(&content)
         {
-            if theme.meta.description.trim().is_empty()
-                && let Some(builtin) = Self::find_builtin_by_name(&clean_name)
-            {
-                theme.meta.description = builtin.meta.description;
+            if let Some(builtin) = Self::find_builtin_by_name(&clean_name) {
+                if theme.meta.description.trim().is_empty() {
+                    theme.meta.description = builtin.meta.description;
+                }
+                if theme.meta.description_en.trim().is_empty() {
+                    theme.meta.description_en = builtin.meta.description_en;
+                }
             }
             return Some(theme);
         }
@@ -981,6 +1028,17 @@ mod tests {
                 "内蔵テーマ '{}' に説明が設定されていること",
                 original.meta.name
             );
+            assert!(
+                !original.meta.description_en.is_empty(),
+                "内蔵テーマ '{}' に英語説明が設定されていること",
+                original.meta.name
+            );
+            let en_desc = original.display_description_for(false);
+            assert!(
+                en_desc.is_ascii(),
+                "内蔵テーマ '{}' の英語説明に非ASCII文字が含まれないこと: {en_desc}",
+                original.meta.name
+            );
             let toml_str = original.to_toml().expect("シリアライズ成功");
             let parsed = Theme::from_toml(&toml_str).expect("デシリアライズ成功");
             assert_eq!(original, parsed);
@@ -998,10 +1056,15 @@ mod tests {
             .join("\n");
         let parsed = Theme::from_toml(&legacy_toml).expect("description省略TOMLのパース成功");
         assert!(parsed.meta.description.is_empty());
+        assert!(parsed.meta.description_en.is_empty());
         assert_eq!(parsed.variant_label(), "Dark");
         assert_eq!(
             parsed.display_description(),
             Theme::builtin_desert().meta.description
+        );
+        assert_eq!(
+            parsed.display_description_for(false),
+            Theme::builtin_desert().meta.description_en
         );
     }
 }

@@ -42,15 +42,26 @@ impl SettingsCategory {
         ]
     }
 
-    /// 日本語表示ラベル
+    /// 日本語表示ラベル（後方互換・`display_name_for(true)` のエイリアス）
     pub fn display_name(&self) -> &'static str {
-        match self {
-            SettingsCategory::General => "1. 一般 (General)",
-            SettingsCategory::Appearance => "2. 表示・外観 (Appearance)",
-            SettingsCategory::Invisibles => "3. 不可視文字 (Invisibles)",
-            SettingsCategory::Editing => "4. 入力・編集 (Editing)",
-            SettingsCategory::Tools => "5. 独自ツール (Tools)",
-            SettingsCategory::Keymap => "6. キーマップ (Keymap)",
+        self.display_name_for(true)
+    }
+
+    /// 言語フラグに応じたカテゴリ表示ラベルを返します（日英単体表示）。
+    pub fn display_name_for(&self, is_ja: bool) -> &'static str {
+        match (is_ja, self) {
+            (true, SettingsCategory::General) => "1. 一般",
+            (true, SettingsCategory::Appearance) => "2. 表示・外観",
+            (true, SettingsCategory::Invisibles) => "3. 不可視文字",
+            (true, SettingsCategory::Editing) => "4. 入力・編集",
+            (true, SettingsCategory::Tools) => "5. 独自ツール",
+            (true, SettingsCategory::Keymap) => "6. キーマップ",
+            (false, SettingsCategory::General) => "1. General",
+            (false, SettingsCategory::Appearance) => "2. Appearance",
+            (false, SettingsCategory::Invisibles) => "3. Invisibles",
+            (false, SettingsCategory::Editing) => "4. Editing",
+            (false, SettingsCategory::Tools) => "5. Tools",
+            (false, SettingsCategory::Keymap) => "6. Keymap",
         }
     }
 
@@ -150,20 +161,36 @@ impl SettingsSubCategory {
         }
     }
 
-    /// 左ペインのインデント項目に表示する日本語ラベルを返します。
+    /// 左ペインのインデント項目に表示する日本語ラベルを返します（後方互換）。
     pub fn display_name(&self) -> &'static str {
-        match self {
-            Self::GeneralBasic => "基本・エンコーディング",
-            Self::GeneralUpdateAndOs => "更新・OS連携",
-            Self::AppearanceTheme => "テーマ・表示オプション",
-            Self::AppearanceGui => "GUI・フォント・アイコン",
-            Self::InvisiblesMain => "不可視文字・空白",
-            Self::EditingMain => "入力・編集・検索",
-            Self::ToolsGeneral => "演出・省電力・Grep",
-            Self::ToolsMigemo => "ローマ字検索 (Migemo)",
-            Self::ToolsAssist => "入力支援・マクロ",
-            Self::KeymapBasic => "プリセット・基本操作",
-            Self::KeymapTools => "検索・ツール・入力支援",
+        self.display_name_for(true)
+    }
+
+    /// 言語フラグに応じたサブカテゴリ表示ラベルを返します。
+    pub fn display_name_for(&self, is_ja: bool) -> &'static str {
+        match (is_ja, self) {
+            (true, Self::GeneralBasic) => "基本・エンコーディング",
+            (true, Self::GeneralUpdateAndOs) => "更新・OS連携",
+            (true, Self::AppearanceTheme) => "テーマ・表示オプション",
+            (true, Self::AppearanceGui) => "GUI・フォント・アイコン",
+            (true, Self::InvisiblesMain) => "不可視文字・空白",
+            (true, Self::EditingMain) => "入力・編集・検索",
+            (true, Self::ToolsGeneral) => "演出・省電力・Grep",
+            (true, Self::ToolsMigemo) => "ローマ字検索 (Migemo)",
+            (true, Self::ToolsAssist) => "入力支援・マクロ",
+            (true, Self::KeymapBasic) => "プリセット・基本操作",
+            (true, Self::KeymapTools) => "検索・ツール・入力支援",
+            (false, Self::GeneralBasic) => "Basic & Encoding",
+            (false, Self::GeneralUpdateAndOs) => "Updates & OS",
+            (false, Self::AppearanceTheme) => "Theme & Display",
+            (false, Self::AppearanceGui) => "GUI, Font & Icons",
+            (false, Self::InvisiblesMain) => "Invisibles & Spaces",
+            (false, Self::EditingMain) => "Editing & Search",
+            (false, Self::ToolsGeneral) => "Effects, Power & Grep",
+            (false, Self::ToolsMigemo) => "Migemo Search",
+            (false, Self::ToolsAssist) => "Input Assist & Macros",
+            (false, Self::KeymapBasic) => "Presets & Basics",
+            (false, Self::KeymapTools) => "Search, Tools & Assist",
         }
     }
 }
@@ -281,6 +308,7 @@ impl ViviviGuiApp {
             });
 
         let mut is_open = self.settings_dialog.is_open;
+        let is_ja = self.settings_is_ja();
         let active_theme_name = self.active_theme.meta.name.clone();
 
         let mut should_cancel = false;
@@ -297,7 +325,13 @@ impl ViviviGuiApp {
             (screen_rect.center().y - dialog_height * 0.5).max(16.0),
         );
 
-        egui::Window::new(format!("設定 (Preferences) - [{active_theme_name}]"))
+        let window_title = if is_ja {
+            format!("設定 - [{active_theme_name}]")
+        } else {
+            format!("Preferences - [{active_theme_name}]")
+        };
+
+        egui::Window::new(window_title)
             .id(egui::Id::unique("vivivi_preferences_modal_v2"))
             .order(egui::Order::Foreground)
             .default_pos(default_pos)
@@ -384,6 +418,7 @@ impl ViviviGuiApp {
     /// 左ペイン: カテゴリ＆サブカテゴリ選択ツリー
     fn render_settings_left_pane(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
+        let is_ja = self.settings_is_ja();
         ui.add_space(4.0);
         egui::ScrollArea::vertical()
             .id_salt("settings_category_list")
@@ -392,7 +427,7 @@ impl ViviviGuiApp {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                 ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), |ui| {
                     for cat in SettingsCategory::all() {
-                        let name = cat.display_name();
+                        let name = cat.display_name_for(is_ja);
                         let is_active = self.settings_dialog.active_category == *cat;
                         let resp = super::panels::ui_icons::ui_icon_selectable(
                             ui,
@@ -412,7 +447,7 @@ impl ViviviGuiApp {
                             for &sub in subs {
                                 let sub_active = self.settings_dialog.active_sub_category == sub;
                                 let prefix = if sub_active { "  ▸ " } else { "  · " };
-                                let label_text = format!("{prefix}{}", sub.display_name());
+                                let label_text = format!("{prefix}{}", sub.display_name_for(is_ja));
                                 let rich = if sub_active {
                                     egui::RichText::new(label_text)
                                         .small()
@@ -465,12 +500,14 @@ impl ViviviGuiApp {
         should_cancel: &mut bool,
     ) {
         let pal = self.palette();
+        let is_ja = self.settings_is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         ui.horizontal(|ui| {
             // [デフォルトに戻す]
             let reset_btn = super::panels::ui_icons::ui_icon_button(
                 ui,
                 super::panels::ui_icons::UiIcon::Refresh,
-                "デフォルトに戻す",
+                tr("デフォルトに戻す", "Reset Defaults"),
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
             if reset_btn.clicked() {
@@ -501,7 +538,7 @@ impl ViviviGuiApp {
                 let save_btn = crate::app::panels::ui_icons::ui_icon_button_colored(
                     ui,
                     crate::app::panels::ui_icons::UiIcon::Save,
-                    "保存して閉じる",
+                    tr("保存して閉じる", "Save & Close"),
                     Some(pal.accent_blue),
                     Some(save_fg),
                 )
@@ -514,19 +551,22 @@ impl ViviviGuiApp {
                 let apply_btn = crate::app::panels::ui_icons::ui_icon_button(
                     ui,
                     crate::app::panels::ui_icons::UiIcon::Zap,
-                    "適用",
+                    tr("適用", "Apply"),
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
                 if apply_btn.clicked() {
                     self.apply_dialog_config(ctx);
-                    self.core.status_message = Some("設定を一時適用しました".to_string());
+                    self.core.status_message = Some(
+                        self.tr("設定を一時適用しました", "Settings applied (preview)")
+                            .to_string(),
+                    );
                 }
 
                 // [キャンセル]
                 let cancel_btn = crate::app::panels::ui_icons::ui_icon_button(
                     ui,
                     crate::app::panels::ui_icons::UiIcon::Close,
-                    "キャンセル",
+                    tr("キャンセル", "Cancel"),
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
                 if cancel_btn.clicked() {
@@ -562,10 +602,18 @@ impl ViviviGuiApp {
         let path = AppConfig::default_config_path();
         match self.core.config.save_to(&path) {
             Ok(()) => {
-                self.core.status_message = Some(format!("設定を保存しました: {}", path.display()));
+                self.core.status_message = Some(if self.is_ja() {
+                    format!("設定を保存しました: {}", path.display())
+                } else {
+                    format!("Settings saved: {}", path.display())
+                });
             }
             Err(e) => {
-                self.core.status_message = Some(format!("設定の保存に失敗しました: {e}"));
+                self.core.status_message = Some(if self.is_ja() {
+                    format!("設定の保存に失敗しました: {e}")
+                } else {
+                    format!("Failed to save settings: {e}")
+                });
             }
         }
         self.settings_dialog.close();
@@ -594,8 +642,11 @@ impl ViviviGuiApp {
                     self.settings_dialog.shell_integration_initial = target;
                 }
                 Err(e) => {
-                    self.core.status_message =
-                        Some(format!("エクスプローラー連携の更新に失敗しました: {e}"));
+                    self.core.status_message = Some(if self.is_ja() {
+                        format!("エクスプローラー連携の更新に失敗しました: {e}")
+                    } else {
+                        format!("Failed to update Explorer integration: {e}")
+                    });
                 }
             }
         }

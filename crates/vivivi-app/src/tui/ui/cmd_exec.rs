@@ -22,11 +22,13 @@ pub fn render_cmd_exec_modal(frame: &mut Frame, app: &App, area: Rect) {
     let border_color = Color::Rgb(122, 162, 247); // Tokyo Night Blue
     let title_color = Color::Rgb(224, 175, 104); // Warm Gold
 
+    let is_ja = app.is_ja();
+    let tr = |ja: &'static str, en: &'static str| crate::i18n::tr(is_ja, ja, en);
     let block = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(border_color))
         .title(Span::styled(
-            " 外部コマンド実行ダイアログ (cmdExecDlg) ",
+            tr(" 外部コマンド実行ダイアログ ", " Run External Command "),
             Style::default()
                 .fg(title_color)
                 .add_modifier(Modifier::BOLD),
@@ -54,11 +56,11 @@ pub fn render_cmd_exec_modal(frame: &mut Frame, app: &App, area: Rect) {
 
     // 1. モード選択
     let mode_names = [
-        "1. 実行のみ (結果確認)",
-        "2. バッファ挿入 (:r!)",
-        "3. 選択行置換 (:[range]!)",
+        tr("1. 実行のみ (結果確認)", "1. Run only"),
+        tr("2. バッファ挿入 (:r!)", "2. Insert (:r!)"),
+        tr("3. 選択行置換 (:[range]!)", "3. Filter (:[range]!)"),
     ];
-    let mut mode_spans = vec![Span::raw("実行モード [Tab]: ")];
+    let mut mode_spans = vec![Span::raw(tr("実行モード [Tab]: ", "Mode [Tab]: "))];
     for (i, name) in mode_names.iter().enumerate() {
         if i == app.cmd_exec_mode {
             mode_spans.push(Span::styled(
@@ -81,7 +83,7 @@ pub fn render_cmd_exec_modal(frame: &mut Frame, app: &App, area: Rect) {
         .borders(Borders::ALL)
         .border_style(Style::default().fg(Color::Rgb(187, 154, 247)))
         .title(Span::styled(
-            " コマンド入力 ",
+            tr(" コマンド入力 ", " Command "),
             Style::default().fg(Color::Cyan),
         ));
     let input_text = format!("> {}█", app.cmd_exec_input);
@@ -95,13 +97,17 @@ pub fn render_cmd_exec_modal(frame: &mut Frame, app: &App, area: Rect) {
         .borders(Borders::ALL)
         .border_style(Style::default().fg(Color::DarkGray))
         .title(Span::styled(
-            " 実行結果 / プレビュー ",
+            tr(" 実行結果 / プレビュー ", " Output / Preview "),
             Style::default().fg(Color::Gray),
         ));
     let preview_text = if let Some(ref out) = app.cmd_exec_output_preview {
         out.clone()
     } else {
-        "(まだ実行されていません - Enter で実行します)".to_string()
+        tr(
+            "(まだ実行されていません - Enter で実行します)",
+            "(Not run yet - press Enter to execute)",
+        )
+        .to_string()
     };
     let preview_p = Paragraph::new(preview_text)
         .block(preview_block)
@@ -117,21 +123,21 @@ pub fn render_cmd_exec_modal(frame: &mut Frame, app: &App, area: Rect) {
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw("実行  "),
+        Span::raw(tr("実行  ", "Run  ")),
         Span::styled(
             "[Tab] ",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw("モード切替  "),
+        Span::raw(tr("モード切替  ", "Mode  ")),
         Span::styled(
             "[Esc] ",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw("閉じる"),
+        Span::raw(tr("閉じる", "Close")),
     ]);
     frame.render_widget(Paragraph::new(help_line), chunks[3]);
 }

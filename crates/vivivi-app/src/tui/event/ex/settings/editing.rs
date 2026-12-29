@@ -4,21 +4,43 @@ use crate::tui::app::App;
 
 /// 編集・エンコーディング・検索関連の `:set` オプションを処理します。
 pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
+    let is_ja = app.is_ja();
     match trimmed {
         // --- 検索ハイライト消去 (:noh, :nohl, :nohlsearch, :set nohls, :set hls) ---
         "noh" | "nohl" | "nohlsearch" => {
             app.clear_search_highlight();
-            app.status_message = Some("検索ハイライトを消去しました (:nohlsearch)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "検索ハイライトを消去しました (:nohlsearch)",
+                    "Search highlight cleared (:nohlsearch)",
+                )
+                .to_string(),
+            );
             true
         }
         "set nohls" | "se nohls" | "set nohlsearch" | "se nohlsearch" => {
             app.clear_search_highlight();
-            app.status_message = Some("検索ハイライト: OFF (:set nohlsearch)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "検索ハイライト: OFF (:set nohlsearch)",
+                    "Search highlight: OFF (:set nohlsearch)",
+                )
+                .to_string(),
+            );
             true
         }
         "set hls" | "se hls" | "set hlsearch" | "se hlsearch" => {
             app.is_search_highlight_visible = true;
-            app.status_message = Some("検索ハイライト: ON (:set hlsearch)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "検索ハイライト: ON (:set hlsearch)",
+                    "Search highlight: ON (:set hlsearch)",
+                )
+                .to_string(),
+            );
             true
         }
         "set hls?" | "se hls?" | "set hlsearch?" | "se hlsearch?" => {
@@ -27,24 +49,30 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "nohlsearch"
             };
-            app.status_message = Some(format!(
-                "{state} (検索ハイライト: {})",
-                if app.is_search_highlight_visible {
-                    "ON"
-                } else {
-                    "OFF"
-                }
-            ));
+            let on_off = if app.is_search_highlight_visible {
+                "ON"
+            } else {
+                "OFF"
+            };
+            app.status_message = Some(if is_ja {
+                format!("{state} (検索ハイライト: {on_off})")
+            } else {
+                format!("{state} (Search highlight: {on_off})")
+            });
             true
         }
 
         // --- 保存時文字コード切替 (:set fenc=<enc>, :se fenc=<enc>, :set fileencoding=<enc>, :set fenc?, :set fenc) ---
         "set fenc?" | "se fenc?" | "set fileencoding?" | "se fileencoding?" | "set fenc"
         | "se fenc" | "set fileencoding" | "se fileencoding" => {
-            app.status_message = Some(format!(
-                "現在のファイルエンコーディング (fenc): {}",
-                app.encoding.name()
-            ));
+            app.status_message = Some(if is_ja {
+                format!(
+                    "現在のファイルエンコーディング (fenc): {}",
+                    app.encoding.name()
+                )
+            } else {
+                format!("fenc={}", app.encoding.name())
+            });
             true
         }
         _ if trimmed.starts_with("set fenc=")
@@ -61,14 +89,21 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
                 .trim();
             if let Some(enc) = vivivi_core::CharEncoding::parse_enc(enc_str) {
                 app.encoding = enc;
-                app.status_message = Some(format!(
-                    "保存エンコーディング (fenc) を設定しました: {}",
-                    enc.name()
-                ));
+                app.status_message = Some(if is_ja {
+                    format!("保存エンコーディング (fenc) を設定しました: {}", enc.name())
+                } else {
+                    format!("Set fenc={}", enc.name())
+                });
             } else {
-                app.status_message = Some(format!(
-                    "不明なエンコーディングです: {enc_str} (使用可能: utf-8, sjis, euc-jp, utf-16le, utf-16be)"
-                ));
+                app.status_message = Some(if is_ja {
+                    format!(
+                        "不明なエンコーディングです: {enc_str} (使用可能: utf-8, sjis, euc-jp, utf-16le, utf-16be)"
+                    )
+                } else {
+                    format!(
+                        "Unknown encoding: {enc_str} (valid: utf-8, sjis, euc-jp, utf-16le, utf-16be)"
+                    )
+                });
             }
             true
         }
@@ -76,7 +111,11 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
         // --- 保存時改行コード切替 (:set ff=<format>, :se ff=<format>, :set fileformat=<format>, :set ff?, :set ff) ---
         "set ff?" | "se ff?" | "set fileformat?" | "se fileformat?" | "set ff" | "se ff"
         | "set fileformat" | "se fileformat" => {
-            app.status_message = Some(format!("現在の改行形式 (ff): {}", app.newline.name()));
+            app.status_message = Some(if is_ja {
+                format!("現在の改行形式 (ff): {}", app.newline.name())
+            } else {
+                format!("ff={}", app.newline.name())
+            });
             true
         }
         _ if trimmed.starts_with("set ff=")
@@ -93,11 +132,17 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
                 .trim();
             if let Some(nl) = vivivi_core::NewlineType::parse_ff(ff_str) {
                 app.newline = nl;
-                app.status_message = Some(format!("改行形式 (ff) を設定しました: {}", nl.name()));
+                app.status_message = Some(if is_ja {
+                    format!("改行形式 (ff) を設定しました: {}", nl.name())
+                } else {
+                    format!("Set ff={}", nl.name())
+                });
             } else {
-                app.status_message = Some(format!(
-                    "不明な改行形式です: {ff_str} (使用可能: unix/lf, dos/crlf, mac/cr)"
-                ));
+                app.status_message = Some(if is_ja {
+                    format!("不明な改行形式です: {ff_str} (使用可能: unix/lf, dos/crlf, mac/cr)")
+                } else {
+                    format!("Unknown fileformat: {ff_str} (valid: unix/lf, dos/crlf, mac/cr)")
+                });
             }
             true
         }
@@ -110,7 +155,11 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
                 vivivi_vi::ClipboardOption::Unnamed => "unnamed",
                 vivivi_vi::ClipboardOption::UnnamedPlus => "unnamedplus",
             };
-            app.status_message = Some(format!("現在のクリップボード設定 (clipboard): {current}"));
+            app.status_message = Some(if is_ja {
+                format!("現在のクリップボード設定 (clipboard): {current}")
+            } else {
+                format!("clipboard={current}")
+            });
             true
         }
         _ if trimmed.starts_with("set clipboard=")
@@ -128,13 +177,21 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
             let opt = vivivi_vi::ClipboardOption::parse(cb_str);
             app.vi.set_clipboard_option(opt);
             let opt_name = match opt {
-                vivivi_vi::ClipboardOption::None => "none (同期無効)",
-                vivivi_vi::ClipboardOption::Unnamed => "unnamed (* レジスタ同期)",
-                vivivi_vi::ClipboardOption::UnnamedPlus => "unnamedplus (+ レジスタ同期)",
+                vivivi_vi::ClipboardOption::None => {
+                    crate::i18n::tr(is_ja, "none (同期無効)", "none")
+                }
+                vivivi_vi::ClipboardOption::Unnamed => {
+                    crate::i18n::tr(is_ja, "unnamed (* レジスタ同期)", "unnamed")
+                }
+                vivivi_vi::ClipboardOption::UnnamedPlus => {
+                    crate::i18n::tr(is_ja, "unnamedplus (+ レジスタ同期)", "unnamedplus")
+                }
             };
-            app.status_message = Some(format!(
-                "クリップボード同期 (clipboard) を設定しました: {opt_name}"
-            ));
+            app.status_message = Some(if is_ja {
+                format!("クリップボード同期 (clipboard) を設定しました: {opt_name}")
+            } else {
+                format!("Set clipboard={opt_name}")
+            });
             true
         }
 
@@ -142,13 +199,27 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
         "trim" | "set trim" | "se trim" | "trim_on_save" | "set trim_on_save"
         | "se trim_on_save" => {
             app.config.editing.trim_on_save = true;
-            app.status_message = Some("保存時行末空白自動削除: ON (:set trim)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "保存時行末空白自動削除: ON (:set trim)",
+                    "Trim on save: ON (:set trim)",
+                )
+                .to_string(),
+            );
             true
         }
         "notrim" | "set notrim" | "se notrim" | "notrim_on_save" | "set notrim_on_save"
         | "se notrim_on_save" => {
             app.config.editing.trim_on_save = false;
-            app.status_message = Some("保存時行末空白自動削除: OFF (:set notrim)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "保存時行末空白自動削除: OFF (:set notrim)",
+                    "Trim on save: OFF (:set notrim)",
+                )
+                .to_string(),
+            );
             true
         }
         "trim?" | "set trim?" | "se trim?" | "trim_on_save?" | "set trim_on_save?"
@@ -158,23 +229,26 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "notrim"
             };
-            app.status_message = Some(format!(
-                "{state} (保存時行末空白自動削除: {})",
-                if app.config.editing.trim_on_save {
-                    "ON"
-                } else {
-                    "OFF"
-                }
-            ));
+            let on_off = if app.config.editing.trim_on_save {
+                "ON"
+            } else {
+                "OFF"
+            };
+            app.status_message = Some(if is_ja {
+                format!("{state} (保存時行末空白自動削除: {on_off})")
+            } else {
+                format!("{state} (Trim on save: {on_off})")
+            });
             true
         }
 
         // --- タブ幅切替 (:set tabstop=<N>, :se tabstop=<N>, :set ts=<N>, :se ts=<N>, :set ts?, :set tabstop?) ---
         "tabstop?" | "set tabstop?" | "se tabstop?" | "ts?" | "set ts?" | "se ts?" => {
-            app.status_message = Some(format!(
-                "tabstop={} (タブ幅: {})",
-                app.tab_width, app.tab_width
-            ));
+            app.status_message = Some(if is_ja {
+                format!("tabstop={} (タブ幅: {})", app.tab_width, app.tab_width)
+            } else {
+                format!("tabstop={}", app.tab_width)
+            });
             true
         }
         _ if trimmed.starts_with("set tabstop=")
@@ -191,12 +265,17 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
                 .trim();
             if let Ok(w) = val.parse::<usize>() {
                 app.tab_width = w.max(1);
-                app.status_message = Some(format!(
-                    "タブ幅 (tabstop) を設定しました: {}",
-                    app.tab_width
-                ));
+                app.status_message = Some(if is_ja {
+                    format!("タブ幅 (tabstop) を設定しました: {}", app.tab_width)
+                } else {
+                    format!("Set tabstop={}", app.tab_width)
+                });
             } else {
-                app.status_message = Some(format!("無効なタブ幅です: {val}"));
+                app.status_message = Some(if is_ja {
+                    format!("無効なタブ幅です: {val}")
+                } else {
+                    format!("Invalid tabstop: {val}")
+                });
             }
             true
         }
@@ -205,15 +284,28 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
         "ic" | "set ic" | "se ic" | "ignorecase" | "set ignorecase" | "se ignorecase" => {
             app.config.editing.ignorecase = true;
             app.vi.ignorecase = true;
-            app.status_message = Some("大文字小文字同一視 (ignorecase): ON (:set ic)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "大文字小文字同一視 (ignorecase): ON (:set ic)",
+                    "ignorecase: ON (:set ic)",
+                )
+                .to_string(),
+            );
             true
         }
         "noic" | "set noic" | "se noic" | "noignorecase" | "set noignorecase"
         | "se noignorecase" => {
             app.config.editing.ignorecase = false;
             app.vi.ignorecase = false;
-            app.status_message =
-                Some("大文字小文字同一視 (ignorecase): OFF (:set noic)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "大文字小文字同一視 (ignorecase): OFF (:set noic)",
+                    "ignorecase: OFF (:set noic)",
+                )
+                .to_string(),
+            );
             true
         }
         "set ic!" | "se ic!" | "set invic" | "se invic" | "set ignorecase!" | "se ignorecase!" => {
@@ -224,7 +316,11 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "OFF"
             };
-            app.status_message = Some(format!("大文字小文字同一視 (ignorecase): {state}"));
+            app.status_message = Some(if is_ja {
+                format!("大文字小文字同一視 (ignorecase): {state}")
+            } else {
+                format!("ignorecase: {state}")
+            });
             true
         }
         "ic?" | "set ic?" | "se ic?" | "ignorecase?" | "set ignorecase?" | "se ignorecase?" => {
@@ -233,14 +329,16 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "noignorecase"
             };
-            app.status_message = Some(format!(
-                "{state} (大文字小文字同一視: {})",
-                if app.config.editing.ignorecase {
-                    "ON"
-                } else {
-                    "OFF"
-                }
-            ));
+            let on_off = if app.config.editing.ignorecase {
+                "ON"
+            } else {
+                "OFF"
+            };
+            app.status_message = Some(if is_ja {
+                format!("{state} (大文字小文字同一視: {on_off})")
+            } else {
+                format!("{state} ({on_off})")
+            });
             true
         }
 
@@ -248,13 +346,27 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
         "sc" | "set sc" | "se sc" | "smartcase" | "set smartcase" | "se smartcase" => {
             app.config.editing.smartcase = true;
             app.vi.smartcase = true;
-            app.status_message = Some("スマートケース (smartcase): ON (:set sc)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "スマートケース (smartcase): ON (:set sc)",
+                    "smartcase: ON (:set sc)",
+                )
+                .to_string(),
+            );
             true
         }
         "nosc" | "set nosc" | "se nosc" | "nosmartcase" | "set nosmartcase" | "se nosmartcase" => {
             app.config.editing.smartcase = false;
             app.vi.smartcase = false;
-            app.status_message = Some("スマートケース (smartcase): OFF (:set nosc)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "スマートケース (smartcase): OFF (:set nosc)",
+                    "smartcase: OFF (:set nosc)",
+                )
+                .to_string(),
+            );
             true
         }
         "set sc!" | "se sc!" | "set invsc" | "se invsc" | "set smartcase!" | "se smartcase!" => {
@@ -265,7 +377,11 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "OFF"
             };
-            app.status_message = Some(format!("スマートケース (smartcase): {state}"));
+            app.status_message = Some(if is_ja {
+                format!("スマートケース (smartcase): {state}")
+            } else {
+                format!("smartcase: {state}")
+            });
             true
         }
         "sc?" | "set sc?" | "se sc?" | "smartcase?" | "set smartcase?" | "se smartcase?" => {
@@ -274,14 +390,16 @@ pub(super) fn handle_editing_set_command(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "nosmartcase"
             };
-            app.status_message = Some(format!(
-                "{state} (スマートケース: {})",
-                if app.config.editing.smartcase {
-                    "ON"
-                } else {
-                    "OFF"
-                }
-            ));
+            let on_off = if app.config.editing.smartcase {
+                "ON"
+            } else {
+                "OFF"
+            };
+            app.status_message = Some(if is_ja {
+                format!("{state} (スマートケース: {on_off})")
+            } else {
+                format!("{state} ({on_off})")
+            });
             true
         }
 

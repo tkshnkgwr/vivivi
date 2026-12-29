@@ -40,6 +40,8 @@ impl ViviviGuiApp {
             hunk.start_line + 1
         );
 
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         egui::Window::new(title)
             .open(&mut open)
             .collapsible(false)
@@ -57,16 +59,28 @@ impl ViviviGuiApp {
             .show(ctx, |ui| {
                 // 操作バー
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("◀ 前のHunk ([c)").clicked() {
+                    if ui
+                        .button(tr("◀ 前のHunk ([c)", "◀ Prev Hunk ([c)"))
+                        .clicked()
+                    {
                         go_prev = true;
                     }
-                    if ui.button("次のHunk (]c) ▶").clicked() {
+                    if ui
+                        .button(tr("次のHunk (]c) ▶", "Next Hunk (]c) ▶"))
+                        .clicked()
+                    {
                         go_next = true;
                     }
                     ui.separator();
                     if ui
-                        .button(egui::RichText::new("↩ Hunk 取消 (Revert)").color(pal.accent_red))
-                        .on_hover_text("この Hunk の変更を HEAD の状態に戻します (:gitrevert)")
+                        .button(
+                            egui::RichText::new(tr("↩ Hunk 取消 (Revert)", "↩ Revert Hunk"))
+                                .color(pal.accent_red),
+                        )
+                        .on_hover_text(tr(
+                            "この Hunk の変更を HEAD の状態に戻します (:gitrevert)",
+                            "Revert this hunk to HEAD (:gitrevert)",
+                        ))
                         .clicked()
                     {
                         do_revert = true;
@@ -74,11 +88,14 @@ impl ViviviGuiApp {
                     if crate::app::panels::ui_icons::ui_icon_button_colored(
                         ui,
                         crate::app::panels::ui_icons::UiIcon::Plus,
-                        "ファイルをステージ (git add)",
+                        tr("ファイルをステージ (git add)", "Stage File (git add)"),
                         None,
                         Some(pal.accent_green),
                     )
-                    .on_hover_text("現在のファイルを git add でステージングします (:gitadd)")
+                    .on_hover_text(tr(
+                        "現在のファイルを git add でステージングします (:gitadd)",
+                        "Stage the current file with git add (:gitadd)",
+                    ))
                     .clicked()
                     {
                         do_stage = true;

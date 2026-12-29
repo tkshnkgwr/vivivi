@@ -68,13 +68,19 @@ impl App {
         let Some(path) = self.file_path.clone() else {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
-                "再読込対象のファイルパスが設定されていません",
+                self.tr(
+                    "再読込対象のファイルパスが設定されていません",
+                    "No file path to reload",
+                ),
             ));
         };
         if self.archive_context.is_some() || self.virtual_title.is_some() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
-                "仮想バッファはディスクから再読込できません",
+                self.tr(
+                    "仮想バッファはディスクから再読込できません",
+                    "Cannot reload virtual buffer from disk",
+                ),
             ));
         }
 
@@ -129,7 +135,13 @@ impl App {
         self.external_change_pending = false;
         self.external_file_deleted = false;
         self.sync_active_tab_state();
-        self.status_message = Some("外部変更を無視して現在の編集を継続します".to_string());
+        self.status_message = Some(
+            self.tr(
+                "外部変更を無視して現在の編集を継続します",
+                "Ignored external change; keeping current buffer",
+            )
+            .to_string(),
+        );
     }
 
     /// アクティブファイルの外部変更を確認し、必要に応じて自動リロードまたは確認要求を行います。
@@ -146,9 +158,11 @@ impl App {
                 self.external_file_deleted = true;
                 self.sync_active_tab_state();
                 let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
-                self.status_message = Some(format!(
-                    "⚠ 外部でファイルが削除されました: {name}（保存すると再作成できます）"
-                ));
+                self.status_message = Some(if self.is_ja() {
+                    format!("⚠ 外部でファイルが削除されました: {name}（保存すると再作成できます）")
+                } else {
+                    format!("File deleted on disk: {name} (save to recreate)")
+                });
                 return ExternalChangeOutcome::DeletedOnDisk;
             }
             return ExternalChangeOutcome::Unchanged;

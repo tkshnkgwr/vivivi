@@ -28,7 +28,11 @@ impl ViviviGuiApp {
 
         if is_single_empty_unmodified {
             if let Err(e) = self.core.open_file(path.clone()) {
-                self.core.status_message = Some(format!("ファイルを開けませんでした: {e}"));
+                self.core.status_message = Some(if self.is_ja() {
+                    format!("ファイルを開けませんでした: {e}")
+                } else {
+                    format!("Failed to open file: {e}")
+                });
                 return;
             }
         } else {
@@ -46,7 +50,11 @@ impl ViviviGuiApp {
         self.navigate_sidebar_dir(dir.clone());
         self.sidebar_open = true;
         self.sidebar_tab = super::SidebarTab::Files;
-        self.core.status_message = Some(format!("フォルダを開きました: {}", dir.display()));
+        self.core.status_message = Some(if self.is_ja() {
+            format!("フォルダを開きました: {}", dir.display())
+        } else {
+            format!("Opened folder: {}", dir.display())
+        });
     }
 
     /// OS ネイティブの「ファイルを開く」ダイアログを表示し、選択されたファイルを開きます。
@@ -190,7 +198,11 @@ impl ViviviGuiApp {
         {
             let count = text.chars().count();
             self.core.set_clipboard_text(&text);
-            self.core.status_message = Some(format!("{count} 文字をコピーしました"));
+            self.core.status_message = Some(if self.is_ja() {
+                format!("{count} 文字をコピーしました")
+            } else {
+                format!("Copied {count} chars")
+            });
             self.core.cursor.anchor = None;
             self.core.vi.set_mode(ViMode::Normal);
             return true;
@@ -209,7 +221,11 @@ impl ViviviGuiApp {
             let count = text.chars().count();
             self.core.set_clipboard_text(&text);
             self.core.delete_selected_text();
-            self.core.status_message = Some(format!("{count} 文字を切り取りました"));
+            self.core.status_message = Some(if self.is_ja() {
+                format!("{count} 文字を切り取りました")
+            } else {
+                format!("Cut {count} chars")
+            });
             return true;
         }
         false
@@ -223,7 +239,8 @@ impl ViviviGuiApp {
             self.core.cursor.anchor = Some(vivivi_core::CursorPosition::new(0, 0));
             self.core.cursor.pos =
                 vivivi_core::CursorPosition::new(total_lines.saturating_sub(1), 0);
-            self.core.status_message = Some("-- 全選択 --".to_string());
+            self.core.status_message =
+                Some(self.tr("-- 全選択 --", "-- ALL SELECTED --").to_string());
         }
     }
 

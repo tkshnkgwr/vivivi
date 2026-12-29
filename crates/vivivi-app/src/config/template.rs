@@ -15,7 +15,7 @@ crash_recovery = true          # 異常終了時の自動スワップ保存
 check_update = true            # 起動時の自動更新確認
 update_check_interval_hours = 24 # 自動更新チェック間隔（時間、0で毎回確認）
 update_prerelease = false      # プレリリース版 (alpha/beta/rc) を更新対象に含めるか
-menu_language = "ja"           # GUIメニュー表示言語 ("ja": 日本語 / "en": English)
+menu_language = "ja"           # UI表示言語 ("ja": 日本語 / "en": English)
 restore_session = true         # 前回ワークスペースのセッション（タブ・分割・カーソル等）を復元
 
 # ==========================================

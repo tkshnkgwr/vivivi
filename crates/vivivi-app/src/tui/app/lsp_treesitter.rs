@@ -86,8 +86,11 @@ impl App {
     pub fn start_lsp(&mut self, custom_cmd: Option<&str>) {
         if self.is_large_file_mode {
             self.status_message = Some(
-                "[LargeFile] 大容量軽量モード中のため LSP 全量同期を抑制しています（:largemode で解除可）"
-                    .to_string(),
+                self.tr(
+                    "[LargeFile] 大容量軽量モード中のため LSP 全量同期を抑制しています（:largemode で解除可）",
+                    "[LargeFile] Full LSP sync is disabled in LargeFile mode (:largemode to toggle)",
+                )
+                .to_string(),
             );
             return;
         }
@@ -97,9 +100,15 @@ impl App {
         } else if let Some(ref path) = self.file_path {
             mgr.start_server_for_path(path)
         } else {
-            Err("ファイルパスが未設定のため、LSPサーバーを特定できません (:lsp start <cmd> で指定してください)".to_string())
+            Err(self
+                .tr(
+                    "ファイルパスが未設定のため、LSPサーバーを特定できません (:lsp start <cmd> で指定してください)",
+                    "No file path set; specify command with :lsp start <cmd>",
+                )
+                .to_string())
         };
 
+        let is_ja = self.is_ja();
         match res {
             Ok(()) => {
                 let name = mgr.server_name().unwrap_or("LSP").to_string();
@@ -116,10 +125,18 @@ impl App {
                 }
                 self.lsp_completions.clear();
                 self.lsp_manager = Some(mgr);
-                self.status_message = Some(format!("LSP サーバー '{name}' を起動しました"));
+                self.status_message = Some(if is_ja {
+                    format!("LSP サーバー '{name}' を起動しました")
+                } else {
+                    format!("Started LSP server '{name}'")
+                });
             }
             Err(e) => {
-                self.status_message = Some(format!("LSP 起動エラー: {e}"));
+                self.status_message = Some(if is_ja {
+                    format!("LSP 起動エラー: {e}")
+                } else {
+                    format!("LSP start error: {e}")
+                });
             }
         }
     }
@@ -131,9 +148,18 @@ impl App {
             self.lsp_doc_version = 0;
             self.lsp_synced_revision = 0;
             self.lsp_completions.clear();
-            self.status_message = Some("LSP サーバーを停止しました".to_string());
+            self.status_message = Some(
+                self.tr("LSP サーバーを停止しました", "LSP server stopped")
+                    .to_string(),
+            );
         } else {
-            self.status_message = Some("LSP サーバーは起動していません".to_string());
+            self.status_message = Some(
+                self.tr(
+                    "LSP サーバーは起動していません",
+                    "LSP server is not running",
+                )
+                .to_string(),
+            );
         }
     }
 
@@ -165,9 +191,18 @@ impl App {
                 self.cursor.pos.line as u32,
                 self.cursor.pos.col as u32,
             );
-            self.status_message = Some("LSP ホバー情報を要求中...".to_string());
+            self.status_message = Some(
+                self.tr("LSP ホバー情報を要求中...", "Requesting LSP hover...")
+                    .to_string(),
+            );
         } else {
-            self.status_message = Some("LSP サーバーが起動していません (:lsp start)".to_string());
+            self.status_message = Some(
+                self.tr(
+                    "LSP サーバーが起動していません (:lsp start)",
+                    "LSP server is not running (:lsp start)",
+                )
+                .to_string(),
+            );
         }
     }
 
@@ -181,9 +216,21 @@ impl App {
                 self.cursor.pos.line as u32,
                 self.cursor.pos.col as u32,
             );
-            self.status_message = Some("LSP 定義ジャンプを要求中...".to_string());
+            self.status_message = Some(
+                self.tr(
+                    "LSP 定義ジャンプを要求中...",
+                    "Requesting LSP definition...",
+                )
+                .to_string(),
+            );
         } else {
-            self.status_message = Some("LSP サーバーが起動していません (:lsp start)".to_string());
+            self.status_message = Some(
+                self.tr(
+                    "LSP サーバーが起動していません (:lsp start)",
+                    "LSP server is not running (:lsp start)",
+                )
+                .to_string(),
+            );
         }
     }
 
@@ -197,9 +244,18 @@ impl App {
                 self.cursor.pos.line as u32,
                 self.cursor.pos.col as u32,
             );
-            self.status_message = Some("LSP 補完候補を要求中...".to_string());
+            self.status_message = Some(
+                self.tr("LSP 補完候補を要求中...", "Requesting LSP completions...")
+                    .to_string(),
+            );
         } else {
-            self.status_message = Some("LSP サーバーが起動していません (:lsp start)".to_string());
+            self.status_message = Some(
+                self.tr(
+                    "LSP サーバーが起動していません (:lsp start)",
+                    "LSP server is not running (:lsp start)",
+                )
+                .to_string(),
+            );
         }
     }
 
@@ -230,10 +286,13 @@ impl App {
                 .iter()
                 .map(|c| c.label.clone())
                 .collect();
-            let mut lines = vec![format!(
-                "=== LSP 補完候補 ({}件) ===",
-                completions_received.len()
-            )];
+            let count = completions_received.len();
+            let header = if self.is_ja() {
+                format!("=== LSP 補完候補 ({count}件) ===")
+            } else {
+                format!("=== LSP Completions ({count}) ===")
+            };
+            let mut lines = vec![header];
             for item in &completions_received {
                 if let Some(ref detail) = item.detail {
                     lines.push(format!("{}  -  {}", item.label, detail));
@@ -245,10 +304,11 @@ impl App {
             self.preview_scroll = 0;
             self.preview_is_print = false;
             self.show_preview = true;
-            self.status_message = Some(format!(
-                "LSP 補完候補を {} 件取得しました",
-                completions_received.len()
-            ));
+            self.status_message = Some(if self.is_ja() {
+                format!("LSP 補完候補を {count} 件取得しました")
+            } else {
+                format!("Received {count} LSP completions")
+            });
         }
 
         if let Some((target_path, target_line, target_col)) = jump_target {
@@ -261,11 +321,13 @@ impl App {
             self.cursor.pos.line = target_line.min(self.buffer.line_count().saturating_sub(1));
             self.cursor.pos.col = target_col;
             self.clamp_cursor();
-            self.status_message = Some(format!(
-                "定義へジャンプしました: 行 {}, 列 {}",
-                target_line + 1,
-                target_col + 1
-            ));
+            let ln = target_line + 1;
+            let col = target_col + 1;
+            self.status_message = Some(if self.is_ja() {
+                format!("定義へジャンプしました: 行 {ln}, 列 {col}")
+            } else {
+                format!("Jumped to definition: Ln {ln}, Col {col}")
+            });
         }
     }
 

@@ -18,9 +18,11 @@ impl ViviviGuiApp {
 
         use crate::mermaid::MermaidZoomMode;
 
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         let mut open = self.mermaid_cache.viewer.open;
         let title = if self.mermaid_cache.viewer.title.is_empty() {
-            "Mermaid 図ビューア".to_string()
+            tr("Mermaid 図ビューア", "Mermaid Diagram Viewer").to_string()
         } else {
             self.mermaid_cache.viewer.title.clone()
         };
@@ -47,7 +49,7 @@ impl ViviviGuiApp {
                         ui,
                         zoom_mode == MermaidZoomMode::Fit,
                         super::super::panels::ui_icons::UiIcon::Search,
-                        "フィット (f)",
+                        tr("フィット (f)", "Fit (f)"),
                     )
                     .clicked()
                     {
@@ -57,7 +59,7 @@ impl ViviviGuiApp {
                         ui,
                         zoom_mode == MermaidZoomMode::Actual,
                         super::super::panels::ui_icons::UiIcon::Maximize,
-                        "原寸 100% (0)",
+                        tr("原寸 100% (0)", "Actual 100% (0)"),
                     )
                     .clicked()
                     {
@@ -72,7 +74,7 @@ impl ViviviGuiApp {
                         zoom_mode = MermaidZoomMode::Custom((cur - 0.25).clamp(0.25, 4.0));
                     }
                     let zoom_label = match zoom_mode {
-                        MermaidZoomMode::Fit => "フィット".to_string(),
+                        MermaidZoomMode::Fit => tr("フィット", "Fit").to_string(),
                         MermaidZoomMode::Actual => "100%".to_string(),
                         MermaidZoomMode::Custom(z) => format!("{}%", (z * 100.0).round() as u32),
                     };
@@ -86,7 +88,7 @@ impl ViviviGuiApp {
                     }
                     ui.add_space(8.0);
                     ui.label(
-                        egui::RichText::new("（Esc / q で閉じる）")
+                        egui::RichText::new(tr("（Esc / q で閉じる）", "(Esc / q to close)"))
                             .small()
                             .color(pal.fg_dimmed),
                     );
@@ -158,6 +160,7 @@ pub(super) fn render_gui_markdown_preview(
     pal: &GuiPalette,
     mermaid_cache: &mut crate::mermaid::MermaidCache,
     max_diagram_width: f32,
+    is_ja: bool,
 ) -> Option<String> {
     use vivivi_app::tui::ui::markdown::{MdBlock, parse_markdown};
 
@@ -210,9 +213,10 @@ pub(super) fn render_gui_markdown_preview(
                         pal,
                         mermaid_cache,
                         max_diagram_width,
+                        is_ja,
                     );
                 } else if lang.eq_ignore_ascii_case("svg") {
-                    render_svg_code_block(ui, lines, pal, mermaid_cache, max_diagram_width);
+                    render_svg_code_block(ui, lines, pal, mermaid_cache, max_diagram_width, is_ja);
                 } else {
                     render_plain_code_block(ui, lang, lines, pal);
                 }
@@ -594,7 +598,9 @@ fn render_mermaid_code_block(
     pal: &GuiPalette,
     mermaid_cache: &mut crate::mermaid::MermaidCache,
     max_diagram_width: f32,
+    is_ja: bool,
 ) {
+    let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
     let code = lines.join("\n");
     let mut show_code = mermaid_cache.is_showing_code(&code);
     let mut open_viewer_requested = false;
@@ -622,11 +628,17 @@ fn render_mermaid_code_block(
                     );
                 });
                 ui.add_space(6.0);
-                if ui.selectable_label(!show_code, "図").clicked() {
+                if ui
+                    .selectable_label(!show_code, tr("図", "Diagram"))
+                    .clicked()
+                {
                     show_code = false;
                     mermaid_cache.set_show_code(&code, false);
                 }
-                if ui.selectable_label(show_code, "コード").clicked() {
+                if ui
+                    .selectable_label(show_code, tr("コード", "Code"))
+                    .clicked()
+                {
                     show_code = true;
                     mermaid_cache.set_show_code(&code, true);
                 }
@@ -634,7 +646,7 @@ fn render_mermaid_code_block(
                     && super::super::panels::ui_icons::ui_icon_button(
                         ui,
                         super::super::panels::ui_icons::UiIcon::Search,
-                        "拡大・原寸",
+                        tr("拡大・原寸", "Zoom"),
                     )
                     .clicked()
                 {
@@ -670,16 +682,21 @@ fn render_mermaid_code_block(
                                     .sense(egui::Sense::click()),
                             )
                             .on_hover_cursor(egui::CursorIcon::PointingHand)
-                            .on_hover_text("クリックで拡大・原寸表示");
+                            .on_hover_text(tr(
+                                "クリックで拡大・原寸表示",
+                                "Click to zoom / view actual size",
+                            ));
                         if img_resp.clicked() {
                             open_viewer_requested = true;
                         }
                         if scale < 0.99 {
+                            let pct = (scale * 100.0).round() as u32;
                             ui.label(
-                                egui::RichText::new(format!(
-                                    "（縮小表示 {}% — クリックで原寸表示）",
-                                    (scale * 100.0).round() as u32
-                                ))
+                                egui::RichText::new(if is_ja {
+                                    format!("（縮小表示 {pct}% — クリックで原寸表示）")
+                                } else {
+                                    format!("(Scaled {pct}% — click for actual size)")
+                                })
                                 .small()
                                 .color(pal.fg_dimmed),
                             );
@@ -712,7 +729,12 @@ fn render_mermaid_code_block(
         });
 
     if open_viewer_requested {
-        mermaid_cache.open_viewer(format!("Mermaid 図 #{}", block_idx + 1), code);
+        let title = if is_ja {
+            format!("Mermaid 図 #{}", block_idx + 1)
+        } else {
+            format!("Mermaid Diagram #{}", block_idx + 1)
+        };
+        mermaid_cache.open_viewer(title, code);
     }
 }
 
@@ -723,7 +745,9 @@ fn render_svg_code_block(
     pal: &GuiPalette,
     mermaid_cache: &mut crate::mermaid::MermaidCache,
     max_diagram_width: f32,
+    is_ja: bool,
 ) {
+    let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
     let code = lines.join("\n");
     let mut show_code = mermaid_cache.is_showing_code(&code);
 
@@ -750,11 +774,14 @@ fn render_svg_code_block(
                     );
                 });
                 ui.add_space(6.0);
-                if ui.selectable_label(!show_code, "図").clicked() {
+                if ui.selectable_label(!show_code, tr("図", "Image")).clicked() {
                     show_code = false;
                     mermaid_cache.set_show_code(&code, false);
                 }
-                if ui.selectable_label(show_code, "コード").clicked() {
+                if ui
+                    .selectable_label(show_code, tr("コード", "Code"))
+                    .clicked()
+                {
                     show_code = true;
                     mermaid_cache.set_show_code(&code, true);
                 }

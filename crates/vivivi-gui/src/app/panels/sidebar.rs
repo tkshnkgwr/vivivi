@@ -226,23 +226,30 @@ pub(super) fn git_row_style(
 fn attach_file_context_menu(
     row_resp: &egui::Response,
     path: &std::path::Path,
+    is_ja: bool,
     file_to_open: &mut Option<PathBuf>,
     file_to_open_in_new_tab: &mut Option<PathBuf>,
     file_to_stage: &mut Option<PathBuf>,
     can_stage: bool,
 ) {
+    let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
     row_resp.context_menu(|ui| {
         if super::ui_icons::ui_icon_button(
             ui,
             super::ui_icons::UiIcon::ExternalLink,
-            "新しいタブで開く",
+            tr("新しいタブで開く", "Open in New Tab"),
         )
         .clicked()
         {
             *file_to_open_in_new_tab = Some(path.to_path_buf());
             ui.close();
         }
-        if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::FileText, "開く").clicked()
+        if super::ui_icons::ui_icon_button(
+            ui,
+            super::ui_icons::UiIcon::FileText,
+            tr("開く", "Open"),
+        )
+        .clicked()
         {
             *file_to_open = Some(path.to_path_buf());
             ui.close();
@@ -252,7 +259,7 @@ fn attach_file_context_menu(
             if super::ui_icons::ui_icon_button(
                 ui,
                 super::ui_icons::UiIcon::Plus,
-                "Git ステージング (git add)",
+                tr("Git ステージング (git add)", "Stage File (git add)"),
             )
             .clicked()
             {
@@ -267,13 +274,15 @@ fn attach_file_context_menu(
 fn attach_folder_context_menu(
     row_resp: &egui::Response,
     path: &std::path::Path,
+    is_ja: bool,
     dir_to_navigate: &mut Option<PathBuf>,
 ) {
+    let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
     row_resp.context_menu(|ui| {
         if super::ui_icons::ui_icon_button(
             ui,
             super::ui_icons::UiIcon::Folder,
-            "フォルダを開く（ルートに設定）",
+            tr("フォルダを開く（ルートに設定）", "Open Folder as Root"),
         )
         .clicked()
         {
@@ -318,17 +327,13 @@ impl ViviviGuiApp {
                         ui,
                         self.sidebar_tab == SidebarTab::Files,
                         super::ui_icons::UiIcon::Folder,
-                        "Files",
+                        self.tr("ファイル", "Files"),
                     )
                     .clicked()
                     {
                         self.sidebar_tab = SidebarTab::Files;
                     }
-                    let search_tab_label = if self.is_menu_japanese() {
-                        "検索"
-                    } else {
-                        "Search"
-                    };
+                    let search_tab_label = self.tr("検索", "Search");
                     if super::ui_icons::ui_icon_selectable(
                         ui,
                         self.sidebar_tab == SidebarTab::Search,
@@ -343,7 +348,7 @@ impl ViviviGuiApp {
                         ui,
                         self.sidebar_tab == SidebarTab::Outline,
                         super::ui_icons::UiIcon::Outline,
-                        "Outline",
+                        self.tr("アウトライン", "Outline"),
                     )
                     .clicked()
                     {
@@ -400,7 +405,10 @@ impl ViviviGuiApp {
                         ui.allocate_exact_size(egui::Vec2::splat(18.0), egui::Sense::click());
                     let btn = resp
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text("ファイル一覧を更新 (裏での追加・削除を反映)");
+                        .on_hover_text(self.tr(
+                            "ファイル一覧を更新 (裏での追加・削除を反映)",
+                            "Refresh file list",
+                        ));
                     if ui.is_rect_visible(icon_rect) {
                         let color = if btn.hovered() {
                             pal.fg_text
@@ -423,7 +431,7 @@ impl ViviviGuiApp {
                     ui.allocate_exact_size(egui::Vec2::splat(18.0), egui::Sense::click());
                 let collapse_btn = collapse_resp
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text("全て折りたたむ");
+                    .on_hover_text(self.tr("全て折りたたむ", "Collapse all"));
                 if ui.is_rect_visible(collapse_rect) {
                     let color = if collapse_btn.hovered() {
                         pal.fg_text
@@ -452,6 +460,8 @@ impl ViviviGuiApp {
 
     /// 非同期ツリー走査のステータス（読込中・タイムアウト・エラー）を描画します。
     fn render_files_scan_status(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         match &self.async_tree.status {
             crate::app::async_tree::ScanStatus::Scanning { .. }
                 if !self.async_tree.is_silent_refreshing() =>
@@ -459,7 +469,7 @@ impl ViviviGuiApp {
                 ui.horizontal(|ui| {
                     ui.spinner();
                     ui.label(
-                        egui::RichText::new("読み込み中...")
+                        egui::RichText::new(tr("読み込み中...", "Loading..."))
                             .color(pal.accent_blue)
                             .size(11.0),
                     );
@@ -477,18 +487,25 @@ impl ViviviGuiApp {
                         pal.accent_yellow,
                     );
                     ui.label(
-                        egui::RichText::new("読込タイムアウト (2.0s)")
+                        egui::RichText::new(tr("読込タイムアウト (2.0s)", "Scan timed out (2.0s)"))
                             .color(pal.accent_yellow)
                             .size(11.0),
                     );
                 });
                 ui.label(
-                    egui::RichText::new("クラウド/SMB共有が遅延しています")
-                        .color(pal.fg_dimmed)
-                        .size(10.0),
+                    egui::RichText::new(tr(
+                        "クラウド/SMB共有が遅延しています",
+                        "Cloud or SMB share is responding slowly",
+                    ))
+                    .color(pal.fg_dimmed)
+                    .size(10.0),
                 );
-                if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Sync, "再試行")
-                    .clicked()
+                if super::ui_icons::ui_icon_button(
+                    ui,
+                    super::ui_icons::UiIcon::Sync,
+                    tr("再試行", "Retry"),
+                )
+                .clicked()
                 {
                     self.async_tree.request_scan(self.current_dir.clone());
                 }
@@ -505,8 +522,12 @@ impl ViviviGuiApp {
                     );
                     ui.label(egui::RichText::new(err).color(pal.accent_red).size(11.0));
                 });
-                if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Sync, "再試行")
-                    .clicked()
+                if super::ui_icons::ui_icon_button(
+                    ui,
+                    super::ui_icons::UiIcon::Sync,
+                    tr("再試行", "Retry"),
+                )
+                .clicked()
                 {
                     self.async_tree.request_scan(self.current_dir.clone());
                 }
@@ -525,6 +546,7 @@ impl ViviviGuiApp {
         in_git_repo: bool,
         actions: &mut FilesTabActions,
     ) {
+        let is_ja = self.is_ja();
         let icon_theme = self.core.config.appearance.gui.icon_theme;
         let show_file_count = self.core.config.appearance.gui.show_tree_file_count;
         for row in visible_rows {
@@ -560,7 +582,11 @@ impl ViviviGuiApp {
                 )
             };
             let label = if row.is_loading {
-                format!("{} (読込中...)", row.name)
+                if is_ja {
+                    format!("{} (読込中...)", row.name)
+                } else {
+                    format!("{} (loading...)", row.name)
+                }
             } else {
                 row.name
             };
@@ -606,13 +632,19 @@ impl ViviviGuiApp {
                 attach_file_context_menu(
                     &row_resp,
                     &row.path,
+                    is_ja,
                     &mut actions.file_to_open,
                     &mut actions.file_to_open_in_new_tab,
                     &mut actions.file_to_stage,
                     in_git_repo,
                 );
             } else {
-                attach_folder_context_menu(&row_resp, &row.path, &mut actions.dir_to_navigate);
+                attach_folder_context_menu(
+                    &row_resp,
+                    &row.path,
+                    is_ja,
+                    &mut actions.dir_to_navigate,
+                );
             }
 
             if row_resp.clicked() {
@@ -633,6 +665,7 @@ impl ViviviGuiApp {
         in_git_repo: bool,
         actions: &mut FilesTabActions,
     ) {
+        let is_ja = self.is_ja();
         let icon_theme = self.core.config.appearance.gui.icon_theme;
         for path in &self.cached_files {
             let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("?");
@@ -679,13 +712,14 @@ impl ViviviGuiApp {
                 attach_file_context_menu(
                     &row_resp,
                     path,
+                    is_ja,
                     &mut actions.file_to_open,
                     &mut actions.file_to_open_in_new_tab,
                     &mut actions.file_to_stage,
                     in_git_repo,
                 );
             } else {
-                attach_folder_context_menu(&row_resp, path, &mut actions.dir_to_navigate);
+                attach_folder_context_menu(&row_resp, path, is_ja, &mut actions.dir_to_navigate);
             }
 
             if row_resp.clicked() {
@@ -782,7 +816,11 @@ impl ViviviGuiApp {
             if self.core.buffer.is_modified() {
                 self.core.new_tab(Some(target_path));
             } else if let Err(e) = self.core.open_file(target_path) {
-                self.core.status_message = Some(format!("ファイル読込エラー: {e}"));
+                self.core.status_message = Some(if self.is_ja() {
+                    format!("ファイル読込エラー: {e}")
+                } else {
+                    format!("Failed to open file: {e}")
+                });
             }
         }
     }

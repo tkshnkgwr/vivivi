@@ -22,15 +22,30 @@ pub(super) fn handle_display_set_command(app: &mut App, trimmed: &str) -> bool {
 
 /// 基本表示フラグ（`number`, `ro`/`readonly`, `ruler`, `wrap`, `relativenumber`）を処理します。
 fn handle_basic_display_flags(app: &mut App, trimmed: &str) -> bool {
+    let is_ja = app.is_ja();
     match trimmed {
         // --- 行番号表示切替 (:set number / :set nonumber / :set nu / :set nonu / :se nu / :se nonu) ---
         "number" | "set number" | "se number" | "nu" | "set nu" | "se nu" => {
             app.show_line_numbers = true;
-            app.status_message = Some("行番号表示: ON (:set number)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "行番号表示: ON (:set number)",
+                    "Line numbers: ON (:set number)",
+                )
+                .to_string(),
+            );
         }
         "nonumber" | "set nonumber" | "se nonumber" | "nonu" | "set nonu" | "se nonu" => {
             app.show_line_numbers = false;
-            app.status_message = Some("行番号表示: OFF (:set nonumber)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "行番号表示: OFF (:set nonumber)",
+                    "Line numbers: OFF (:set nonumber)",
+                )
+                .to_string(),
+            );
         }
         "number?" | "set number?" | "se number?" | "nu?" | "set nu?" | "se nu?" => {
             let state = if app.show_line_numbers {
@@ -38,30 +53,54 @@ fn handle_basic_display_flags(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "nonumber"
             };
-            app.status_message = Some(format!(
-                "{state} (行番号表示: {})",
-                if app.show_line_numbers { "ON" } else { "OFF" }
-            ));
+            let on_off = if app.show_line_numbers { "ON" } else { "OFF" };
+            app.status_message = Some(if is_ja {
+                format!("{state} (行番号表示: {on_off})")
+            } else {
+                format!("{state} (Line numbers: {on_off})")
+            });
         }
 
         // --- 読み込み専用モード切替 (:set ro / :set noro / :set readonly / :set noreadonly) ---
         "ro" | "set ro" | "se ro" | "readonly" | "set readonly" | "se readonly" => {
             app.set_read_only(true);
-            app.status_message =
-                Some("🔒 読み込み専用モード: ON (:set ro / 解除は :set noro)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "🔒 読み込み専用モード: ON (:set ro / 解除は :set noro)",
+                    "Read-only mode: ON (:set ro / :set noro to unlock)",
+                )
+                .to_string(),
+            );
         }
         "noro" | "set noro" | "se noro" | "noreadonly" | "set noreadonly" | "se noreadonly" => {
             app.set_read_only(false);
-            app.status_message =
-                Some("読み込み専用モード: OFF（編集可能になりました）".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "読み込み専用モード: OFF（編集可能になりました）",
+                    "Read-only mode: OFF (editable)",
+                )
+                .to_string(),
+            );
         }
         "ro!" | "set ro!" | "se ro!" | "readonly!" | "set readonly!" | "se readonly!" => {
             let next = !app.is_read_only;
             app.set_read_only(next);
             app.status_message = Some(if next {
-                "🔒 読み込み専用モード: ON (:set ro)".to_string()
+                crate::i18n::tr(
+                    is_ja,
+                    "🔒 読み込み専用モード: ON (:set ro)",
+                    "Read-only mode: ON (:set ro)",
+                )
+                .to_string()
             } else {
-                "読み込み専用モード: OFF（編集可能）".to_string()
+                crate::i18n::tr(
+                    is_ja,
+                    "読み込み専用モード: OFF（編集可能）",
+                    "Read-only mode: OFF (editable)",
+                )
+                .to_string()
             });
         }
         "ro?" | "set ro?" | "se ro?" | "readonly?" | "set readonly?" | "se readonly?" => {
@@ -70,62 +109,105 @@ fn handle_basic_display_flags(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "noreadonly"
             };
-            app.status_message = Some(format!(
-                "{state} (読み込み専用モード: {})",
-                if app.is_read_only { "ON" } else { "OFF" }
-            ));
+            let on_off = if app.is_read_only { "ON" } else { "OFF" };
+            app.status_message = Some(if is_ja {
+                format!("{state} (読み込み専用モード: {on_off})")
+            } else {
+                format!("{state} (Read-only: {on_off})")
+            });
         }
 
         // --- 桁ルーラー表示切替 (:set ruler / :set noruler / :se ru / :se noru) ---
         "ruler" | "set ruler" | "se ruler" | "ru" | "set ru" | "se ru" => {
             app.show_ruler = true;
             app.config.appearance.ruler = true;
-            app.status_message = Some("桁ルーラー表示: ON (:set ruler)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "桁ルーラー表示: ON (:set ruler)",
+                    "Ruler: ON (:set ruler)",
+                )
+                .to_string(),
+            );
         }
         "noruler" | "set noruler" | "se noruler" | "noru" | "set noru" | "se noru" => {
             app.show_ruler = false;
             app.config.appearance.ruler = false;
-            app.status_message = Some("桁ルーラー表示: OFF (:set noruler)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "桁ルーラー表示: OFF (:set noruler)",
+                    "Ruler: OFF (:set noruler)",
+                )
+                .to_string(),
+            );
         }
         "ruler!" | "set ruler!" | "se ruler!" | "ru!" | "set ru!" | "se ru!" => {
             app.show_ruler = !app.show_ruler;
             app.config.appearance.ruler = app.show_ruler;
-            app.status_message = Some(format!(
-                "桁ルーラー表示: {}",
-                if app.show_ruler { "ON" } else { "OFF" }
-            ));
+            let on_off = if app.show_ruler { "ON" } else { "OFF" };
+            app.status_message = Some(if is_ja {
+                format!("桁ルーラー表示: {on_off}")
+            } else {
+                format!("Ruler: {on_off}")
+            });
         }
         "ruler?" | "set ruler?" | "se ruler?" | "ru?" | "set ru?" | "se ru?" => {
             let state = if app.show_ruler { "ruler" } else { "noruler" };
-            app.status_message = Some(format!(
-                "{state} (桁ルーラー表示: {})",
-                if app.show_ruler { "ON" } else { "OFF" }
-            ));
+            let on_off = if app.show_ruler { "ON" } else { "OFF" };
+            app.status_message = Some(if is_ja {
+                format!("{state} (桁ルーラー表示: {on_off})")
+            } else {
+                format!("{state} (Ruler: {on_off})")
+            });
         }
 
         // --- テキスト折り返し切替 (:set wrap / :set nowrap / :se wrap / :se nowrap) ---
         "wrap" | "set wrap" | "se wrap" => {
             app.wrap = true;
             app.scroll.1 = 0;
-            app.status_message = Some("テキスト折り返し: ON (:set wrap)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "テキスト折り返し: ON (:set wrap)",
+                    "Wrap: ON (:set wrap)",
+                )
+                .to_string(),
+            );
         }
         "nowrap" | "set nowrap" | "se nowrap" => {
             app.wrap = false;
-            app.status_message = Some("テキスト折り返し: OFF (:set nowrap)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "テキスト折り返し: OFF (:set nowrap)",
+                    "Wrap: OFF (:set nowrap)",
+                )
+                .to_string(),
+            );
         }
         "wrap?" | "set wrap?" | "se wrap?" => {
             let state = if app.wrap { "wrap" } else { "nowrap" };
-            app.status_message = Some(format!(
-                "{state} (テキスト折り返し: {})",
-                if app.wrap { "ON" } else { "OFF" }
-            ));
+            let on_off = if app.wrap { "ON" } else { "OFF" };
+            app.status_message = Some(if is_ja {
+                format!("{state} (テキスト折り返し: {on_off})")
+            } else {
+                format!("{state} (Wrap: {on_off})")
+            });
         }
 
         // --- 相対行番号表示切替 (:set relativenumber / :set norelativenumber / :set rnu / :set nornu / :se rnu / :se nornu) ---
         "relativenumber" | "set relativenumber" | "se relativenumber" | "rnu" | "set rnu"
         | "se rnu" => {
             app.relative_number = true;
-            app.status_message = Some("相対行番号表示: ON (:set relativenumber)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "相対行番号表示: ON (:set relativenumber)",
+                    "Relative numbers: ON (:set relativenumber)",
+                )
+                .to_string(),
+            );
         }
         "norelativenumber"
         | "set norelativenumber"
@@ -134,7 +216,14 @@ fn handle_basic_display_flags(app: &mut App, trimmed: &str) -> bool {
         | "set nornu"
         | "se nornu" => {
             app.relative_number = false;
-            app.status_message = Some("相対行番号表示: OFF (:set norelativenumber)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "相対行番号表示: OFF (:set norelativenumber)",
+                    "Relative numbers: OFF (:set norelativenumber)",
+                )
+                .to_string(),
+            );
         }
         "relativenumber?"
         | "set relativenumber?"
@@ -147,10 +236,12 @@ fn handle_basic_display_flags(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "norelativenumber"
             };
-            app.status_message = Some(format!(
-                "{state} (相対行番号表示: {})",
-                if app.relative_number { "ON" } else { "OFF" }
-            ));
+            let on_off = if app.relative_number { "ON" } else { "OFF" };
+            app.status_message = Some(if is_ja {
+                format!("{state} (相対行番号表示: {on_off})")
+            } else {
+                format!("{state} (Relative numbers: {on_off})")
+            });
         }
 
         _ => return false,
@@ -160,16 +251,25 @@ fn handle_basic_display_flags(app: &mut App, trimmed: &str) -> bool {
 
 /// 不可視文字表示・記号設定および変更行ガター強調（`list`, `listchars`/`lcs`, `gutter`）を処理します。
 fn handle_invisibles_and_gutter(app: &mut App, trimmed: &str) -> bool {
+    let is_ja = app.is_ja();
     match trimmed {
         // --- 不可視文字可視化 (:set list / :set nolist / :se list / :se nolist / :list / :nolist / :set list?) ---
         "list" | "set list" | "se list" => {
             app.list_chars_config.enabled = true;
-            app.status_message =
-                Some("不可視文字表示 (全角スペース□ / タブ▸--- / 改行$): ON".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "不可視文字表示 (全角スペース□ / タブ▸--- / 改行$): ON",
+                    "Invisible chars: ON (:set list)",
+                )
+                .to_string(),
+            );
         }
         "nolist" | "set nolist" | "se nolist" => {
             app.list_chars_config.enabled = false;
-            app.status_message = Some("不可視文字表示: OFF".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(is_ja, "不可視文字表示: OFF", "Invisible chars: OFF").to_string(),
+            );
         }
         "list?" | "set list?" | "se list?" => {
             let state = if app.list_chars_config.enabled {
@@ -177,14 +277,16 @@ fn handle_invisibles_and_gutter(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "nolist"
             };
-            app.status_message = Some(format!(
-                "{state} (不可視文字表示: {})",
-                if app.list_chars_config.enabled {
-                    "ON"
-                } else {
-                    "OFF"
-                }
-            ));
+            let on_off = if app.list_chars_config.enabled {
+                "ON"
+            } else {
+                "OFF"
+            };
+            app.status_message = Some(if is_ja {
+                format!("{state} (不可視文字表示: {on_off})")
+            } else {
+                format!("{state} (Invisible chars: {on_off})")
+            });
         }
 
         // --- 不可視文字記号設定 (:set listchars=... / :set lcs=... / :set listchars? / :set lcs?) ---
@@ -239,18 +341,35 @@ fn handle_invisibles_and_gutter(app: &mut App, trimmed: &str) -> bool {
                     }
                 }
             }
-            app.status_message = Some(format!("不可視文字記号 (listchars) を設定しました: {val}"));
+            app.status_message = Some(if is_ja {
+                format!("不可視文字記号 (listchars) を設定しました: {val}")
+            } else {
+                format!("Set listchars: {val}")
+            });
         }
 
         // --- 変更行ガター強調 (:set gutter / :set nogutter / :se gutter / :se nogutter / :gutter / :nogutter / :set gutter?) ---
         "gutter" | "set gutter" | "se gutter" => {
             app.change_tracker.enabled = true;
-            app.status_message =
-                Some("変更行ガター強調表示 (黄:未保存, 緑:保存済): ON".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "変更行ガター強調表示 (黄:未保存, 緑:保存済): ON",
+                    "Change gutter markers: ON",
+                )
+                .to_string(),
+            );
         }
         "nogutter" | "set nogutter" | "se nogutter" => {
             app.change_tracker.enabled = false;
-            app.status_message = Some("変更行ガター強調表示: OFF".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "変更行ガター強調表示: OFF",
+                    "Change gutter markers: OFF",
+                )
+                .to_string(),
+            );
         }
         "gutter?" | "set gutter?" | "se gutter?" => {
             let state = if app.change_tracker.enabled {
@@ -258,14 +377,16 @@ fn handle_invisibles_and_gutter(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "nogutter"
             };
-            app.status_message = Some(format!(
-                "{state} (変更行ガター強調: {})",
-                if app.change_tracker.enabled {
-                    "ON"
-                } else {
-                    "OFF"
-                }
-            ));
+            let on_off = if app.change_tracker.enabled {
+                "ON"
+            } else {
+                "OFF"
+            };
+            app.status_message = Some(if is_ja {
+                format!("{state} (変更行ガター強調: {on_off})")
+            } else {
+                format!("{state} (Gutter markers: {on_off})")
+            });
         }
 
         _ => return false,
@@ -275,6 +396,7 @@ fn handle_invisibles_and_gutter(app: &mut App, trimmed: &str) -> bool {
 
 /// GUI 外観オプション（`minimap`, `particles`, `bg`/`background`, `cursor_shape`, `cursor_radius`）を処理します。
 fn handle_gui_appearance_options(app: &mut App, trimmed: &str) -> bool {
+    let is_ja = app.is_ja();
     match trimmed {
         // --- ミニマップ表示切替 (:set minimap / :set nominimap / :set minimap? / :se minimap / :minimap) ---
         "minimap" | "set minimap!" | "se minimap!" | "set invminimap" | "se invminimap" => {
@@ -284,15 +406,33 @@ fn handle_gui_appearance_options(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "OFF"
             };
-            app.status_message = Some(format!("ミニマップ表示: {state}"));
+            app.status_message = Some(if is_ja {
+                format!("ミニマップ表示: {state}")
+            } else {
+                format!("Minimap: {state}")
+            });
         }
         "set minimap" | "se minimap" => {
             app.config.appearance.gui.show_minimap = true;
-            app.status_message = Some("ミニマップ表示: ON (:set minimap)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "ミニマップ表示: ON (:set minimap)",
+                    "Minimap: ON (:set minimap)",
+                )
+                .to_string(),
+            );
         }
         "nominimap" | "set nominimap" | "se nominimap" => {
             app.config.appearance.gui.show_minimap = false;
-            app.status_message = Some("ミニマップ表示: OFF (:set nominimap)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "ミニマップ表示: OFF (:set nominimap)",
+                    "Minimap: OFF (:set nominimap)",
+                )
+                .to_string(),
+            );
         }
         "minimap?" | "set minimap?" | "se minimap?" => {
             let state = if app.config.appearance.gui.show_minimap {
@@ -300,26 +440,40 @@ fn handle_gui_appearance_options(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "nominimap"
             };
-            app.status_message = Some(format!(
-                "{state} (ミニマップ表示: {})",
-                if app.config.appearance.gui.show_minimap {
-                    "ON"
-                } else {
-                    "OFF"
-                }
-            ));
+            let on_off = if app.config.appearance.gui.show_minimap {
+                "ON"
+            } else {
+                "OFF"
+            };
+            app.status_message = Some(if is_ja {
+                format!("{state} (ミニマップ表示: {on_off})")
+            } else {
+                format!("{state} (Minimap: {on_off})")
+            });
         }
 
         // --- 文字削除重力落下アニメーション切替 (:set particles / :set noparticles / :set particles?) ---
         "particles" | "set particles" | "se particles" => {
             app.config.appearance.gui.enable_gravity_drop = true;
-            app.status_message =
-                Some("文字削除重力落下アニメーション: ON (:set particles)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "文字削除重力落下アニメーション: ON (:set particles)",
+                    "Delete particles: ON (:set particles)",
+                )
+                .to_string(),
+            );
         }
         "noparticles" | "set noparticles" | "se noparticles" => {
             app.config.appearance.gui.enable_gravity_drop = false;
-            app.status_message =
-                Some("文字削除重力落下アニメーション: OFF (:set noparticles)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "文字削除重力落下アニメーション: OFF (:set noparticles)",
+                    "Delete particles: OFF (:set noparticles)",
+                )
+                .to_string(),
+            );
         }
         "particles?" | "set particles?" | "se particles?" => {
             let state = if app.config.appearance.gui.enable_gravity_drop {
@@ -327,14 +481,16 @@ fn handle_gui_appearance_options(app: &mut App, trimmed: &str) -> bool {
             } else {
                 "noparticles"
             };
-            app.status_message = Some(format!(
-                "{state} (重力落下アニメーション: {})",
-                if app.config.appearance.gui.enable_gravity_drop {
-                    "ON"
-                } else {
-                    "OFF"
-                }
-            ));
+            let on_off = if app.config.appearance.gui.enable_gravity_drop {
+                "ON"
+            } else {
+                "OFF"
+            };
+            app.status_message = Some(if is_ja {
+                format!("{state} (重力落下アニメーション: {on_off})")
+            } else {
+                format!("{state} (Delete particles: {on_off})")
+            });
         }
 
         // --- 背景明暗切替 (:set bg=dark / :set bg=light / :set background=dark / :set bg?) ---
@@ -349,12 +505,26 @@ fn handle_gui_appearance_options(app: &mut App, trimmed: &str) -> bool {
         "set bg=dark" | "se bg=dark" | "set background=dark" | "se background=dark" => {
             app.config.appearance.theme = "tokyo-night".to_string();
             app.active_theme = crate::theme::Theme::load_by_name("tokyo-night");
-            app.status_message = Some("背景明暗を設定しました: dark (tokyo-night)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "背景明暗を設定しました: dark (tokyo-night)",
+                    "Background: dark (tokyo-night)",
+                )
+                .to_string(),
+            );
         }
         "set bg=light" | "se bg=light" | "set background=light" | "se background=light" => {
             app.config.appearance.theme = "vivivi-light".to_string();
             app.active_theme = crate::theme::Theme::load_by_name("vivivi-light");
-            app.status_message = Some("背景明暗を設定しました: light (vivivi-light)".to_string());
+            app.status_message = Some(
+                crate::i18n::tr(
+                    is_ja,
+                    "背景明暗を設定しました: light (vivivi-light)",
+                    "Background: light (vivivi-light)",
+                )
+                .to_string(),
+            );
         }
 
         // --- カーソル形状・角丸設定 (:set cursor_shape=<auto|block|beam|underline> / :set guicursor=... / :set cursor_radius=<px>) ---
@@ -363,7 +533,7 @@ fn handle_gui_appearance_options(app: &mut App, trimmed: &str) -> bool {
             app.status_message = Some(format!(
                 "cursor_shape={} ({}) / cursor_radius={:.1}px",
                 app.config.appearance.gui.cursor_shape.as_str(),
-                app.config.appearance.gui.cursor_shape.label(),
+                app.config.appearance.gui.cursor_shape.label_for(is_ja),
                 app.config.appearance.gui.cursor_corner_radius,
             ));
         }
@@ -377,22 +547,41 @@ fn handle_gui_appearance_options(app: &mut App, trimmed: &str) -> bool {
             let val = trimmed.split_once('=').map(|(_, v)| v.trim()).unwrap_or("");
             if let Some(shape) = crate::config::CursorShape::parse(val) {
                 app.config.appearance.gui.cursor_shape = shape;
-                app.status_message = Some(format!(
-                    "カーソル形状を設定しました: {} ({})",
-                    shape.as_str(),
-                    shape.label()
-                ));
+                app.status_message = Some(if is_ja {
+                    format!(
+                        "カーソル形状を設定しました: {} ({})",
+                        shape.as_str(),
+                        shape.label_for(true)
+                    )
+                } else {
+                    format!(
+                        "Cursor shape: {} ({})",
+                        shape.as_str(),
+                        shape.label_for(false)
+                    )
+                });
             } else {
-                app.status_message = Some(format!(
-                    "未対応のカーソル形状です: {val} (指定可能: auto, block, beam, underline)"
-                ));
+                app.status_message = Some(if is_ja {
+                    format!(
+                        "未対応のカーソル形状です: {val} (指定可能: auto, block, beam, underline)"
+                    )
+                } else {
+                    format!("Unknown cursor shape: {val} (valid: auto, block, beam, underline)")
+                });
             }
         }
         "cursor_radius?" | "set cursor_radius?" | "se cursor_radius?" => {
-            app.status_message = Some(format!(
-                "cursor_radius={:.1}px (0.0 で直角)",
-                app.config.appearance.gui.cursor_corner_radius
-            ));
+            app.status_message = Some(if is_ja {
+                format!(
+                    "cursor_radius={:.1}px (0.0 で直角)",
+                    app.config.appearance.gui.cursor_corner_radius
+                )
+            } else {
+                format!(
+                    "cursor_radius={:.1}px (0.0 = sharp)",
+                    app.config.appearance.gui.cursor_corner_radius
+                )
+            });
         }
         _ if trimmed.starts_with("set cursor_radius=")
             || trimmed.starts_with("se cursor_radius=") =>
@@ -401,14 +590,23 @@ fn handle_gui_appearance_options(app: &mut App, trimmed: &str) -> bool {
             if let Ok(radius) = val.parse::<f32>() {
                 let clamped = radius.clamp(0.0, 8.0);
                 app.config.appearance.gui.cursor_corner_radius = clamped;
-                app.status_message = Some(format!(
-                    "カーソル角丸を設定しました: {clamped:.1}px{}",
-                    if clamped == 0.0 { " (直角)" } else { "" }
-                ));
+                app.status_message = Some(if is_ja {
+                    format!(
+                        "カーソル角丸を設定しました: {clamped:.1}px{}",
+                        if clamped == 0.0 { " (直角)" } else { "" }
+                    )
+                } else {
+                    format!(
+                        "Cursor radius: {clamped:.1}px{}",
+                        if clamped == 0.0 { " (sharp)" } else { "" }
+                    )
+                });
             } else {
-                app.status_message = Some(format!(
-                    "無効なカーソル角丸値です: {val} (0.0〜8.0 の数値を指定)"
-                ));
+                app.status_message = Some(if is_ja {
+                    format!("無効なカーソル角丸値です: {val} (0.0〜8.0 の数値を指定)")
+                } else {
+                    format!("Invalid cursor radius: {val} (expected 0.0-8.0)")
+                });
             }
         }
 
@@ -471,12 +669,14 @@ fn handle_set_all(app: &mut App) {
 
 /// 言語構文・ファイルタイプ切替（`:set ft=<lang>` / `:set filetype=<lang>` / `ft?`）を処理します。
 fn handle_filetype_set(app: &mut App, trimmed: &str) -> bool {
+    let is_ja = app.is_ja();
     match trimmed {
         "set ft?" | "se ft?" | "set filetype?" | "se filetype?" | "ft?" => {
-            app.status_message = Some(format!(
-                "現在のファイルタイプ (filetype): {:?}",
-                app.syntax_lang
-            ));
+            app.status_message = Some(if is_ja {
+                format!("現在のファイルタイプ (filetype): {:?}", app.syntax_lang)
+            } else {
+                format!("filetype={:?}", app.syntax_lang)
+            });
         }
         _ if trimmed.starts_with("set ft=")
             || trimmed.starts_with("se ft=")
@@ -518,10 +718,11 @@ fn handle_filetype_set(app: &mut App, trimmed: &str) -> bool {
             };
             app.reinit_treesitter();
             app.refresh_outline();
-            app.status_message = Some(format!(
-                "ファイルタイプを設定しました: {:?}",
-                app.syntax_lang
-            ));
+            app.status_message = Some(if is_ja {
+                format!("ファイルタイプを設定しました: {:?}", app.syntax_lang)
+            } else {
+                format!("Set filetype: {:?}", app.syntax_lang)
+            });
         }
         _ => return false,
     }

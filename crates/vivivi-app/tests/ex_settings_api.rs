@@ -265,3 +265,198 @@ fn test_ex_version_and_cursor_settings() {
     app.execute_ex("set cursor_radius=0");
     assert_eq!(app.config.appearance.gui.cursor_corner_radius, 0.0);
 }
+
+fn contains_japanese_char(s: &str) -> bool {
+    s.chars().any(|c| {
+        matches!(
+            c,
+            '\u{3040}'..='\u{309F}'
+                | '\u{30A0}'..='\u{30FF}'
+                | '\u{4E00}'..='\u{9FFF}'
+                | '\u{3001}'..='\u{303F}' // \u{3000} は不可視文字設定の既定値
+                | '\u{FF01}'..='\u{FF60}'
+        )
+    })
+}
+
+fn buffer_text(terminal: &ratatui::Terminal<ratatui::backend::TestBackend>) -> String {
+    let buf = terminal.backend().buffer();
+    let mut out = String::new();
+    for y in 0..buf.area.height {
+        let mut x = 0;
+        while x < buf.area.width {
+            let sym = buf[(x, y)].symbol();
+            out.push_str(sym);
+            let w = unicode_width::UnicodeWidthStr::width(sym).max(1) as u16;
+            x += w;
+        }
+        out.push('\n');
+    }
+    out
+}
+
+#[test]
+fn test_english_mode_ex_commands_and_error_detection() {
+    let mut app = App::new("hello", None, Default::default(), Default::default());
+    app.config.general.menu_language = "en".to_string();
+    assert!(!app.is_ja());
+
+    let commands = [
+        "colo",
+        "colo desert",
+        "colo nonexistent_theme_xyz",
+        "set nu",
+        "set nonu",
+        "set wrap",
+        "set nowrap",
+        "set ts=2",
+        "set ro",
+        "set noro",
+        "set rnu",
+        "set nornu",
+        "set ruler",
+        "set noruler",
+        "set list",
+        "set nolist",
+        "set gutter",
+        "set nogutter",
+        "set minimap",
+        "set nominimap",
+        "set ic",
+        "set noic",
+        "set sc",
+        "set nosc",
+        "set trim",
+        "set notrim",
+        "set fenc=utf-8",
+        "set ff=unix",
+        "set cb=unnamed",
+        "set cursor_shape=beam",
+        "set cursor_radius=1.5",
+        "set ft=rs",
+    ];
+    for cmd in commands {
+        app.execute_ex(cmd);
+        let msg = app.status_message.as_deref().unwrap_or("");
+        assert!(
+            !contains_japanese_char(msg),
+            "英語モードの :{cmd} 応答に日本語が含まれています: {msg:?}"
+        );
+    }
+
+    // is_error_status_message の英語正常 / エラー判定
+    assert!(!vivivi_app::is_error_status_message(
+        "Opened [UTF-8/LF]: Some(\"C:\\\\Error\\\\note.txt\")"
+    ));
+    assert!(!vivivi_app::is_error_status_message(
+        "Saved \"C:\\\\Unsaved\\\\note.txt\" [UTF-8/LF]"
+    ));
+    assert!(!vivivi_app::is_error_status_message(
+        "Wrote \"note.txt\" [UTF-8/LF]"
+    ));
+    assert!(vivivi_app::is_error_status_message(
+        "Error: failed to open file"
+    ));
+    assert!(vivivi_app::is_error_status_message("Failed to save config"));
+    assert!(vivivi_app::is_error_status_message(
+        "E37: Unsaved changes (:w to save or :q! to override)"
+    ));
+}
+
+#[test]
+fn test_tui_english_ui_and_settings_language_toggle() {
+    use ratatui::{Terminal, backend::TestBackend};
+    use vivivi_app::{KeyCode, KeyEvent, KeyModifiers};
+
+    let mut app = App::new("hello\nworld", None, Default::default(), Default::default());
+    app.config.general.menu_language = "en".to_string();
+
+    // 1. 全 6 カテゴリの TUI 設定モーダル描画に日本語が一切含まれないこと
+    let backend = TestBackend::new(110, 30);
+    let mut terminal = Terminal::new(backend).unwrap();
+    for cat in 0..6 {
+        app.tui_settings_category = cat;
+        app.tui_settings_item = 0;
+        let items = vivivi_app::tui::ui::settings::get_category_items(&app, cat);
+        for (label, val, desc) in &items {
+            assert!(
+                !contains_japanese_char(label)
+                    && !contains_japanese_char(val)
+                    && !contains_japanese_char(desc),
+                "TUI 設定カテゴリ {cat} に日本語が含まれています: ({label:?}, {val:?}, {desc:?})"
+            );
+        }
+        terminal
+            .draw(|frame| {
+                let area = frame.area();
+                vivivi_app::tui::ui::settings::render_settings_modal(frame, &app, area);
+            })
+            .unwrap();
+        let text = buffer_text(&terminal);
+        assert!(
+            !contains_japanese_char(&text),
+            "TUI 設定モーダル描画（カテゴリ {cat}）に日本語が含まれています:\n{text}"
+        );
+    }
+
+    // 2. TUI Filer およびステータスバーの英語描画に日本語が含まれないこと
+    let tmp_dir = std::env::temp_dir();
+    app.open_filer(Some(&tmp_dir));
+    app.status_message = None;
+    terminal
+        .draw(|frame| {
+            let area = frame.area();
+            vivivi_app::tui::ui::filer::render_filer(frame, &mut app, area);
+        })
+        .unwrap();
+    let filer_text = buffer_text(&terminal);
+    assert!(
+        !contains_japanese_char(&filer_text),
+        "TUI Filer 英語描画に日本語が含まれています:\n{filer_text}"
+    );
+    app.close_filer();
+
+    terminal
+        .draw(|frame| {
+            let area = frame.area();
+            vivivi_app::tui::ui::status::render_status_bar(frame, &app, area);
+        })
+        .unwrap();
+    let status_text = buffer_text(&terminal);
+    assert!(
+        !contains_japanese_char(&status_text),
+        "TUI ステータスバー英語描画に日本語が含まれています:\n{status_text}"
+    );
+
+    // 3. 日本語モードでは TUI 設定カテゴリに英語括弧併記がないこと
+    app.config.general.menu_language = "ja".to_string();
+    app.tui_settings_category = 0;
+    terminal
+        .draw(|frame| {
+            let area = frame.area();
+            vivivi_app::tui::ui::settings::render_settings_modal(frame, &app, area);
+        })
+        .unwrap();
+    let ja_settings_text = buffer_text(&terminal);
+    assert!(!ja_settings_text.contains("(General)"));
+    assert!(!ja_settings_text.contains("(Appearance)"));
+    assert!(ja_settings_text.contains("一般"));
+
+    // 4. TUI 設定モーダルのカテゴリ 0 / 項目 5 で Space を押すと ja ⇔ en が切り替わること
+    app.open_preferences_dialog();
+    app.tui_settings_category = 0;
+    app.tui_settings_item = 5;
+    app.tui_settings_in_items = true;
+    vivivi_app::handle_key_event(
+        &mut app,
+        KeyEvent::new(KeyCode::Char(' '), KeyModifiers::NONE),
+    );
+    assert_eq!(app.config.general.menu_language, "en");
+    assert!(!app.is_ja());
+    vivivi_app::handle_key_event(
+        &mut app,
+        KeyEvent::new(KeyCode::Char(' '), KeyModifiers::NONE),
+    );
+    assert_eq!(app.config.general.menu_language, "ja");
+    assert!(app.is_ja());
+}

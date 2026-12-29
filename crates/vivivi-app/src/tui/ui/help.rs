@@ -61,13 +61,23 @@ pub fn render_help_view(frame: &mut Frame, app: &App, area: Rect) {
         "Raw MD"
     };
 
-    let title = format!(
-        " {} [{mode_badge}] ({}% - {}/{}行) [m:表示切替, j/k:スクロール, q/Esc:閉じる] ",
-        app.help_title,
-        scroll_pct,
-        scroll_offset + 1,
-        total_lines
-    );
+    let title = if app.is_ja() {
+        format!(
+            " {} [{mode_badge}] ({}% - {}/{}行) [m:表示切替, j/k:スクロール, q/Esc:閉じる] ",
+            app.help_title,
+            scroll_pct,
+            scroll_offset + 1,
+            total_lines
+        )
+    } else {
+        format!(
+            " {} [{mode_badge}] ({}% - {}/{}L) [m:toggle, j/k:scroll, q/Esc:close] ",
+            app.help_title,
+            scroll_pct,
+            scroll_offset + 1,
+            total_lines
+        )
+    };
 
     let block = Block::default()
         .borders(Borders::ALL)

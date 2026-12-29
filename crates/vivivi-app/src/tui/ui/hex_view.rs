@@ -20,9 +20,10 @@ pub fn render_hex_view(frame: &mut Frame, app: &App, area: Rect) {
         None => return,
     };
 
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(" バイナリモード (Hex Editor) [終了: :hex または :text] ");
+    let block = Block::default().borders(Borders::ALL).title(app.tr(
+        " バイナリモード (Hex Editor) [終了: :hex または :text] ",
+        " Binary Mode (Hex Editor) [Exit: :hex or :text] ",
+    ));
     let inner_area = block.inner(area);
     frame.render_widget(block, area);
 

@@ -28,12 +28,14 @@ impl ViviviGuiApp {
                 .default_pos(help_pos)
                 .default_size([help_width, help_height])
                 .show(ctx, |ui| {
+                    let is_ja = self.is_ja();
+                    let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
                     ui.horizontal(|ui| {
                         if crate::app::panels::ui_icons::ui_icon_selectable(
                             ui,
                             self.core.help_markdown_preview,
                             crate::app::panels::ui_icons::UiIcon::Eye,
-                            "プレビュー",
+                            tr("プレビュー", "Preview"),
                         )
                         .clicked()
                         {
@@ -45,7 +47,7 @@ impl ViviviGuiApp {
                             ui,
                             !self.core.help_markdown_preview,
                             crate::app::panels::ui_icons::UiIcon::FileText,
-                            "生Markdown",
+                            tr("生Markdown", "Raw Markdown"),
                         )
                         .clicked()
                         {
@@ -57,9 +59,12 @@ impl ViviviGuiApp {
                         if crate::app::panels::ui_icons::ui_icon_button(
                             ui,
                             crate::app::panels::ui_icons::UiIcon::FileText,
-                            "目次",
+                            tr("目次", "Index"),
                         )
-                        .on_hover_text("ヘルプ目次 (index.md) を表示")
+                        .on_hover_text(tr(
+                            "ヘルプ目次 (index.md) を表示",
+                            "Show help index (index.md)",
+                        ))
                         .clicked()
                         {
                             self.core.open_help(None);
@@ -67,9 +72,12 @@ impl ViviviGuiApp {
                         }
                         ui.add_space(8.0);
                         ui.label(
-                            egui::RichText::new("（m キーでも表示切替）")
-                                .small()
-                                .color(pal.fg_dimmed),
+                            egui::RichText::new(tr(
+                                "（m キーでも表示切替）",
+                                "(Press m to toggle view)",
+                            ))
+                            .small()
+                            .color(pal.fg_dimmed),
                         );
                     });
                     ui.separator();
@@ -97,6 +105,7 @@ impl ViviviGuiApp {
                                     pal,
                                     &mut self.mermaid_cache,
                                     (avail_w - 28.0).max(240.0),
+                                    is_ja,
                                 );
                         } else {
                             let joined = self.core.help_lines.join("\n");
@@ -167,30 +176,40 @@ impl ViviviGuiApp {
                 .default_pos(preview_pos)
                 .default_size([preview_width, preview_height])
                 .show(ctx, |ui| {
+                    let is_ja = self.is_ja();
+                    let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
                     ui.horizontal_wrapped(|ui| {
                         if crate::app::panels::ui_icons::ui_icon_button(
                             ui,
                             crate::app::panels::ui_icons::UiIcon::Printer,
-                            "印刷 (OSダイアログ)",
+                            tr("印刷 (OSダイアログ)", "Print (OS Dialog)"),
                         )
                         .clicked()
                             && let Err(e) = self.core.open_os_print_dialog()
                         {
-                            self.core.status_message = Some(format!("印刷起動エラー: {e}"));
+                            self.core.status_message = Some(if is_ja {
+                                format!("印刷起動エラー: {e}")
+                            } else {
+                                format!("Print error: {e}")
+                            });
                         }
                         if crate::app::panels::ui_icons::ui_icon_button(
                             ui,
                             crate::app::panels::ui_icons::UiIcon::FileText,
-                            "PDF出力 (p)",
+                            tr("PDF出力 (p)", "Export PDF (p)"),
                         )
                         .clicked()
                             && let Err(e) = self.core.export_pdf(None)
                         {
-                            self.core.status_message = Some(format!("PDF出力エラー: {e}"));
+                            self.core.status_message = Some(if is_ja {
+                                format!("PDF出力エラー: {e}")
+                            } else {
+                                format!("PDF export error: {e}")
+                            });
                         }
                         if self.core.preview_is_print {
                             ui.separator();
-                            ui.label("横幅:");
+                            ui.label(tr("横幅:", "Width:"));
                             if ui.small_button("-10").clicked() {
                                 self.core.adjust_preview_columns(-10);
                             }
@@ -202,7 +221,7 @@ impl ViviviGuiApp {
                                             ..=vivivi_app::App::PREVIEW_MAX_COLUMNS,
                                     )
                                     .speed(1.0)
-                                    .suffix(" 桁"),
+                                    .suffix(tr(" 桁", " cols")),
                             );
                             if drag.changed() {
                                 self.core.set_preview_columns(cols);
@@ -231,7 +250,7 @@ impl ViviviGuiApp {
                         let mut changed = false;
                         let mut layout_changed = false;
                         ui.horizontal_wrapped(|ui| {
-                            ui.label("用紙:");
+                            ui.label(tr("用紙:", "Paper:"));
                             for ps in [PaperSize::A4, PaperSize::B5, PaperSize::Letter] {
                                 if ui
                                     .selectable_label(
@@ -247,10 +266,18 @@ impl ViviviGuiApp {
                             }
                             ui.separator();
                             for ori in [PaperOrientation::Portrait, PaperOrientation::Landscape] {
+                                let ori_label = if is_ja {
+                                    ori.label()
+                                } else {
+                                    match ori {
+                                        PaperOrientation::Portrait => "Portrait",
+                                        PaperOrientation::Landscape => "Landscape",
+                                    }
+                                };
                                 if ui
                                     .selectable_label(
                                         self.core.print_options.orientation == ori,
-                                        ori.label(),
+                                        ori_label,
                                     )
                                     .clicked()
                                 {
@@ -260,12 +287,21 @@ impl ViviviGuiApp {
                                 }
                             }
                             ui.separator();
-                            ui.label("余白:");
+                            ui.label(tr("余白:", "Margin:"));
                             for m in [PrintMargin::Narrow, PrintMargin::Normal, PrintMargin::Wide] {
+                                let m_label = if is_ja {
+                                    m.label()
+                                } else {
+                                    match m {
+                                        PrintMargin::Narrow => "Narrow",
+                                        PrintMargin::Normal => "Normal",
+                                        PrintMargin::Wide => "Wide",
+                                    }
+                                };
                                 if ui
                                     .selectable_label(
                                         self.core.print_options.margin == m,
-                                        m.label(),
+                                        m_label,
                                     )
                                     .clicked()
                                 {
@@ -277,26 +313,35 @@ impl ViviviGuiApp {
                         });
                         ui.horizontal_wrapped(|ui| {
                             if ui
-                                .checkbox(&mut self.core.print_options.show_header, "ヘッダー")
+                                .checkbox(
+                                    &mut self.core.print_options.show_header,
+                                    tr("ヘッダー", "Header"),
+                                )
                                 .changed()
                             {
                                 changed = true;
                             }
                             if ui
-                                .checkbox(&mut self.core.print_options.show_footer, "フッター")
+                                .checkbox(
+                                    &mut self.core.print_options.show_footer,
+                                    tr("フッター", "Footer"),
+                                )
                                 .changed()
                             {
                                 changed = true;
                             }
                             if ui
-                                .checkbox(&mut self.core.print_options.show_line_numbers, "行番号")
+                                .checkbox(
+                                    &mut self.core.print_options.show_line_numbers,
+                                    tr("行番号", "Line numbers"),
+                                )
                                 .changed()
                             {
                                 changed = true;
                             }
                             ui.checkbox(
                                 &mut self.core.print_options.color_syntax,
-                                "カラー構文ハイライト",
+                                tr("カラー構文ハイライト", "Syntax colors"),
                             );
                         });
                         if layout_changed {
@@ -308,9 +353,15 @@ impl ViviviGuiApp {
                     }
                     ui.label(
                         egui::RichText::new(if self.core.preview_is_print {
-                            "（p: PDF保存 / -,+: 横幅変更 / j,k: スクロール / d,u: 半画面 / g,G: 先頭・末尾 / q,Esc: 閉じる）"
+                            tr(
+                                "（p: PDF保存 / -,+: 横幅変更 / j,k: スクロール / d,u: 半画面 / g,G: 先頭・末尾 / q,Esc: 閉じる）",
+                                "(p: Save PDF / -,+: Width / j,k: Scroll / d,u: Half page / g,G: Top/Bottom / q,Esc: Close)",
+                            )
                         } else {
-                            "（p: PDF保存 / j,k: スクロール / d,u: 半画面 / g,G: 先頭・末尾 / q,Esc: 閉じる）"
+                            tr(
+                                "（p: PDF保存 / j,k: スクロール / d,u: 半画面 / g,G: 先頭・末尾 / q,Esc: 閉じる）",
+                                "(p: Save PDF / j,k: Scroll / d,u: Half page / g,G: Top/Bottom / q,Esc: Close)",
+                            )
                         })
                         .small()
                         .color(pal.fg_dimmed),

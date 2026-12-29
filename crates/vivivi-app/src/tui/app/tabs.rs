@@ -114,7 +114,12 @@ impl App {
         self.tabs.push(tab);
         let new_idx = self.tabs.len() - 1;
         self.load_tab_state(new_idx);
-        self.status_message = Some(format!("タブ {} を開きました", self.active_tab + 1));
+        let tab_no = self.active_tab + 1;
+        self.status_message = Some(if self.is_ja() {
+            format!("タブ {tab_no} を開きました")
+        } else {
+            format!("Opened tab {tab_no}")
+        });
     }
 
     /// 次のタブに切り替えます (`gt`)。
@@ -125,7 +130,13 @@ impl App {
         self.sync_active_tab_state();
         let next_idx = (self.active_tab + 1) % self.tabs.len();
         self.load_tab_state(next_idx);
-        self.status_message = Some(format!("タブ {}/{}", self.active_tab + 1, self.tabs.len()));
+        let tab_no = self.active_tab + 1;
+        let total = self.tabs.len();
+        self.status_message = Some(if self.is_ja() {
+            format!("タブ {tab_no}/{total}")
+        } else {
+            format!("Tab {tab_no}/{total}")
+        });
     }
 
     /// 前のタブに切り替えます (`gT`)。
@@ -140,7 +151,13 @@ impl App {
             self.active_tab - 1
         };
         self.load_tab_state(prev_idx);
-        self.status_message = Some(format!("タブ {}/{}", self.active_tab + 1, self.tabs.len()));
+        let tab_no = self.active_tab + 1;
+        let total = self.tabs.len();
+        self.status_message = Some(if self.is_ja() {
+            format!("タブ {tab_no}/{total}")
+        } else {
+            format!("Tab {tab_no}/{total}")
+        });
     }
 
     /// 指定番号のタブに切り替えます (`[count]gt`)。1-based index。
@@ -150,7 +167,13 @@ impl App {
         }
         self.sync_active_tab_state();
         self.load_tab_state(tab_number - 1);
-        self.status_message = Some(format!("タブ {}/{}", self.active_tab + 1, self.tabs.len()));
+        let tab_no = self.active_tab + 1;
+        let total = self.tabs.len();
+        self.status_message = Some(if self.is_ja() {
+            format!("タブ {tab_no}/{total}")
+        } else {
+            format!("Tab {tab_no}/{total}")
+        });
     }
 
     /// 現在のタブを閉じます (`:tabclose`)。
@@ -163,10 +186,16 @@ impl App {
     /// 現在のタブを閉じます（強制オプション指定可能）。
     pub fn close_tab_forced(&mut self, force: bool) -> Result<(), &'static str> {
         if self.tabs.len() <= 1 {
-            return Err("最後のタブは閉じられません (:q で終了してください)");
+            return Err(self.tr(
+                "最後のタブは閉じられません (:q で終了してください)",
+                "Cannot close the last tab (use :q to quit)",
+            ));
         }
         if !force && self.buffer.is_modified() {
-            return Err("E37: 前回の変更が保存されていません (! を追加して強制終了)");
+            return Err(self.tr(
+                "E37: 前回の変更が保存されていません (! を追加して強制終了)",
+                "E37: No write since last change (add ! to override)",
+            ));
         }
 
         self.tabs.remove(self.active_tab);
@@ -176,11 +205,13 @@ impl App {
             self.active_tab
         };
         self.load_tab_state(new_idx);
-        self.status_message = Some(format!(
-            "タブを閉じました (現在: {}/{})",
-            self.active_tab + 1,
-            self.tabs.len()
-        ));
+        let tab_no = self.active_tab + 1;
+        let total = self.tabs.len();
+        self.status_message = Some(if self.is_ja() {
+            format!("タブを閉じました (現在: {tab_no}/{total})")
+        } else {
+            format!("Closed tab ({tab_no}/{total})")
+        });
         Ok(())
     }
 
@@ -201,9 +232,10 @@ impl App {
         if !force {
             for (i, tab) in self.tabs.iter().enumerate() {
                 if i != self.active_tab && tab.buffer.is_modified() {
-                    return Err(
+                    return Err(self.tr(
                         "E37: 他のタブに未保存の変更があります (! を追加して :tabonly! で強制実行)",
-                    );
+                        "E37: Other tabs have unsaved changes (use :tabonly! to override)",
+                    ));
                 }
             }
         }
@@ -211,7 +243,10 @@ impl App {
         let current = self.tabs.remove(self.active_tab);
         self.tabs = vec![current];
         self.active_tab = 0;
-        self.status_message = Some("他のタブをすべて閉じました".to_string());
+        self.status_message = Some(
+            self.tr("他のタブをすべて閉じました", "Closed all other tabs")
+                .to_string(),
+        );
         Ok(())
     }
 }

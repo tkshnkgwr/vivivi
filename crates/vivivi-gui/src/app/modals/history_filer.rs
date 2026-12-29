@@ -14,7 +14,9 @@ impl ViviviGuiApp {
         }
         let mut open = self.core.show_clipboard_hist;
         let mut paste_idx: Option<usize> = None;
-        egui::Window::new("Clipboard History (F6)")
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
+        egui::Window::new(tr("クリップボード履歴 (F6)", "Clipboard History (F6)"))
             .open(&mut open)
             .default_size([480.0, 320.0])
             .show(ctx, |ui| {
@@ -28,22 +30,28 @@ impl ViviviGuiApp {
                     .map(|rc| rc.content.preview_text(60))
                     .collect();
                 if items.is_empty() {
-                    ui.label(egui::RichText::new("(履歴はありません)").color(pal.fg_dimmed));
+                    ui.label(
+                        egui::RichText::new(tr("(履歴はありません)", "(No history)"))
+                            .color(pal.fg_dimmed),
+                    );
                 } else {
                     ui.horizontal(|ui| {
                         if crate::app::panels::ui_icons::ui_icon_button(
                             ui,
                             crate::app::panels::ui_icons::UiIcon::Clipboard,
-                            "貼り付け (Enter)",
+                            tr("貼り付け (Enter)", "Paste (Enter)"),
                         )
                         .clicked()
                         {
                             paste_idx = Some(self.core.selected_cb_idx);
                         }
                         ui.label(
-                            egui::RichText::new("（ダブルクリックまたは Enter で貼付 / j,k:選択 / F6,q,Esc:閉じる）")
-                                .small()
-                                .color(pal.fg_dimmed),
+                            egui::RichText::new(tr(
+                                "（ダブルクリックまたは Enter で貼付 / j,k:選択 / F6,q,Esc:閉じる）",
+                                "(Double-click or Enter to paste / j,k:select / F6,q,Esc:close)",
+                            ))
+                            .small()
+                            .color(pal.fg_dimmed),
                         );
                     });
                     ui.separator();
@@ -93,74 +101,92 @@ impl ViviviGuiApp {
         }
         let mut open = self.core.show_recent_modal;
         let mut file_to_open: Option<PathBuf> = None;
-        egui::Window::new("Recent & Favorite Files (F7)")
-            .open(&mut open)
-            .default_size([520.0, 360.0])
-            .show(ctx, |ui| {
-                let mut all_entries = Vec::new();
-                for fav in &self.core.recent_manager.favorite_files {
-                    all_entries.push((true, fav.clone()));
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
+        egui::Window::new(tr(
+            "最近使ったファイル・お気に入り (F7)",
+            "Recent & Favorite Files (F7)",
+        ))
+        .open(&mut open)
+        .default_size([520.0, 360.0])
+        .show(ctx, |ui| {
+            let mut all_entries = Vec::new();
+            for fav in &self.core.recent_manager.favorite_files {
+                all_entries.push((true, fav.clone()));
+            }
+            for rec in &self.core.recent_manager.recent_files {
+                if !self.core.recent_manager.favorite_files.contains(rec) {
+                    all_entries.push((false, rec.clone()));
                 }
-                for rec in &self.core.recent_manager.recent_files {
-                    if !self.core.recent_manager.favorite_files.contains(rec) {
-                        all_entries.push((false, rec.clone()));
-                    }
-                }
+            }
 
-                if all_entries.is_empty() {
-                    ui.label(egui::RichText::new("(履歴はありません)").color(pal.fg_dimmed));
-                } else {
-                    ui.label(
-                        egui::RichText::new(
-                            "（クリック/Enter:開く / f:お気に入り / d,Del:削除 / F7,q,Esc:閉じる）",
-                        )
-                        .small()
+            if all_entries.is_empty() {
+                ui.label(
+                    egui::RichText::new(tr("(履歴はありません)", "(No history)"))
                         .color(pal.fg_dimmed),
-                    );
-                    ui.separator();
-                    let sel_state_id = egui::Id::unique("vivivi_recent_last_sel");
-                    let cur_sel = Some(self.core.selected_recent_idx);
-                    let prev_sel = ctx.data_mut(|d| {
-                        let prev = d.get_temp::<Option<usize>>(sel_state_id).flatten();
-                        d.insert_temp(sel_state_id, cur_sel);
-                        prev
-                    });
-                    let should_scroll = cur_sel != prev_sel;
+                );
+            } else {
+                ui.label(
+                    egui::RichText::new(tr(
+                        "（クリック/Enter:開く / f:お気に入り / d,Del:削除 / F7,q,Esc:閉じる）",
+                        "(Click/Enter:open / f:favorite / d,Del:remove / F7,q,Esc:close)",
+                    ))
+                    .small()
+                    .color(pal.fg_dimmed),
+                );
+                ui.separator();
+                let sel_state_id = egui::Id::unique("vivivi_recent_last_sel");
+                let cur_sel = Some(self.core.selected_recent_idx);
+                let prev_sel = ctx.data_mut(|d| {
+                    let prev = d.get_temp::<Option<usize>>(sel_state_id).flatten();
+                    d.insert_temp(sel_state_id, cur_sel);
+                    prev
+                });
+                let should_scroll = cur_sel != prev_sel;
 
-                    egui::ScrollArea::vertical()
-                        .id_salt("vivivi_recent_scroll")
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            for (idx, (is_fav, path)) in all_entries.iter().enumerate() {
-                                let icon = if *is_fav {
-                                    super::super::panels::ui_icons::UiIcon::Star
-                                } else {
-                                    super::super::panels::ui_icons::UiIcon::FileText
-                                };
-                                let label = path.display().to_string();
-                                let is_sel = idx == self.core.selected_recent_idx;
-                                let resp = super::super::panels::ui_icons::ui_icon_selectable(
-                                    ui, is_sel, icon, &label,
-                                );
-                                if is_sel && should_scroll {
-                                    resp.scroll_to_me(None);
-                                }
-                                if resp.clicked() {
-                                    self.core.selected_recent_idx = idx;
-                                    file_to_open = Some(path.clone());
-                                }
+                egui::ScrollArea::vertical()
+                    .id_salt("vivivi_recent_scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        for (idx, (is_fav, path)) in all_entries.iter().enumerate() {
+                            let icon = if *is_fav {
+                                super::super::panels::ui_icons::UiIcon::Star
+                            } else {
+                                super::super::panels::ui_icons::UiIcon::FileText
+                            };
+                            let label = path.display().to_string();
+                            let is_sel = idx == self.core.selected_recent_idx;
+                            let resp = super::super::panels::ui_icons::ui_icon_selectable(
+                                ui, is_sel, icon, &label,
+                            );
+                            if is_sel && should_scroll {
+                                resp.scroll_to_me(None);
                             }
-                        });
-                }
-            });
+                            if resp.clicked() {
+                                self.core.selected_recent_idx = idx;
+                                file_to_open = Some(path.clone());
+                            }
+                        }
+                    });
+            }
+        });
         if let Some(target) = file_to_open {
             if self.core.buffer.is_modified() {
-                self.core.status_message =
-                    Some("E37: 未保存の変更があります (:w で保存、または :e! で破棄)".to_string());
+                self.core.status_message = Some(
+                    self.tr(
+                        "E37: 未保存の変更があります (:w で保存、または :e! で破棄)",
+                        "E37: Unsaved changes (:w to save or :e! to discard)",
+                    )
+                    .to_string(),
+                );
             } else {
                 open = false;
                 if let Err(e) = self.core.open_file(target) {
-                    self.core.status_message = Some(format!("ファイル読込エラー: {e}"));
+                    self.core.status_message = Some(if self.is_ja() {
+                        format!("ファイル読込エラー: {e}")
+                    } else {
+                        format!("Failed to open file: {e}")
+                    });
                 }
             }
         }
@@ -175,14 +201,17 @@ impl ViviviGuiApp {
         let mut open = self.core.show_filer;
         let mut clicked_pane_idx: Option<(vivivi_modes::filer::ActiveFilerPane, usize, bool)> =
             None;
-        egui::Window::new("2-Pane Filer (:filer)")
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
+        egui::Window::new(tr("2ペイン・ファイラー (:filer)", "2-Pane Filer (:filer)"))
             .open(&mut open)
             .default_size([680.0, 440.0])
             .show(ctx, |ui| {
                 ui.label(
-                    egui::RichText::new(
+                    egui::RichText::new(tr(
                         "（Tab:ペイン切替 / Enter,ダブルクリック:開く / Backspace,h:親へ / Space:選択 / c:コピー / d,x,Del:削除 / q,Esc:閉じる）",
-                    )
+                        "(Tab:switch / Enter,Dbl-click:open / Backspace,h:parent / Space:select / c:copy / d,x,Del:delete / q,Esc:close)",
+                    ))
                     .small()
                     .color(pal.fg_dimmed),
                 );
@@ -305,7 +334,7 @@ impl ViviviGuiApp {
                             &filer.left,
                             vivivi_modes::filer::ActiveFilerPane::Left,
                             is_left_active,
-                            "Left",
+                            tr("左", "Left"),
                             "filer_left",
                             "vivivi_filer_left_last_sel",
                             &mut clicked_pane_idx,
@@ -316,7 +345,7 @@ impl ViviviGuiApp {
                             &filer.right,
                             vivivi_modes::filer::ActiveFilerPane::Right,
                             is_right_active,
-                            "Right",
+                            tr("右", "Right"),
                             "filer_right",
                             "vivivi_filer_right_last_sel",
                             &mut clicked_pane_idx,

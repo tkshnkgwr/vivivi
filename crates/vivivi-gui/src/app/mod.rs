@@ -368,6 +368,24 @@ impl ViviviGuiApp {
         app
     }
 
+    /// 現在の UI 表示言語が日本語かどうかを返します。
+    #[inline]
+    pub fn is_ja(&self) -> bool {
+        self.core.is_ja()
+    }
+
+    /// 現在の UI 表示言語に応じた文字列を返します。
+    #[inline]
+    pub fn tr<'a>(&self, ja: &'a str, en: &'a str) -> &'a str {
+        vivivi_app::tr(self.is_ja(), ja, en)
+    }
+
+    /// 設定ダイアログ内の言語選択（保存前ドラフト）が日本語かどうかを返します。
+    #[inline]
+    pub(crate) fn settings_is_ja(&self) -> bool {
+        vivivi_app::is_japanese_lang(&self.settings_dialog.draft_config.general.menu_language)
+    }
+
     /// サイドバーのファイルツリーを手動または明示的に再走査します（展開状態維持・サイレント更新）。
     pub fn refresh_sidebar_files(&mut self) {
         self.async_tree.refresh(true);
@@ -391,18 +409,34 @@ impl ViviviGuiApp {
             return;
         }
         if let Err(e) = std::fs::read_dir(&target_dir) {
+            let is_ja = self.is_ja();
             let msg = match e.kind() {
                 std::io::ErrorKind::PermissionDenied => {
                     if async_tree::is_junction_or_symlink(&target_dir) {
-                        format!(
-                            "保護されたシステムジャンクションのため開けません: {}",
-                            target_dir.display()
-                        )
-                    } else {
+                        if is_ja {
+                            format!(
+                                "保護されたシステムジャンクションのため開けません: {}",
+                                target_dir.display()
+                            )
+                        } else {
+                            format!(
+                                "Cannot open protected system junction: {}",
+                                target_dir.display()
+                            )
+                        }
+                    } else if is_ja {
                         format!("アクセス権限がありません: {}", target_dir.display())
+                    } else {
+                        format!("Permission denied: {}", target_dir.display())
                     }
                 }
-                _ => format!("フォルダを開けません: {} ({e})", target_dir.display()),
+                _ => {
+                    if is_ja {
+                        format!("フォルダを開けません: {} ({e})", target_dir.display())
+                    } else {
+                        format!("Cannot open folder: {} ({e})", target_dir.display())
+                    }
+                }
             };
             self.core.status_message = Some(msg);
             return;
@@ -454,7 +488,10 @@ impl ViviviGuiApp {
         }
         self.grep_rx = None;
         self.grep_in_progress = false;
-        self.core.status_message = Some("Grep 検索を中止しました".to_string());
+        self.core.status_message = Some(
+            self.tr("Grep 検索を中止しました", "Grep search cancelled")
+                .to_string(),
+        );
     }
 
     /// バックグラウンド実行中の Grep 検索結果をポーリングし、完了していれば UI 状態へ反映します。
@@ -470,7 +507,10 @@ impl ViviviGuiApp {
                 match result {
                     Ok(run_result) => {
                         if run_result.cancelled {
-                            self.core.status_message = Some("Grep 検索を中止しました".to_string());
+                            self.core.status_message = Some(
+                                self.tr("Grep 検索を中止しました", "Grep search cancelled")
+                                    .to_string(),
+                            );
                             return true;
                         }
                         let count = run_result.session.matches.len();
@@ -479,22 +519,40 @@ impl ViviviGuiApp {
                         self.core.vi.grep_session = Some(run_result.session);
                         self.grep_error = None;
                         if run_result.truncated {
-                            self.core.status_message = Some(format!(
-                                "Grep 完了 ({count} 件・上限打ち切り): {}",
-                                self.grep_active_dir.display()
-                            ));
+                            self.core.status_message = Some(if self.is_ja() {
+                                format!(
+                                    "Grep 完了 ({count} 件・上限打ち切り): {}",
+                                    self.grep_active_dir.display()
+                                )
+                            } else {
+                                format!(
+                                    "Grep done ({count} matches, truncated): {}",
+                                    self.grep_active_dir.display()
+                                )
+                            });
                         } else {
-                            self.core.status_message = Some(format!(
-                                "Grep 完了 ({count} 件): {}",
-                                self.grep_active_dir.display()
-                            ));
+                            self.core.status_message = Some(if self.is_ja() {
+                                format!(
+                                    "Grep 完了 ({count} 件): {}",
+                                    self.grep_active_dir.display()
+                                )
+                            } else {
+                                format!(
+                                    "Grep done ({count} matches): {}",
+                                    self.grep_active_dir.display()
+                                )
+                            });
                         }
                     }
                     Err(err) => {
                         self.grep_error = Some(err.clone());
                         self.grep_results.clear();
                         self.grep_truncated = false;
-                        self.core.status_message = Some(format!("Grep エラー: {err}"));
+                        self.core.status_message = Some(if self.is_ja() {
+                            format!("Grep エラー: {err}")
+                        } else {
+                            format!("Grep error: {err}")
+                        });
                     }
                 }
                 true
@@ -504,7 +562,13 @@ impl ViviviGuiApp {
                 self.grep_rx = None;
                 self.grep_cancel = None;
                 self.grep_in_progress = false;
-                self.grep_error = Some("Grep 検索スレッドが予期せず終了しました".to_string());
+                self.grep_error = Some(
+                    self.tr(
+                        "Grep 検索スレッドが予期せず終了しました",
+                        "Grep search thread stopped unexpectedly",
+                    )
+                    .to_string(),
+                );
                 true
             }
         }
@@ -519,7 +583,13 @@ impl ViviviGuiApp {
 
         let query = self.grep_query.trim().to_string();
         if query.is_empty() {
-            self.grep_error = Some("検索パターンを入力してください".to_string());
+            self.grep_error = Some(
+                self.tr(
+                    "検索パターンを入力してください",
+                    "Please enter a search pattern",
+                )
+                .to_string(),
+            );
             self.grep_results.clear();
             self.grep_has_searched = false;
             self.grep_truncated = false;

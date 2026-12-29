@@ -122,9 +122,10 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         (None, main_area)
     };
     if let Some(banner_rect) = ro_banner_area {
-        let banner = ratatui::widgets::Paragraph::new(
+        let banner = ratatui::widgets::Paragraph::new(app.tr(
             " 🔒 READ-ONLY（読み込み専用モード）— 編集は保護されています（解除: :set noro / 強制保存: :w!）",
-        )
+            " READ-ONLY mode — edits are locked (:set noro to unlock / :w! to force save)",
+        ))
         .style(
             ratatui::style::Style::default()
                 .fg(ratatui::style::Color::White)
@@ -290,12 +291,21 @@ fn render_git_hunk_popup(frame: &mut Frame, app: &App, area: Rect) {
         )));
     }
 
-    let title = format!(
-        " Git Hunk ({}/{}) L{} — [n/p] 移動  [r] Revert  [a] Stage  [q/Esc] 閉じる ",
-        idx + 1,
-        app.git_hunks.len(),
-        hunk.start_line + 1
-    );
+    let title = if app.is_ja() {
+        format!(
+            " Git Hunk ({}/{}) L{} — [n/p] 移動  [r] Revert  [a] Stage  [q/Esc] 閉じる ",
+            idx + 1,
+            app.git_hunks.len(),
+            hunk.start_line + 1
+        )
+    } else {
+        format!(
+            " Git Hunk ({}/{}) L{} — [n/p] Move  [r] Revert  [a] Stage  [q/Esc] Close ",
+            idx + 1,
+            app.git_hunks.len(),
+            hunk.start_line + 1
+        )
+    };
     let block = Block::default()
         .title(title)
         .borders(Borders::ALL)

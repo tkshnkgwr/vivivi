@@ -955,6 +955,18 @@ impl App {
     pub fn execute_ex(&mut self, cmd: &str) {
         crate::tui::event::execute_ex_command(self, cmd);
     }
+
+    /// 現在の UI 表示言語が日本語かどうかを返します。
+    #[inline]
+    pub fn is_ja(&self) -> bool {
+        crate::i18n::is_japanese_lang(&self.config.general.menu_language)
+    }
+
+    /// 現在の UI 表示言語に応じた文字列を選択します。
+    #[inline]
+    pub fn tr<'a>(&self, ja: &'a str, en: &'a str) -> &'a str {
+        crate::i18n::tr(self.is_ja(), ja, en)
+    }
 }
 
 /// 現在日時（UTC）を YYYY-MM-DD HH:MM:SS 形式の文字列で取得します。

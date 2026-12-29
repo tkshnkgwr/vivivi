@@ -191,7 +191,10 @@ impl App {
     pub fn jump_next_git_hunk(&mut self) -> bool {
         self.sync_git_diff_if_dirty();
         let Some(next_idx) = find_next_hunk_index(&self.git_hunks, self.cursor.pos.line) else {
-            self.status_message = Some("Git の変更箇所 (Hunk) はありません".to_string());
+            self.status_message = Some(
+                self.tr("Git の変更箇所 (Hunk) はありません", "No Git hunks")
+                    .to_string(),
+            );
             return false;
         };
         self.jump_to_git_hunk_index(next_idx);
@@ -202,7 +205,10 @@ impl App {
     pub fn jump_prev_git_hunk(&mut self) -> bool {
         self.sync_git_diff_if_dirty();
         let Some(prev_idx) = find_prev_hunk_index(&self.git_hunks, self.cursor.pos.line) else {
-            self.status_message = Some("Git の変更箇所 (Hunk) はありません".to_string());
+            self.status_message = Some(
+                self.tr("Git の変更箇所 (Hunk) はありません", "No Git hunks")
+                    .to_string(),
+            );
             return false;
         };
         self.jump_to_git_hunk_index(prev_idx);
@@ -248,7 +254,13 @@ impl App {
     pub fn open_git_hunk_popup_at(&mut self, line: usize) {
         self.sync_git_diff_if_dirty();
         let Some(idx) = find_hunk_at_or_nearest(&self.git_hunks, line) else {
-            self.status_message = Some("表示できる Git 差分 (Hunk) がありません".to_string());
+            self.status_message = Some(
+                self.tr(
+                    "表示できる Git 差分 (Hunk) がありません",
+                    "No Git hunk to display",
+                )
+                .to_string(),
+            );
             self.show_git_hunk_popup = false;
             self.active_git_hunk_idx = None;
             return;
@@ -269,18 +281,28 @@ impl App {
     /// 指定（または現在カーソル位置）の Hunk の変更を取り消し、`HEAD` 側の内容へ戻します（`:gitrevert`）。
     pub fn revert_git_hunk(&mut self, hunk_idx: Option<usize>) -> Result<(), String> {
         if self.guard_read_only() {
-            return Err("読み込み専用バッファのため Hunk を取り消せません".to_string());
+            return Err(self
+                .tr(
+                    "読み込み専用バッファのため Hunk を取り消せません",
+                    "Cannot revert hunk in read-only buffer",
+                )
+                .to_string());
         }
         self.sync_git_diff_if_dirty();
         let idx = hunk_idx
             .or(self.active_git_hunk_idx)
             .or_else(|| find_hunk_at_or_nearest(&self.git_hunks, self.cursor.pos.line))
-            .ok_or_else(|| "取り消す Git 差分 (Hunk) がありません".to_string())?;
-        let hunk = self
-            .git_hunks
-            .get(idx)
-            .cloned()
-            .ok_or_else(|| "指定された Hunk が見つかりません".to_string())?;
+            .ok_or_else(|| {
+                self.tr(
+                    "取り消す Git 差分 (Hunk) がありません",
+                    "No Git hunk to revert",
+                )
+                .to_string()
+            })?;
+        let hunk = self.git_hunks.get(idx).cloned().ok_or_else(|| {
+            self.tr("指定された Hunk が見つかりません", "Hunk not found")
+                .to_string()
+        })?;
 
         let (current_lines, had_trailing_newline) = self.effective_buffer_lines();
         let reverted_lines = apply_revert_hunk(&current_lines, &hunk);
@@ -310,17 +332,21 @@ impl App {
             self.show_git_hunk_popup = false;
             self.active_git_hunk_idx = None;
         }
-        self.status_message = Some(format!(
-            "↩ Hunk #{} を HEAD の内容へ取り消しました（u で元に戻せます）",
-            idx + 1
-        ));
+        let hunk_no = idx + 1;
+        self.status_message = Some(if self.is_ja() {
+            format!("↩ Hunk #{hunk_no} を HEAD の内容へ取り消しました（u で元に戻せます）")
+        } else {
+            format!("Reverted Hunk #{hunk_no} to HEAD (u to undo)")
+        });
         Ok(())
     }
 
     /// 現在開いているファイルを `git add` でステージングします（`:gitadd`）。
     pub fn stage_current_file(&mut self) -> Result<(), String> {
         let Some(path) = self.file_path.clone() else {
-            return Err("ファイルが保存されていません".to_string());
+            return Err(self
+                .tr("ファイルが保存されていません", "File is not saved")
+                .to_string());
         };
         self.stage_file_path(&path)
     }
@@ -331,10 +357,17 @@ impl App {
             .git_snapshot
             .as_ref()
             .map(|s| s.repo_root.clone())
-            .ok_or_else(|| "Git リポジトリ内ではありません".to_string())?;
+            .ok_or_else(|| {
+                self.tr("Git リポジトリ内ではありません", "Not in a Git repository")
+                    .to_string()
+            })?;
         stage_file(&repo_root, path)?;
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
-        self.status_message = Some(format!("➕ Git ステージング完了: {name}"));
+        self.status_message = Some(if self.is_ja() {
+            format!("➕ Git ステージング完了: {name}")
+        } else {
+            format!("Staged: {name}")
+        });
         self.request_git_refresh(Some(repo_root));
         Ok(())
     }
@@ -342,16 +375,25 @@ impl App {
     /// 現在開いているファイルを `git reset HEAD` でアンステージングします（`:gitunstage`）。
     pub fn unstage_current_file(&mut self) -> Result<(), String> {
         let Some(path) = self.file_path.clone() else {
-            return Err("ファイルが保存されていません".to_string());
+            return Err(self
+                .tr("ファイルが保存されていません", "File is not saved")
+                .to_string());
         };
         let repo_root = self
             .git_snapshot
             .as_ref()
             .map(|s| s.repo_root.clone())
-            .ok_or_else(|| "Git リポジトリ内ではありません".to_string())?;
+            .ok_or_else(|| {
+                self.tr("Git リポジトリ内ではありません", "Not in a Git repository")
+                    .to_string()
+            })?;
         unstage_file(&repo_root, &path)?;
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
-        self.status_message = Some(format!("➖ Git アンステージング完了: {name}"));
+        self.status_message = Some(if self.is_ja() {
+            format!("➖ Git アンステージング完了: {name}")
+        } else {
+            format!("Unstaged: {name}")
+        });
         self.request_git_refresh(Some(repo_root));
         Ok(())
     }

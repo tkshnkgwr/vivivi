@@ -17,6 +17,8 @@ use crate::tui::app::App;
 
 /// 2ペインファイラーの全画面モーダルを描画します。
 pub fn render_filer(frame: &mut Frame, app: &mut App, area: Rect) {
+    let is_ja = app.is_ja();
+    let tr = |ja: &'static str, en: &'static str| crate::i18n::tr(is_ja, ja, en);
     let Some(ref mut filer) = app.filer else {
         return;
     };
@@ -31,7 +33,7 @@ pub fn render_filer(frame: &mut Frame, app: &mut App, area: Rect) {
     let main_block = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(Color::Cyan))
-        .title(" 📁 2ペイン ファイラー (Two-Pane Filer) ");
+        .title(tr(" 📁 2ペイン ファイラー ", " 2-Pane Filer "));
     let inner_area = main_block.inner(popup_area);
     frame.render_widget(main_block, popup_area);
 
@@ -60,14 +62,16 @@ pub fn render_filer(frame: &mut Frame, app: &mut App, area: Rect) {
         &mut filer.left,
         left_area,
         is_left_active,
-        "左ペイン",
+        tr("左ペイン", "Left"),
+        is_ja,
     );
     render_single_pane(
         frame,
         &mut filer.right,
         right_area,
         !is_left_active,
-        "右ペイン",
+        tr("右ペイン", "Right"),
+        is_ja,
     );
 
     // 最下部ヘルプバーの描画
@@ -78,63 +82,63 @@ pub fn render_filer(frame: &mut Frame, app: &mut App, area: Rect) {
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(":左右切替 "),
+        Span::raw(tr(":左右切替 ", ":Switch ")),
         Span::styled(
             "j/k",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(":移動 "),
+        Span::raw(tr(":移動 ", ":Move ")),
         Span::styled(
             "Enter",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(":開く/入る "),
+        Span::raw(tr(":開く/入る ", ":Open ")),
         Span::styled(
             "BS",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(":親階層 "),
+        Span::raw(tr(":親階層 ", ":Up ")),
         Span::styled(
             "Space",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(":選択 "),
+        Span::raw(tr(":選択 ", ":Select ")),
         Span::styled(
             "c",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(":コピー "),
+        Span::raw(tr(":コピー ", ":Copy ")),
         Span::styled(
             "m",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(":移動 "),
+        Span::raw(tr(":移動 ", ":MoveFile ")),
         Span::styled(
             "d",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(":削除 "),
+        Span::raw(tr(":削除 ", ":Delete ")),
         Span::styled(
             "q/Esc",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(":閉じる"),
+        Span::raw(tr(":閉じる", ":Close")),
     ];
     let help_widget = Paragraph::new(Line::from(help_spans))
         .style(Style::default().bg(Color::Rgb(25, 30, 40)).fg(Color::White));
@@ -148,6 +152,7 @@ fn render_single_pane(
     area: Rect,
     is_active: bool,
     label: &str,
+    is_ja: bool,
 ) {
     let border_style = if is_active {
         Style::default()
@@ -187,7 +192,7 @@ fn render_single_pane(
 
     if total_entries == 0 {
         lines.push(Line::from(Span::styled(
-            "  (空のディレクトリ)",
+            crate::i18n::tr(is_ja, "  (空のディレクトリ)", "  (Empty directory)"),
             Style::default().fg(Color::DarkGray),
         )));
     } else {

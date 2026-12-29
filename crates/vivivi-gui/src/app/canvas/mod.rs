@@ -601,6 +601,8 @@ impl ViviviGuiApp {
 
                 // 4.3.5 エディタ右クリックコンテキストメニュー
                 if let Some(resp) = editor_response {
+                    let is_ja = self.is_ja();
+                    let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
                     resp.context_menu(|ui| {
                         let has_selection = self.core.mode().is_visual();
                         if ui
@@ -608,7 +610,7 @@ impl ViviviGuiApp {
                                 super::panels::ui_icons::ui_icon_button(
                                     ui,
                                     super::panels::ui_icons::UiIcon::Copy,
-                                    "コピー (Ctrl+C)",
+                                    tr("コピー (Ctrl+C)", "Copy (Ctrl+C)"),
                                 )
                             })
                             .inner
@@ -622,7 +624,7 @@ impl ViviviGuiApp {
                                 super::panels::ui_icons::ui_icon_button(
                                     ui,
                                     super::panels::ui_icons::UiIcon::Scissors,
-                                    "切り取り (Ctrl+X)",
+                                    tr("切り取り (Ctrl+X)", "Cut (Ctrl+X)"),
                                 )
                             })
                             .inner
@@ -634,7 +636,7 @@ impl ViviviGuiApp {
                         if super::panels::ui_icons::ui_icon_button(
                             ui,
                             super::panels::ui_icons::UiIcon::Clipboard,
-                            "貼り付け (Ctrl+V)",
+                            tr("貼り付け (Ctrl+V)", "Paste (Ctrl+V)"),
                         )
                         .clicked()
                         {
@@ -645,10 +647,12 @@ impl ViviviGuiApp {
                                     self.core.delete_selected_text();
                                 }
                                 self.core.insert_text_at_cursor(&clip_text);
-                                self.core.status_message = Some(format!(
-                                    "{} 文字を貼り付けました",
-                                    clip_text.chars().count()
-                                ));
+                                let count = clip_text.chars().count();
+                                self.core.status_message = Some(if is_ja {
+                                    format!("{count} 文字を貼り付けました")
+                                } else {
+                                    format!("Pasted {count} chars")
+                                });
                             }
                             ui.close();
                         }
@@ -656,7 +660,7 @@ impl ViviviGuiApp {
                         if super::panels::ui_icons::ui_icon_button(
                             ui,
                             super::panels::ui_icons::UiIcon::SelectAll,
-                            "すべて選択 (Ctrl+A)",
+                            tr("すべて選択 (Ctrl+A)", "Select All (Ctrl+A)"),
                         )
                         .clicked()
                         {
@@ -755,7 +759,10 @@ impl ViviviGuiApp {
                     overlay_painter.text(
                         available_rect.center(),
                         Align2::CENTER_CENTER,
-                        "ここにファイルをドロップして開く",
+                        self.tr(
+                            "ここにファイルをドロップして開く",
+                            "Drop files here to open",
+                        ),
                         FontId::proportional(20.0),
                         pal.fg_text,
                     );

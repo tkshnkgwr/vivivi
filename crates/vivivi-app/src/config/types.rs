@@ -124,13 +124,22 @@ impl CursorShape {
         }
     }
 
-    /// 日本語UI表示用のラベルを返します。
+    /// 日本語UI表示用のラベルを返します（後方互換・`label_for(true)` のエイリアス）。
     pub fn label(&self) -> &'static str {
-        match self {
-            Self::Auto => "自動 (モード連動)",
-            Self::Block => "ブロック (Block)",
-            Self::Beam => "縦線 (Beam)",
-            Self::Underline => "下線 (Underline)",
+        self.label_for(true)
+    }
+
+    /// 言語フラグに応じた UI 表示用ラベルを返します。
+    pub fn label_for(&self, is_ja: bool) -> &'static str {
+        match (is_ja, self) {
+            (true, Self::Auto) => "自動（モード連動）",
+            (true, Self::Block) => "ブロック",
+            (true, Self::Beam) => "縦線",
+            (true, Self::Underline) => "下線",
+            (false, Self::Auto) => "Auto (By Mode)",
+            (false, Self::Block) => "Block",
+            (false, Self::Beam) => "Beam",
+            (false, Self::Underline) => "Underline",
         }
     }
 }
@@ -226,18 +235,32 @@ impl IconTheme {
         Self::Vscode,
     ];
 
-    /// 設定ダイアログ用の表示名を返します。
+    /// 設定ダイアログ用の表示名を返します（後方互換・`label_for(true)` のエイリアス）。
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Emoji => "Emoji（現行・標準絵文字）",
-            Self::Catppuccin => "Catppuccin（パステル調）",
-            Self::Tabler => "Tabler（丸角線画）",
-            Self::Phosphor => "Phosphor（2トーン Duotone）",
-            Self::Lucide => "Lucide（モノクロ線画・Zed風）",
-            Self::Material => "Material（鮮やか塗り）",
-            Self::Seti => "Seti UI（シンプルシャープ）",
-            Self::Symbols => "Symbols（幾何学フラット）",
-            Self::Vscode => "VSCode（王道 IDE 風）",
+        self.label_for(true)
+    }
+
+    /// 言語フラグに応じたアイコンテーマ表示名を返します。
+    pub fn label_for(self, is_ja: bool) -> &'static str {
+        match (is_ja, self) {
+            (true, Self::Emoji) => "Emoji（標準絵文字）",
+            (true, Self::Catppuccin) => "Catppuccin（パステル調）",
+            (true, Self::Tabler) => "Tabler（丸角線画）",
+            (true, Self::Phosphor) => "Phosphor（2トーン）",
+            (true, Self::Lucide) => "Lucide（モノクロ線画）",
+            (true, Self::Material) => "Material（鮮やか塗り）",
+            (true, Self::Seti) => "Seti UI（シンプルシャープ）",
+            (true, Self::Symbols) => "Symbols（幾何学フラット）",
+            (true, Self::Vscode) => "VSCode（王道 IDE 風）",
+            (false, Self::Emoji) => "Emoji (Standard)",
+            (false, Self::Catppuccin) => "Catppuccin (Pastel)",
+            (false, Self::Tabler) => "Tabler (Rounded Line)",
+            (false, Self::Phosphor) => "Phosphor (Duotone)",
+            (false, Self::Lucide) => "Lucide (Monochrome)",
+            (false, Self::Material) => "Material (Vibrant)",
+            (false, Self::Seti) => "Seti UI (Sharp)",
+            (false, Self::Symbols) => "Symbols (Geometric)",
+            (false, Self::Vscode) => "VSCode (Classic IDE)",
         }
     }
 }

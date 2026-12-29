@@ -22,6 +22,8 @@ impl ViviviGuiApp {
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("image.svg");
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         Frame::NONE
             .fill(pal.bg_panel)
             .stroke(Stroke::new(1.0_f32, pal.border))
@@ -31,13 +33,23 @@ impl ViviviGuiApp {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     ui_icon(ui, UiIcon::FileText, 13.0, pal.accent_cyan);
                     ui.label(
-                        egui::RichText::new(format!("{file_name} (SVG ソース編集中)"))
-                            .small()
-                            .strong()
-                            .color(pal.fg_text),
+                        egui::RichText::new(if is_ja {
+                            format!("{file_name} (SVG ソース編集中)")
+                        } else {
+                            format!("{file_name} (Editing SVG source)")
+                        })
+                        .small()
+                        .strong()
+                        .color(pal.fg_text),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui_icon_button(ui, UiIcon::Eye, "プレビューに戻る").clicked() {
+                        if ui_icon_button(
+                            ui,
+                            UiIcon::Eye,
+                            tr("プレビューに戻る", "Back to Preview"),
+                        )
+                        .clicked()
+                        {
                             self.image_viewer
                                 .set_svg_source_mode(path.to_path_buf(), false);
                         }
@@ -95,6 +107,8 @@ impl ViviviGuiApp {
                 .map_err(str::to_string)
         };
 
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         let mut switch_to_svg_source = false;
         let mut switch_to_hex = false;
 
@@ -139,7 +153,7 @@ impl ViviviGuiApp {
                         ui,
                         matches!(zoom_mode, ImageZoomMode::Fit),
                         UiIcon::Search,
-                        "フィット",
+                        tr("フィット", "Fit"),
                     )
                     .clicked()
                     {
@@ -149,7 +163,7 @@ impl ViviviGuiApp {
                         ui,
                         matches!(zoom_mode, ImageZoomMode::Actual),
                         UiIcon::Maximize,
-                        "原寸 100%",
+                        tr("原寸 100%", "100%"),
                     )
                     .clicked()
                     {
@@ -163,7 +177,7 @@ impl ViviviGuiApp {
                         zoom_mode = ImageZoomMode::Custom((cur - 0.25).clamp(0.1, 8.0));
                     }
                     let zoom_text = match zoom_mode {
-                        ImageZoomMode::Fit => "フィット".to_string(),
+                        ImageZoomMode::Fit => tr("フィット", "Fit").to_string(),
                         ImageZoomMode::Actual => "100%".to_string(),
                         ImageZoomMode::Custom(z) => format!("{}%", (z * 100.0).round() as u32),
                     };
@@ -181,9 +195,9 @@ impl ViviviGuiApp {
 
                     // 透過背景切替
                     for (mode, label) in [
-                        (ImageBackdrop::Checker, "チェッカー"),
-                        (ImageBackdrop::Dark, "ダーク"),
-                        (ImageBackdrop::Light, "ライト"),
+                        (ImageBackdrop::Checker, tr("チェッカー", "Checker")),
+                        (ImageBackdrop::Dark, tr("ダーク", "Dark")),
+                        (ImageBackdrop::Light, tr("ライト", "Light")),
                     ] {
                         if ui
                             .selectable_label(self.image_viewer.backdrop == mode, label)
@@ -196,10 +210,14 @@ impl ViviviGuiApp {
                     ui.separator();
 
                     if kind.is_svg() {
-                        if ui_icon_button(ui, UiIcon::Pencil, "ソース編集").clicked() {
+                        if ui_icon_button(ui, UiIcon::Pencil, tr("ソース編集", "Edit Source"))
+                            .clicked()
+                        {
                             switch_to_svg_source = true;
                         }
-                    } else if ui_icon_button(ui, UiIcon::FileText, "Hex 表示").clicked() {
+                    } else if ui_icon_button(ui, UiIcon::FileText, tr("Hex 表示", "Hex View"))
+                        .clicked()
+                    {
                         switch_to_hex = true;
                     }
                 });
@@ -260,8 +278,12 @@ impl ViviviGuiApp {
                         ui.label(egui::RichText::new(err).color(pal.accent_red).strong());
                         if kind.is_svg() {
                             ui.add_space(8.0);
-                            if ui_icon_button(ui, UiIcon::Pencil, "ソースを編集して修正する")
-                                .clicked()
+                            if ui_icon_button(
+                                ui,
+                                UiIcon::Pencil,
+                                tr("ソースを編集して修正する", "Edit Source to Fix"),
+                            )
+                            .clicked()
                             {
                                 switch_to_svg_source = true;
                             }

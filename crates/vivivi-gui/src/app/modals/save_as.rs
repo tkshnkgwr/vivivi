@@ -85,8 +85,13 @@ impl ViviviGuiApp {
     pub fn execute_save_as_from_dialog(&mut self) -> bool {
         let trimmed = self.save_as_dialog.path_input.trim();
         if trimmed.is_empty() {
-            self.save_as_dialog.error_message =
-                Some("保存先ファイルパスを入力してください".to_string());
+            self.save_as_dialog.error_message = Some(
+                self.tr(
+                    "保存先ファイルパスを入力してください",
+                    "Please enter a destination file path",
+                )
+                .to_string(),
+            );
             return false;
         }
 
@@ -98,8 +103,13 @@ impl ViviviGuiApp {
         };
 
         if target_path.is_dir() {
-            self.save_as_dialog.error_message =
-                Some("フォルダではなくファイル名まで指定してください".to_string());
+            self.save_as_dialog.error_message = Some(
+                self.tr(
+                    "フォルダではなくファイル名まで指定してください",
+                    "Please specify a filename, not a directory",
+                )
+                .to_string(),
+            );
             return false;
         }
 
@@ -117,7 +127,11 @@ impl ViviviGuiApp {
                 true
             }
             Err(e) => {
-                self.save_as_dialog.error_message = Some(format!("保存に失敗しました: {e}"));
+                self.save_as_dialog.error_message = Some(if self.is_ja() {
+                    format!("保存に失敗しました: {e}")
+                } else {
+                    format!("Failed to save file: {e}")
+                });
                 false
             }
         }
@@ -161,7 +175,9 @@ impl ViviviGuiApp {
             trigger_cancel = true;
         }
 
-        egui::Window::new("名前を付けて保存 (Save As)")
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
+        egui::Window::new(tr("名前を付けて保存", "Save As"))
             .id(egui::Id::unique("vivivi_save_as_modal"))
             .open(&mut open)
             .collapsible(false)
@@ -178,7 +194,7 @@ impl ViviviGuiApp {
             .show(ctx, |ui| {
                 // 1. 保存先パス + OS 参照ボタン
                 ui.label(
-                    egui::RichText::new("保存先ファイルパス:")
+                    egui::RichText::new(tr("保存先ファイルパス:", "Destination path:"))
                         .strong()
                         .color(pal.fg_text),
                 );
@@ -187,7 +203,10 @@ impl ViviviGuiApp {
                     let edit = ui.add(
                         egui::TextEdit::singleline(&mut self.save_as_dialog.path_input)
                             .desired_width(420.0)
-                            .hint_text("例: notes.txt またはフルパス"),
+                            .hint_text(tr(
+                                "例: notes.txt またはフルパス",
+                                "e.g. notes.txt or full path",
+                            )),
                     );
                     if self.save_as_dialog.focus_requested {
                         edit.request_focus();
@@ -199,7 +218,7 @@ impl ViviviGuiApp {
                     if crate::app::panels::ui_icons::ui_icon_button(
                         ui,
                         crate::app::panels::ui_icons::UiIcon::Folder,
-                        "参照...",
+                        tr("参照...", "Browse..."),
                     )
                     .clicked()
                     {
@@ -215,7 +234,7 @@ impl ViviviGuiApp {
                     .spacing([16.0, 10.0])
                     .show(ui, |ui| {
                         ui.label(
-                            egui::RichText::new("文字コード (Encoding):")
+                            egui::RichText::new(tr("文字コード:", "Encoding:"))
                                 .strong()
                                 .color(pal.fg_text),
                         );
@@ -234,7 +253,7 @@ impl ViviviGuiApp {
                         ui.end_row();
 
                         ui.label(
-                            egui::RichText::new("改行コード (Newline):")
+                            egui::RichText::new(tr("改行コード:", "Line Ending:"))
                                 .strong()
                                 .color(pal.fg_text),
                         );
@@ -278,7 +297,7 @@ impl ViviviGuiApp {
                     if crate::app::panels::ui_icons::ui_icon_button_colored(
                         ui,
                         crate::app::panels::ui_icons::UiIcon::Save,
-                        "保存",
+                        tr("保存", "Save"),
                         None,
                         Some(pal.accent_green),
                     )
@@ -287,7 +306,10 @@ impl ViviviGuiApp {
                         trigger_save = true;
                     }
                     if ui
-                        .add(egui::Button::new("キャンセル").min_size(egui::vec2(92.0, 28.0)))
+                        .add(
+                            egui::Button::new(tr("キャンセル", "Cancel"))
+                                .min_size(egui::vec2(92.0, 28.0)),
+                        )
                         .clicked()
                     {
                         trigger_cancel = true;

@@ -230,7 +230,10 @@ impl ViviviGuiApp {
                 })
                 .inner
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text("クリックで現在位置の Git Hunk Diff を表示 (:gitdiff)");
+                .on_hover_text(self.tr(
+                    "クリックで現在位置の Git Hunk Diff を表示 (:gitdiff)",
+                    "Click to show Git Hunk Diff here (:gitdiff)",
+                ));
             if resp.clicked() {
                 self.core.open_git_hunk_popup();
             }
@@ -239,24 +242,34 @@ impl ViviviGuiApp {
 
     /// ステータスライン右側の自動アップデートバッジ (`moult-update`) を描画します。
     fn render_status_update_badge(&mut self, ui: &mut egui::Ui, pal: &crate::theme::GuiPalette) {
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         // 自動アップデートバッジ (moult-update)
         match self.core.update_status() {
             moult_update::UpdateStatus::Checking => {
                 super::ui_icons::ui_icon(ui, super::ui_icons::UiIcon::Sync, 11.0, pal.fg_dimmed);
                 ui.label(
-                    egui::RichText::new("更新確認中...")
+                    egui::RichText::new(tr("更新確認中...", "Checking updates..."))
                         .color(pal.fg_dimmed)
                         .size(11.0),
                 );
                 ui.separator();
             }
             moult_update::UpdateStatus::UpdateAvailable(ref rel) => {
-                let label = format!("v{} 利用可能", rel.version);
+                let label = if is_ja {
+                    format!("v{} 利用可能", rel.version)
+                } else {
+                    format!("v{} available", rel.version)
+                };
+                let base_hover = tr(
+                    "クリック: ダウンロード / 右クリック: メニュー",
+                    "Click: download / Right-click: menu",
+                );
                 let hover_text = if rel.body.trim().is_empty() {
-                    "クリック: ダウンロード / 右クリック: メニュー".to_string()
+                    base_hover.to_string()
                 } else {
                     let preview: String = rel.body.trim().chars().take(180).collect();
-                    format!("クリック: ダウンロード / 右クリック: メニュー\n\n{preview}")
+                    format!("{base_hover}\n\n{preview}")
                 };
                 let resp = super::ui_icons::ui_icon_button_colored(
                     ui,
@@ -273,7 +286,7 @@ impl ViviviGuiApp {
                     if super::ui_icons::ui_icon_button(
                         ui,
                         super::ui_icons::UiIcon::Download,
-                        "ダウンロード開始",
+                        tr("ダウンロード開始", "Download Update"),
                     )
                     .clicked()
                     {
@@ -283,7 +296,7 @@ impl ViviviGuiApp {
                     if super::ui_icons::ui_icon_button(
                         ui,
                         super::ui_icons::UiIcon::ExternalLink,
-                        "リリースページを開く",
+                        tr("リリースページを開く", "Open Release Page"),
                     )
                     .clicked()
                     {
@@ -295,7 +308,7 @@ impl ViviviGuiApp {
                     if super::ui_icons::ui_icon_button(
                         ui,
                         super::ui_icons::UiIcon::SkipForward,
-                        "このバージョンをスキップ",
+                        tr("このバージョンをスキップ", "Skip This Version"),
                     )
                     .clicked()
                     {
@@ -310,12 +323,16 @@ impl ViviviGuiApp {
             moult_update::UpdateStatus::Downloading { downloaded, total } => {
                 let text = if let Some(tot) = total {
                     let pct = downloaded.saturating_mul(100).checked_div(tot).unwrap_or(0);
-                    format!("DL中... {pct}%")
+                    if is_ja {
+                        format!("DL中... {pct}%")
+                    } else {
+                        format!("Downloading... {pct}%")
+                    }
                 } else {
-                    "DL中...".to_string()
+                    tr("DL中...", "Downloading...").to_string()
                 };
                 if super::ui_icons::ui_icon_button(ui, super::ui_icons::UiIcon::Close, "")
-                    .on_hover_text("ダウンロードをキャンセル")
+                    .on_hover_text(tr("ダウンロードをキャンセル", "Cancel download"))
                     .clicked()
                 {
                     self.core.cancel_update_download();
@@ -334,7 +351,11 @@ impl ViviviGuiApp {
                 ui.separator();
             }
             moult_update::UpdateStatus::ReadyToApply { ref release, .. } => {
-                let label = format!("v{} 準備完了 [再起動]", release.version);
+                let label = if is_ja {
+                    format!("v{} 準備完了 [再起動]", release.version)
+                } else {
+                    format!("v{} ready [Restart]", release.version)
+                };
                 if super::ui_icons::ui_icon_button_colored(
                     ui,
                     super::ui_icons::UiIcon::CheckCircle,
@@ -342,7 +363,10 @@ impl ViviviGuiApp {
                     Some(pal.accent_green),
                     Some(pal.bg_panel),
                 )
-                .on_hover_text("クリックして新バージョンを反映し再起動")
+                .on_hover_text(tr(
+                    "クリックして新バージョンを反映し再起動",
+                    "Click to apply the update and restart",
+                ))
                 .clicked()
                     && let Err(e) = self.core.apply_update_and_restart()
                 {
@@ -354,21 +378,27 @@ impl ViviviGuiApp {
                 let resp = super::ui_icons::ui_icon_button_colored(
                     ui,
                     super::ui_icons::UiIcon::AlertTriangle,
-                    "更新エラー",
+                    tr("更新エラー", "Update error"),
                     Some(pal.accent_red),
                     Some(pal.bg_panel),
                 )
-                .on_hover_text(format!(
-                    "アップデートエラー: {err}\n(右クリックで手動ダウンロードページを開く)"
-                ));
+                .on_hover_text(if is_ja {
+                    format!("アップデートエラー: {err}\n(右クリックで手動ダウンロードページを開く)")
+                } else {
+                    format!("Update error: {err}\n(Right-click to open manual download page)")
+                });
                 if resp.clicked() {
-                    self.core.status_message = Some(format!("アップデートエラー: {err}"));
+                    self.core.status_message = Some(if is_ja {
+                        format!("アップデートエラー: {err}")
+                    } else {
+                        format!("Update error: {err}")
+                    });
                 }
                 resp.context_menu(|ui| {
                     if super::ui_icons::ui_icon_button(
                         ui,
                         super::ui_icons::UiIcon::ExternalLink,
-                        "手動ダウンロードページを開く",
+                        tr("手動ダウンロードページを開く", "Open Download Page"),
                     )
                     .clicked()
                     {
@@ -380,11 +410,14 @@ impl ViviviGuiApp {
                     if super::ui_icons::ui_icon_button(
                         ui,
                         super::ui_icons::UiIcon::Refresh,
-                        "再確認 (:checkupdate)",
+                        tr("再確認 (:checkupdate)", "Retry (:checkupdate)"),
                     )
                     .clicked()
                     {
-                        self.core.status_message = Some("🔄 アップデートを確認中...".to_string());
+                        self.core.status_message = Some(
+                            self.tr("🔄 アップデートを確認中...", "Checking for updates...")
+                                .to_string(),
+                        );
                         self.core.check_for_updates(true);
                         ui.close();
                     }

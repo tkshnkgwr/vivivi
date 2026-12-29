@@ -469,96 +469,148 @@ fn test_settings_dialog_labels_stay_single_line() {
     gui.settings_dialog.open(&gui.core.config);
 
     let ctx = egui::Context::default();
-    let expected_single_line_by_sub: &[(vivivi_gui::app::SettingsSubCategory, &[&str])] = &[
+    type SingleLineCase<'a> = (
+        &'a str,
+        &'a [(vivivi_gui::app::SettingsSubCategory, &'a [&'a str])],
+    );
+    let test_cases: &[SingleLineCase<'_>] = &[
         (
-            vivivi_gui::app::SettingsSubCategory::GeneralBasic,
+            "ja",
             &[
-                "デフォルト文字コード (Encoding):",
-                "デフォルト改行形式 (Fileformat):",
-                "クリップボード同期 (Clipboard):",
+                (
+                    vivivi_gui::app::SettingsSubCategory::GeneralBasic,
+                    &[
+                        "デフォルト文字コード:",
+                        "デフォルト改行形式:",
+                        "表示言語:",
+                        "クリップボード同期:",
+                    ],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::AppearanceTheme,
+                    &["カラーテーマ:"],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::AppearanceGui,
+                    &["フォントサイズ:", "行間倍率:", "ミニマップ幅:"],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::InvisiblesMain,
+                    &[
+                        "全角スペース記号:",
+                        "半角スペース記号:",
+                        "タブ文字記号:",
+                        "改行記号:",
+                    ],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::EditingMain,
+                    &["タブ幅:"],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::KeymapBasic,
+                    &["モード", "キー", "Normal", "v, V, Ctrl-v"],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::KeymapTools,
+                    &["モード", "キー / コマンド", ":preferences"],
+                ),
             ],
         ),
         (
-            vivivi_gui::app::SettingsSubCategory::AppearanceTheme,
-            &["カラーテーマ (Color Theme):"],
-        ),
-        (
-            vivivi_gui::app::SettingsSubCategory::AppearanceGui,
+            "en",
             &[
-                "フォントサイズ (Font Size):",
-                "行間倍率 (Line Height):",
-                "ミニマップ幅 (Minimap Width):",
+                (
+                    vivivi_gui::app::SettingsSubCategory::GeneralBasic,
+                    &[
+                        "Default Encoding:",
+                        "Default Line Ending:",
+                        "Display Language:",
+                        "Clipboard Sync:",
+                    ],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::AppearanceTheme,
+                    &["Color Theme:"],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::AppearanceGui,
+                    &["Font Size:", "Line Height:", "Minimap Width:"],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::InvisiblesMain,
+                    &[
+                        "Full-width Space:",
+                        "Space Glyph:",
+                        "Tab Glyph:",
+                        "EOL Glyph:",
+                    ],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::EditingMain,
+                    &["Tab Width:"],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::KeymapBasic,
+                    &["Mode", "Keys", "Normal", "v, V, Ctrl-v"],
+                ),
+                (
+                    vivivi_gui::app::SettingsSubCategory::KeymapTools,
+                    &["Mode", "Key / Command", ":preferences"],
+                ),
             ],
-        ),
-        (
-            vivivi_gui::app::SettingsSubCategory::InvisiblesMain,
-            &[
-                "全角スペース記号:",
-                "半角スペース記号:",
-                "タブ文字記号 (Tab):",
-                "改行記号 (EOL):",
-            ],
-        ),
-        (
-            vivivi_gui::app::SettingsSubCategory::EditingMain,
-            &["タブ幅 (Tab Stop):"],
-        ),
-        (
-            vivivi_gui::app::SettingsSubCategory::KeymapBasic,
-            &["モード / キー", "機能・コマンド", "Normal", "v, V, Ctrl-v"],
-        ),
-        (
-            vivivi_gui::app::SettingsSubCategory::KeymapTools,
-            &["モード / キー", "機能・コマンド", ":preferences"],
         ),
     ];
 
-    for (sub, targets) in expected_single_line_by_sub {
-        gui.settings_dialog.select_sub_category(*sub);
-        let mut last_output = None;
-        for _ in 0..2 {
-            let raw_input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(1600.0, 900.0),
-                )),
-                ..Default::default()
-            };
-            last_output = Some({
-                let mut __out = ctx.run_ui(raw_input, |ui| {
-                    let ctx = &ui.ctx().clone();
-                    gui.render_settings_dialog(ctx);
+    for (lang, expected_single_line_by_sub) in test_cases {
+        gui.settings_dialog.draft_config.general.menu_language = (*lang).to_string();
+        let is_ja = *lang == "ja";
+        for (sub, targets) in *expected_single_line_by_sub {
+            gui.settings_dialog.select_sub_category(*sub);
+            let mut last_output = None;
+            for _ in 0..2 {
+                let raw_input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1600.0, 900.0),
+                    )),
+                    ..Default::default()
+                };
+                last_output = Some({
+                    let mut __out = ctx.run_ui(raw_input, |ui| {
+                        let ctx = &ui.ctx().clone();
+                        gui.render_settings_dialog(ctx);
+                    });
+                    __out.textures_delta.clear();
+                    __out
                 });
-                __out.textures_delta.clear();
-                __out
-            });
-        }
-        let output = last_output.expect("描画出力が得られること");
-        let mut row_counts = std::collections::HashMap::new();
-        for clipped in &output.shapes {
-            collect_text_galley_row_counts(&clipped.shape, &mut row_counts);
-        }
+            }
+            let output = last_output.expect("描画出力が得られること");
+            let mut row_counts = std::collections::HashMap::new();
+            for clipped in &output.shapes {
+                collect_text_galley_row_counts(&clipped.shape, &mut row_counts);
+            }
 
-        // 左ペインのカテゴリ一覧も 1 行で収まっていること
-        for c in vivivi_gui::app::SettingsCategory::all() {
-            let cat_label = format!("{} {}", c.icon(), c.display_name());
-            if let Some(&rows) = row_counts.get(&cat_label) {
+            // 左ペインのカテゴリ一覧も 1 行で収まっていること
+            for c in vivivi_gui::app::SettingsCategory::all() {
+                let cat_label = format!("{} {}", c.icon(), c.display_name_for(is_ja));
+                if let Some(&rows) = row_counts.get(&cat_label) {
+                    assert_eq!(
+                        rows, 1,
+                        "[{lang}] 左ペインのカテゴリ「{cat_label}」が改行されている (rows={rows})"
+                    );
+                }
+            }
+
+            for target in *targets {
+                let rows = row_counts.get(*target).copied().unwrap_or_else(|| {
+                    panic!("[{lang}] 対象ラベル「{target}」が見つかりません ({sub:?})")
+                });
                 assert_eq!(
                     rows, 1,
-                    "左ペインのカテゴリ「{cat_label}」が改行されている (rows={rows})"
+                    "[{lang}] 設定項目「{target}」({sub:?}) が改行されている (rows={rows})"
                 );
             }
-        }
-
-        for target in *targets {
-            let rows = row_counts
-                .get(*target)
-                .copied()
-                .unwrap_or_else(|| panic!("対象ラベル「{target}」が見つかりません ({sub:?})"));
-            assert_eq!(
-                rows, 1,
-                "設定項目「{target}」({sub:?}) が改行されている (rows={rows})"
-            );
         }
     }
 }
@@ -570,11 +622,73 @@ fn test_settings_dialog_all_subcategories_fit_without_scroll() {
     gui.settings_dialog.open(&gui.core.config);
 
     let ctx = egui::Context::default();
-    let mut checked_count = 0usize;
+    for lang in ["ja", "en"] {
+        gui.settings_dialog.draft_config.general.menu_language = lang.to_string();
+        let mut checked_count = 0usize;
+        for cat in vivivi_gui::app::SettingsCategory::all() {
+            for &sub in cat.sub_categories() {
+                gui.settings_dialog.select_sub_category(sub);
+                for _ in 0..3 {
+                    let raw_input = egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(1600.0, 900.0),
+                        )),
+                        ..Default::default()
+                    };
+                    let mut out = ctx.run_ui(raw_input, |ui| {
+                        let ctx = &ui.ctx().clone();
+                        gui.render_settings_dialog(ctx);
+                    });
+                    out.textures_delta.clear();
+                }
+                assert!(
+                    !gui.settings_dialog.last_right_pane_overflow,
+                    "[{lang}] サブカテゴリ {sub:?} ({cat:?}) が固定サイズ 920x640 の右ペインからはみ出しスクロールが発生している"
+                );
+                checked_count += 1;
+            }
+        }
+        assert_eq!(checked_count, 11);
+    }
+}
+
+#[test]
+fn test_settings_dialog_english_mode_contains_no_japanese_and_live_switches() {
+    fn contains_japanese(s: &str) -> bool {
+        s.chars().any(|c| {
+            matches!(c,
+                '\u{3040}'..='\u{309F}' // ひらがな
+                | '\u{30A0}'..='\u{30FF}' // カタカナ
+                | '\u{4E00}'..='\u{9FFF}' // CJK統合漢字
+                | '\u{3001}'..='\u{303F}' // CJK記号・句読点（\u{3000}は不可視文字設定の既定値）
+                | '\u{FF01}'..='\u{FF60}' // 全角英数・記号
+            )
+        })
+    }
+
+    let core = App::new("hello", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(core);
+    gui.settings_dialog.open(&gui.core.config);
+    let ctx = egui::Context::default();
+
+    // 1. 日本語モードではカテゴリ名に "(General)" 等の英語括弧併記がないこと
+    gui.settings_dialog.draft_config.general.menu_language = "ja".to_string();
+    for cat in vivivi_gui::app::SettingsCategory::all() {
+        let ja_name = cat.display_name_for(true);
+        assert!(
+            !ja_name.contains('(') && !ja_name.contains(')'),
+            "日本語カテゴリ名に括弧併記が残っている: {ja_name}"
+        );
+    }
+
+    // 2. 保存前ドラフトで "en" に切り替えた瞬間、全 11 サブカテゴリで日本語文字が 0 件であること
+    gui.settings_dialog.draft_config.general.menu_language = "en".to_string();
     for cat in vivivi_gui::app::SettingsCategory::all() {
         for &sub in cat.sub_categories() {
             gui.settings_dialog.select_sub_category(sub);
-            for _ in 0..3 {
+            let mut last_output = None;
+            for _ in 0..2 {
                 let raw_input = egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -582,20 +696,28 @@ fn test_settings_dialog_all_subcategories_fit_without_scroll() {
                     )),
                     ..Default::default()
                 };
-                let mut out = ctx.run_ui(raw_input, |ui| {
-                    let ctx = &ui.ctx().clone();
-                    gui.render_settings_dialog(ctx);
+                last_output = Some({
+                    let mut out = ctx.run_ui(raw_input, |ui| {
+                        let ctx = &ui.ctx().clone();
+                        gui.render_settings_dialog(ctx);
+                    });
+                    out.textures_delta.clear();
+                    out
                 });
-                out.textures_delta.clear();
             }
-            assert!(
-                !gui.settings_dialog.last_right_pane_overflow,
-                "サブカテゴリ {sub:?} ({cat:?}) が固定サイズ 920x640 の右ペインからはみ出しスクロールが発生している"
-            );
-            checked_count += 1;
+            let output = last_output.expect("描画出力が得られること");
+            let mut row_counts = std::collections::HashMap::new();
+            for clipped in &output.shapes {
+                collect_text_galley_row_counts(&clipped.shape, &mut row_counts);
+            }
+            for text in row_counts.keys() {
+                assert!(
+                    !contains_japanese(text),
+                    "英語モード ({sub:?}) に日本語テキストが混入しています: {text:?}"
+                );
+            }
         }
     }
-    assert_eq!(checked_count, 11);
 }
 
 /// シナリオ 13: GUI のアウトラインサイドバーが起動直後およびバッファ編集後に自動で同期されること。

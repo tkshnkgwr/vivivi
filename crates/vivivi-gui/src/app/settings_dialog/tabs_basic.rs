@@ -6,30 +6,39 @@ use vivivi_app::theme::Theme;
 use super::super::ViviviGuiApp;
 
 impl ViviviGuiApp {
-    /// 1-1. 一般 (General): 基本・エンコーディング
+    /// 1-1. 一般: 基本・エンコーディング
     pub(super) fn render_category_general_basic(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
+        let is_ja = self.settings_is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         super::super::panels::ui_icons::ui_icon_heading(
             ui,
             super::super::panels::ui_icons::UiIcon::Gear,
-            "1. 一般設定 — 基本・エンコーディング",
+            tr(
+                "1. 一般設定 — 基本・エンコーディング",
+                "1. General — Basic & Encoding",
+            ),
         );
         ui.label(
-            egui::RichText::new(
+            egui::RichText::new(tr(
                 "新規作成時の文字コード・改行コード、クリップボード同期、表示言語、復旧保護を設定します。",
-            )
+                "Configure default encoding, line endings, clipboard sync, UI language, and crash recovery.",
+            ))
             .color(pal.fg_dimmed),
         );
         ui.separator();
 
         ui.group(|ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(egui::RichText::new("【文字コード・改行・言語】").strong());
+            ui.label(
+                egui::RichText::new(tr("【文字コード・改行・言語】", "Encoding, Line Endings & Language"))
+                    .strong(),
+            );
             egui::Grid::new("general_grid")
                 .num_columns(2)
                 .spacing([24.0, 8.0])
                 .show(ui, |ui| {
-                    Self::nowrap_label(ui, "デフォルト文字コード (Encoding):");
+                    Self::nowrap_label(ui, tr("デフォルト文字コード:", "Default Encoding:"));
                     egui::ComboBox::from_id_salt("general_encoding")
                         .selected_text(&self.settings_dialog.draft_config.general.default_encoding)
                         .show_ui(ui, |ui| {
@@ -43,7 +52,9 @@ impl ViviviGuiApp {
                         });
                     ui.end_row();
 
-                    Self::nowrap_label(ui, "デフォルト改行形式 (Fileformat):");
+                    Self::nowrap_label(ui, tr("デフォルト改行形式:", "Default Line Ending:"));
+                    let unix_label = "Unix / Linux / macOS (LF / unix)";
+                    let dos_label = "Windows (CRLF / dos)";
                     egui::ComboBox::from_id_salt("general_ff")
                         .selected_text(
                             match self
@@ -53,64 +64,57 @@ impl ViviviGuiApp {
                                 .default_fileformat
                                 .as_str()
                             {
-                                "dos" => "Windows (CRLF / dos)",
-                                _ => "Unix / Linux / macOS (LF / unix)",
+                                "dos" => dos_label,
+                                _ => unix_label,
                             },
                         )
                         .show_ui(ui, |ui| {
                             ui.selectable_value(
                                 &mut self.settings_dialog.draft_config.general.default_fileformat,
                                 "unix".to_string(),
-                                "Unix / Linux / macOS (LF / unix)",
+                                unix_label,
                             );
                             ui.selectable_value(
                                 &mut self.settings_dialog.draft_config.general.default_fileformat,
                                 "dos".to_string(),
-                                "Windows (CRLF / dos)",
+                                dos_label,
                             );
                         });
                     ui.end_row();
 
-                    Self::nowrap_label(ui, "メニュー表示言語 (Menu Language):");
+                    Self::nowrap_label(ui, tr("表示言語:", "Display Language:"));
+                    let ja_choice = tr("日本語", "Japanese");
+                    let en_choice = "English";
                     egui::ComboBox::from_id_salt("general_menu_language")
-                        .selected_text(
-                            match self
-                                .settings_dialog
-                                .draft_config
-                                .general
-                                .menu_language
-                                .as_str()
-                            {
-                                "en" => "English (英語)",
-                                _ => "日本語 (Japanese)",
-                            },
-                        )
+                        .selected_text(if is_ja { "日本語" } else { "English" })
                         .show_ui(ui, |ui| {
                             ui.selectable_value(
                                 &mut self.settings_dialog.draft_config.general.menu_language,
                                 "ja".to_string(),
-                                "日本語 (Japanese)",
+                                ja_choice,
                             );
                             ui.selectable_value(
                                 &mut self.settings_dialog.draft_config.general.menu_language,
                                 "en".to_string(),
-                                "English (英語)",
+                                en_choice,
                             );
                         });
                     ui.end_row();
                 });
             ui.add_space(4.0);
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "• 既存ファイルを開く際は文字コード・改行を自動判別し、保存時も元の形式を維持します。",
-                )
+                    "• Existing files auto-detect encoding and line endings and preserve them on save.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
             ui.label(
-                egui::RichText::new(
-                    "• 上記の既定値は新規バッファ作成時や判別不能時（空ファイル等）に使用されます。変更は :set fenc=... / :set ff=... でも一時切替可能です。",
-                )
+                egui::RichText::new(tr(
+                    "• 上記の既定値は新規バッファ作成時や判別不能時（空ファイル等）に使用されます。:set fenc=... / :set ff=... で一時切替可能です。",
+                    "• Defaults apply to new or empty buffers. Override per session with :set fenc=... or :set ff=....",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
@@ -119,51 +123,56 @@ impl ViviviGuiApp {
         ui.add_space(8.0);
         ui.group(|ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(egui::RichText::new("【クリップボード連携】").strong());
+            ui.label(egui::RichText::new(tr("【クリップボード連携】", "Clipboard Integration")).strong());
+            let cb_none = tr("none（同期無効 / 内部独立）", "none (internal registers only)");
+            let cb_unnamed = tr("unnamed（* レジスタ同期）", "unnamed (sync * register)");
+            let cb_unnamedplus = tr("unnamedplus（+ レジスタ同期）", "unnamedplus (sync + register)");
             egui::Grid::new("general_clipboard_grid")
                 .num_columns(2)
                 .spacing([24.0, 8.0])
                 .show(ui, |ui| {
-                    Self::nowrap_label(ui, "クリップボード同期 (Clipboard):");
+                    Self::nowrap_label(ui, tr("クリップボード同期:", "Clipboard Sync:"));
                     egui::ComboBox::from_id_salt("general_clipboard")
                         .selected_text(
                             match self.settings_dialog.draft_config.general.clipboard.as_str() {
-                                "unnamed" => "unnamed (* レジスタ同期)",
-                                "unnamedplus" => "unnamedplus (+ レジスタ同期)",
-                                _ => "none (同期無効 / 内部独立)",
+                                "unnamed" => cb_unnamed,
+                                "unnamedplus" => cb_unnamedplus,
+                                _ => cb_none,
                             },
                         )
                         .show_ui(ui, |ui| {
                             ui.selectable_value(
                                 &mut self.settings_dialog.draft_config.general.clipboard,
                                 "none".to_string(),
-                                "none (同期無効 / 内部独立)",
+                                cb_none,
                             );
                             ui.selectable_value(
                                 &mut self.settings_dialog.draft_config.general.clipboard,
                                 "unnamed".to_string(),
-                                "unnamed (* レジスタ同期)",
+                                cb_unnamed,
                             );
                             ui.selectable_value(
                                 &mut self.settings_dialog.draft_config.general.clipboard,
                                 "unnamedplus".to_string(),
-                                "unnamedplus (+ レジスタ同期)",
+                                cb_unnamedplus,
                             );
                         });
                     ui.end_row();
                 });
             ui.add_space(4.0);
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "• none: 通常の y / p は内部レジスタのみで完結し、\"+y / \"*p 等の明示指定時のみ OS クリップボードを使います。",
-                )
+                    "• none: y / p stay internal; use \"+y / \"*p explicitly for the OS clipboard.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "• unnamed / unnamedplus: 無名レジスタ（通常の y / d / p）を OS クリップボードと双方向同期します（:set cb=unnamed でも切替可）。",
-                )
+                    "• unnamed / unnamedplus: sync y / d / p directly with the OS clipboard (:set cb=unnamed).",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
@@ -172,62 +181,74 @@ impl ViviviGuiApp {
         ui.add_space(8.0);
         ui.group(|ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(egui::RichText::new("【安全保護・クラッシュ復旧】").strong());
+            ui.label(egui::RichText::new(tr("【安全保護・クラッシュ復旧】", "Safety & Crash Recovery")).strong());
             ui.checkbox(
                 &mut self.settings_dialog.draft_config.general.crash_recovery,
-                "異常終了・クラッシュ時の自動スワップ保存 (:recover 有効化)",
+                tr(
+                    "異常終了・クラッシュ時の自動スワップ保存（:recover 有効化）",
+                    "Auto-save swap files for crash recovery (:recover)",
+                ),
             );
             ui.label(
-                egui::RichText::new(
-                    "  ※ 20打鍵ごとおよび Normal モード復帰時に .<ファイル名>.swp を自動保存します。次回起動時に未整理スワップを検出すると :recover で未保存データを復旧できます。",
-                )
+                egui::RichText::new(tr(
+                    "  ※ 20打鍵ごとおよび Normal モード復帰時に .<ファイル名>.swp を自動保存し、次回起動時に :recover で復旧できます。",
+                    "  * Saves .<filename>.swp every 20 keystrokes and on Normal mode exit for recovery via :recover.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
             ui.add_space(2.0);
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "  ※ 設定ファイルの保存先: %USERPROFILE%\\.vivivi\\config.toml（:mkvivivirc で保存、:source で再読込）",
-                )
+                    "  * Config file path: %USERPROFILE%\\.vivivi\\config.toml (save with :mkvivivirc, reload with :source).",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
         });
     }
 
-    /// 1-2. 一般 (General): 更新・OS連携
+    /// 1-2. 一般: 更新・OS連携
     pub(super) fn render_category_general_update_os(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
+        let is_ja = self.settings_is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         super::super::panels::ui_icons::ui_icon_heading(
             ui,
             super::super::panels::ui_icons::UiIcon::Gear,
-            "1. 一般設定 — 更新・OS連携",
+            tr("1. 一般設定 — 更新・OS連携", "1. General — Updates & OS"),
         );
         ui.label(
-            egui::RichText::new(
+            egui::RichText::new(tr(
                 "自動アップデート確認の頻度・対象チャネル、および Windows エクスプローラー連携を設定します。",
-            )
+                "Configure update check frequency, release channel, and Windows Explorer integration.",
+            ))
             .color(pal.fg_dimmed),
         );
         ui.separator();
 
         ui.group(|ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(egui::RichText::new("【アップデート確認】").strong());
+            ui.label(egui::RichText::new(tr("【アップデート確認】", "Updates")).strong());
             ui.checkbox(
                 &mut self.settings_dialog.draft_config.general.check_update,
-                "起動時の更新確認 (Check for Updates)",
+                tr("起動時に更新を確認する", "Check for updates on startup"),
             );
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "  ※ 起動時にバックグラウンドで GitHub Releases の新版を確認します（オフライン時は静かにスキップ）。",
-                )
+                    "  * Checks GitHub Releases in the background on startup (silently skipped when offline).",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
             ui.checkbox(
                 &mut self.settings_dialog.draft_config.general.update_prerelease,
-                "プレリリース版 (alpha / beta / rc) も更新対象に含める",
+                tr(
+                    "プレリリース版（alpha / beta / rc）も更新対象に含める",
+                    "Include pre-release versions (alpha / beta / rc)",
+                ),
             );
 
             ui.add_space(4.0);
@@ -235,17 +256,21 @@ impl ViviviGuiApp {
                 .num_columns(2)
                 .spacing([12.0, 6.0])
                 .show(ui, |ui| {
-                    Self::nowrap_label(ui, "自動更新チェック間隔:");
+                    Self::nowrap_label(ui, tr("自動更新チェック間隔:", "Check Interval:"));
                     let interval = self
                         .settings_dialog
                         .draft_config
                         .general
                         .update_check_interval_hours;
+                    let interval_0 = tr("毎回起動時に確認 (0時間)", "Every startup (0h)");
+                    let interval_24 = tr("1日1回 (24時間)", "Daily (24h)");
+                    let interval_168 = tr("1週間ごと (168時間)", "Weekly (168h)");
+                    let interval_custom = tr("カスタム間隔", "Custom");
                     let interval_label = match interval {
-                        0 => "毎回起動時に確認 (0時間)",
-                        24 => "1日1回 (24時間)",
-                        168 => "1週間ごと (168時間)",
-                        _ => "カスタム間隔",
+                        0 => interval_0,
+                        24 => interval_24,
+                        168 => interval_168,
+                        _ => interval_custom,
                     };
                     egui::ComboBox::from_id_salt("general_update_interval")
                         .selected_text(interval_label)
@@ -257,7 +282,7 @@ impl ViviviGuiApp {
                                     .general
                                     .update_check_interval_hours,
                                 0,
-                                "毎回起動時に確認 (0時間)",
+                                interval_0,
                             );
                             ui.selectable_value(
                                 &mut self
@@ -266,7 +291,7 @@ impl ViviviGuiApp {
                                     .general
                                     .update_check_interval_hours,
                                 24,
-                                "1日1回 (24時間)",
+                                interval_24,
                             );
                             ui.selectable_value(
                                 &mut self
@@ -275,7 +300,7 @@ impl ViviviGuiApp {
                                     .general
                                     .update_check_interval_hours,
                                 168,
-                                "1週間ごと (168時間)",
+                                interval_168,
                             );
                         });
                     ui.end_row();
@@ -290,12 +315,13 @@ impl ViviviGuiApp {
             {
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    Self::nowrap_label(
-                        ui,
-                        egui::RichText::new(format!("スキップ中のバージョン: v{skipped}"))
-                            .color(pal.fg_dimmed),
-                    );
-                    if ui.button("スキップ解除").clicked() {
+                    let msg = if is_ja {
+                        format!("スキップ中のバージョン: v{skipped}")
+                    } else {
+                        format!("Skipped version: v{skipped}")
+                    };
+                    Self::nowrap_label(ui, egui::RichText::new(msg).color(pal.fg_dimmed));
+                    if ui.button(tr("スキップ解除", "Clear Skip")).clicked() {
                         self.settings_dialog
                             .draft_config
                             .general
@@ -310,11 +336,17 @@ impl ViviviGuiApp {
                 if super::super::panels::ui_icons::ui_icon_button(
                     ui,
                     super::super::panels::ui_icons::UiIcon::Refresh,
-                    "今すぐ更新を確認 (:checkupdate)",
+                    tr(
+                        "今すぐ更新を確認 (:checkupdate)",
+                        "Check Now (:checkupdate)",
+                    ),
                 )
                 .clicked()
                 {
-                    self.core.status_message = Some("🔄 アップデートを確認中...".to_string());
+                    self.core.status_message = Some(
+                        self.tr("🔄 アップデートを確認中...", "Checking for updates...")
+                            .to_string(),
+                    );
                     self.core.check_for_updates(true);
                 }
 
@@ -328,9 +360,14 @@ impl ViviviGuiApp {
                                 14.0,
                                 pal.accent_cyan,
                             );
+                            let avail_msg = if is_ja {
+                                format!("v{} が利用可能です", rel.version)
+                            } else {
+                                format!("v{} is available", rel.version)
+                            };
                             Self::nowrap_label(
                                 ui,
-                                egui::RichText::new(format!("v{} が利用可能です", rel.version))
+                                egui::RichText::new(avail_msg)
                                     .color(pal.accent_cyan)
                                     .strong(),
                             );
@@ -338,7 +375,7 @@ impl ViviviGuiApp {
                         if super::super::panels::ui_icons::ui_icon_button(
                             ui,
                             super::super::panels::ui_icons::UiIcon::Download,
-                            "ダウンロード",
+                            tr("ダウンロード", "Download"),
                         )
                         .clicked()
                         {
@@ -347,7 +384,7 @@ impl ViviviGuiApp {
                         if super::super::panels::ui_icons::ui_icon_button(
                             ui,
                             super::super::panels::ui_icons::UiIcon::ExternalLink,
-                            "リリースページ",
+                            tr("リリースページ", "Release Page"),
                         )
                         .clicked()
                             && let Err(e) = self.core.open_release_page()
@@ -357,7 +394,7 @@ impl ViviviGuiApp {
                         if super::super::panels::ui_icons::ui_icon_button(
                             ui,
                             super::super::panels::ui_icons::UiIcon::SkipForward,
-                            "スキップ",
+                            tr("スキップ", "Skip"),
                         )
                         .clicked()
                         {
@@ -376,9 +413,13 @@ impl ViviviGuiApp {
                     moult_update::UpdateStatus::Downloading { downloaded, total } => {
                         let text = if let Some(tot) = total {
                             let pct = (downloaded * 100).checked_div(tot).unwrap_or(0);
-                            format!("ダウンロード中... {pct}%")
+                            if is_ja {
+                                format!("ダウンロード中... {pct}%")
+                            } else {
+                                format!("Downloading... {pct}%")
+                            }
                         } else {
-                            "ダウンロード中...".to_string()
+                            tr("ダウンロード中...", "Downloading...").to_string()
                         };
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
@@ -396,7 +437,7 @@ impl ViviviGuiApp {
                         if super::super::panels::ui_icons::ui_icon_button(
                             ui,
                             super::super::panels::ui_icons::UiIcon::Close,
-                            "キャンセル",
+                            tr("キャンセル", "Cancel"),
                         )
                         .clicked()
                         {
@@ -412,14 +453,21 @@ impl ViviviGuiApp {
                                 14.0,
                                 pal.accent_green,
                             );
+                            let ready_msg = if is_ja {
+                                format!("v{} 準備完了", release.version)
+                            } else {
+                                format!("v{} ready", release.version)
+                            };
                             Self::nowrap_label(
                                 ui,
-                                egui::RichText::new(format!("v{} 準備完了", release.version))
+                                egui::RichText::new(ready_msg)
                                     .color(pal.accent_green)
                                     .strong(),
                             );
                         });
-                        if ui.button("反映して再起動").clicked()
+                        if ui
+                            .button(tr("反映して再起動", "Apply & Restart"))
+                            .clicked()
                             && let Err(e) = self.core.apply_update_and_restart()
                         {
                             self.core.status_message = Some(e);
@@ -436,8 +484,11 @@ impl ViviviGuiApp {
                             );
                             Self::nowrap_label(
                                 ui,
-                                egui::RichText::new("最新バージョンを利用中です")
-                                    .color(pal.fg_dimmed),
+                                egui::RichText::new(tr(
+                                    "最新バージョンを利用中です",
+                                    "You are up to date",
+                                ))
+                                .color(pal.fg_dimmed),
                             );
                         });
                     }
@@ -452,7 +503,8 @@ impl ViviviGuiApp {
                             );
                             Self::nowrap_label(
                                 ui,
-                                egui::RichText::new("照会中...").color(pal.accent_blue),
+                                egui::RichText::new(tr("照会中...", "Checking..."))
+                                    .color(pal.accent_blue),
                             );
                         });
                     }
@@ -460,7 +512,7 @@ impl ViviviGuiApp {
                         if super::super::panels::ui_icons::ui_icon_button(
                             ui,
                             super::super::panels::ui_icons::UiIcon::ExternalLink,
-                            "手動ダウンロード",
+                            tr("手動ダウンロード", "Manual Download"),
                         )
                         .clicked()
                             && let Err(e) = self.core.open_release_page()
@@ -472,7 +524,6 @@ impl ViviviGuiApp {
                 }
             });
 
-            // 長いネットワーク/TLS エラー文は別行で確実に折り返し表示し、ウィンドウ幅の拡張を防止
             if let moult_update::UpdateStatus::Failed(ref err) = status {
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
@@ -491,9 +542,10 @@ impl ViviviGuiApp {
             }
             ui.add_space(2.0);
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "  ※ チェック結果キャッシュ: %USERPROFILE%\\.vivivi\\cache\\update_check.json",
-                )
+                    "  * Check cache: %USERPROFILE%\\.vivivi\\cache\\update_check.json",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
@@ -503,66 +555,91 @@ impl ViviviGuiApp {
         if crate::shell_integration::is_supported() {
             ui.group(|ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(egui::RichText::new("【Windows エクスプローラー連携】").strong());
+                ui.label(
+                    egui::RichText::new(tr(
+                        "【Windows エクスプローラー連携】",
+                        "Windows Explorer Integration",
+                    ))
+                    .strong(),
+                );
                 ui.checkbox(
                     &mut self
                         .settings_dialog
                         .shell_integration_draft
                         .open_file_context_menu,
-                    "ファイルの右クリック（「Vivivi で開く」＆「プログラムから開く」）に追加",
+                    tr(
+                        "ファイルの右クリック（「Vivivi で開く」＆「プログラムから開く」）に追加",
+                        "Add to file context menu (\"Open with Vivivi\" & Open With)",
+                    ),
                 );
                 ui.checkbox(
                     &mut self
                         .settings_dialog
                         .shell_integration_draft
                         .open_folder_context_menu,
-                    "フォルダの右クリックメニューに「Vivivi で開く」を追加",
+                    tr(
+                        "フォルダの右クリックメニューに「Vivivi で開く」を追加",
+                        "Add \"Open with Vivivi\" to folder context menu",
+                    ),
                 );
                 ui.checkbox(
                     &mut self.settings_dialog.shell_integration_draft.send_to_menu,
-                    "「送る (SendTo)」メニューに Vivivi を追加（複数ファイル一括対応）",
+                    tr(
+                        "「送る (SendTo)」メニューに Vivivi を追加（複数ファイル一括対応）",
+                        "Add Vivivi to the SendTo menu (supports multiple files)",
+                    ),
                 );
                 ui.add_space(2.0);
                 ui.label(
-                    egui::RichText::new(
+                    egui::RichText::new(tr(
                         "  ※ 管理者権限不要（HKCU ユーザー領域へ登録）。「適用」または「保存して閉じる」で反映されます。",
-                    )
+                        "  * No admin rights required (registered under HKCU). Applied on Apply or Save & Close.",
+                    ))
                     .color(pal.fg_dimmed)
                     .small(),
                 );
             });
         } else {
             ui.label(
-                egui::RichText::new("※ Windows エクスプローラー連携は Windows 環境専用機能です。")
-                    .small()
-                    .color(pal.fg_dimmed),
+                egui::RichText::new(tr(
+                    "※ Windows エクスプローラー連携は Windows 環境専用機能です。",
+                    "* Explorer integration is available on Windows only.",
+                ))
+                .small()
+                .color(pal.fg_dimmed),
             );
         }
     }
 
-    /// 2-1. 表示・外観 (Appearance): テーマ・表示オプション
+    /// 2-1. 表示・外観: テーマ・表示オプション
     pub(super) fn render_category_appearance_theme(
         &mut self,
         ui: &mut egui::Ui,
         _ctx: &egui::Context,
     ) {
         let pal = self.palette();
+        let is_ja = self.settings_is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         super::super::panels::ui_icons::ui_icon_heading(
             ui,
             super::super::panels::ui_icons::UiIcon::Sliders,
-            "2. 表示・外観 — テーマ・表示オプション",
+            tr(
+                "2. 表示・外観 — テーマ・表示オプション",
+                "2. Appearance — Theme & Display",
+            ),
         );
         ui.label(
-            egui::RichText::new(
+            egui::RichText::new(tr(
                 "カラーテーマの選択およびエディタ本文の行番号・ルーラー・折り返し・変更マーカーを設定します。",
-            )
+                "Select a color theme and toggle line numbers, ruler, wrap, and gutter change markers.",
+            ))
             .color(pal.fg_dimmed),
         );
         ui.separator();
 
         ui.group(|ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(egui::RichText::new("【カラーテーマ】").strong());
+            ui.label(egui::RichText::new(tr("【カラーテーマ】", "Color Theme")).strong());
             let current_theme = self.settings_dialog.draft_config.appearance.theme.clone();
             let preview_theme = match &self.settings_dialog.theme_preview_cache {
                 Some((cached_name, cached_theme)) if cached_name == &current_theme => {
@@ -579,7 +656,7 @@ impl ViviviGuiApp {
                 .num_columns(2)
                 .spacing([24.0, 8.0])
                 .show(ui, |ui| {
-                    Self::nowrap_label(ui, "カラーテーマ (Color Theme):");
+                    Self::nowrap_label(ui, tr("カラーテーマ:", "Color Theme:"));
                     let selected_label =
                         format!("[{}] {}", preview_theme.variant_label(), current_theme);
                     egui::ComboBox::from_id_salt("appearance_theme_combo")
@@ -607,7 +684,7 @@ impl ViviviGuiApp {
                                     "{} ({})\n{}",
                                     item_theme.meta.name,
                                     item_theme.variant_label(),
-                                    item_theme.display_description()
+                                    item_theme.display_description_for(is_ja)
                                 ));
                             }
                         });
@@ -619,11 +696,11 @@ impl ViviviGuiApp {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 5.0;
                 let swatches = [
-                    ("背景", preview_theme.ui.bg_editor),
-                    ("文字", preview_theme.ui.fg_text),
-                    ("予約語", preview_theme.syntax.keyword),
-                    ("文字列", preview_theme.syntax.string),
-                    ("コメント", preview_theme.syntax.comment),
+                    (tr("背景", "Background"), preview_theme.ui.bg_editor),
+                    (tr("文字", "Text"), preview_theme.ui.fg_text),
+                    (tr("予約語", "Keyword"), preview_theme.syntax.keyword),
+                    (tr("文字列", "String"), preview_theme.syntax.string),
+                    (tr("コメント", "Comment"), preview_theme.syntax.comment),
                 ];
                 for (swatch_label, tc) in swatches {
                     let (rect, resp) =
@@ -643,7 +720,7 @@ impl ViviviGuiApp {
                     egui::RichText::new(format!(
                         "{} — {}",
                         preview_theme.variant_label(),
-                        preview_theme.display_description()
+                        preview_theme.display_description_for(is_ja)
                     ))
                     .small()
                     .color(pal.fg_dimmed),
@@ -651,9 +728,10 @@ impl ViviviGuiApp {
             });
             ui.add_space(3.0);
             ui.label(
-                egui::RichText::new(
-                    "  ※ %USERPROFILE%\\.vivivi\\themes\\<名前>.toml に自作テーマを置くと自動で一覧に追加されます（:colorscheme <名前> で即時切替、詳細は :help theme）。",
-                )
+                egui::RichText::new(tr(
+                    "  ※ %USERPROFILE%\\.vivivi\\themes\\<名前>.toml に自作テーマを置くと一覧に追加されます（:colorscheme <名前>、詳細: :help theme）。",
+                    "  * Place custom themes in %USERPROFILE%\\.vivivi\\themes\\<name>.toml to list them here (:colorscheme <name>, :help theme).",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
@@ -662,88 +740,118 @@ impl ViviviGuiApp {
         ui.add_space(8.0);
         ui.group(|ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(egui::RichText::new("【本文表示オプション】").strong());
+            ui.label(egui::RichText::new(tr("【本文表示オプション】", "Editor Display")).strong());
             ui.checkbox(
                 &mut self.settings_dialog.draft_config.appearance.line_number,
-                "行番号を表示する (Line Numbers / :set number)",
+                tr(
+                    "行番号を表示する（:set number）",
+                    "Show line numbers (:set number)",
+                ),
             );
             ui.label(
-                egui::RichText::new("  ※ 左ガターに絶対行番号を表示します（:set nonu で非表示）。")
-                    .small()
-                    .color(pal.fg_dimmed),
+                egui::RichText::new(tr(
+                    "  ※ 左ガターに絶対行番号を表示します（:set nonu で非表示）。",
+                    "  * Shows absolute line numbers in the left gutter (:set nonu to hide).",
+                ))
+                .small()
+                .color(pal.fg_dimmed),
             );
             ui.checkbox(
                 &mut self.settings_dialog.draft_config.appearance.relative_number,
-                "相対行番号を表示する (Relative Numbers / :set relativenumber)",
+                tr(
+                    "相対行番号を表示する（:set relativenumber）",
+                    "Show relative line numbers (:set relativenumber)",
+                ),
             );
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "  ※ カーソル行からの距離を表示し、5j / 12k などの移動量を即座に把握できます。",
-                )
+                    "  * Displays distance from the cursor line for quick 5j / 12k motions.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
             ui.checkbox(
                 &mut self.settings_dialog.draft_config.appearance.ruler,
-                "上部桁ルーラーを表示する (Ruler / :set ruler)",
+                tr(
+                    "上部桁ルーラーを表示する（:set ruler）",
+                    "Show top column ruler (:set ruler)",
+                ),
             );
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "  ※ 本文上端に列目盛りを表示し、桁揃えや固定長データの確認に便利です。",
-                )
+                    "  * Shows column ticks above the editor for alignment checks.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
             ui.checkbox(
                 &mut self.settings_dialog.draft_config.appearance.wrap,
-                "画面端で折り返す (Word Wrap / :set wrap)",
+                tr(
+                    "画面端で折り返す（:set wrap）",
+                    "Wrap long lines (:set wrap)",
+                ),
             );
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "  ※ OFF（:set nowrap）にすると長い行を折り返さず横スクロールで表示します。",
-                )
+                    "  * When off (:set nowrap), long lines scroll horizontally.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
             ui.checkbox(
                 &mut self.settings_dialog.draft_config.appearance.gutter_markers,
-                "変更行ガター強調を表示する (Change Markers: 黄=未保存, 緑=保存済)",
+                tr(
+                    "変更行ガター強調を表示する（黄=未保存, 緑=保存済）",
+                    "Show change gutter markers (yellow=unsaved, green=saved)",
+                ),
             );
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "  ※ 開いてから編集した行をガター左端のカラーバーで一目で判別できます。",
-                )
+                    "  * Highlights edited lines with a slim colored bar in the gutter.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
         });
     }
 
-    /// 2-2. 表示・外観 (Appearance): GUI・フォント・アイコン
+    /// 2-2. 表示・外観: GUI・フォント・アイコン
     pub(super) fn render_category_appearance_gui(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
+        let is_ja = self.settings_is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         super::super::panels::ui_icons::ui_icon_heading(
             ui,
             super::super::panels::ui_icons::UiIcon::Sliders,
-            "2. 表示・外観 — GUI・フォント・アイコン",
+            tr(
+                "2. 表示・外観 — GUI・フォント・アイコン",
+                "2. Appearance — GUI, Font & Icons",
+            ),
         );
         ui.label(
-            egui::RichText::new(
+            egui::RichText::new(tr(
                 "カーソル形状・フォントサイズ・行間・ミニマップ・ファイルアイコンテーマ（GUI 版専用）を設定します。",
-            )
+                "Configure cursor shape, font size, line height, minimap, and file icons (GUI only).",
+            ))
             .color(pal.fg_dimmed),
         );
         ui.separator();
 
         ui.group(|ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(egui::RichText::new("【カーソル・タイポグラフィ】").strong());
+            ui.label(
+                egui::RichText::new(tr("【カーソル・タイポグラフィ】", "Cursor & Typography")).strong(),
+            );
             ui.spacing_mut().slider_width = 180.0;
             egui::Grid::new("gui_appearance_grid")
                 .num_columns(2)
                 .spacing([24.0, 8.0])
                 .show(ui, |ui| {
-                    Self::nowrap_label(ui, "カーソル形状 (Cursor Shape):");
+                    Self::nowrap_label(ui, tr("カーソル形状:", "Cursor Shape:"));
                     ui.horizontal_wrapped(|ui| {
                         for shape in [
                             vivivi_app::CursorShape::Auto,
@@ -759,13 +867,13 @@ impl ViviviGuiApp {
                                     .gui
                                     .cursor_shape,
                                 shape,
-                                shape.label(),
+                                shape.label_for(is_ja),
                             );
                         }
                     });
                     ui.end_row();
 
-                    Self::nowrap_label(ui, "カーソル角丸 (Corner Radius):");
+                    Self::nowrap_label(ui, tr("カーソル角丸:", "Corner Radius:"));
                     ui.horizontal(|ui| {
                         ui.add(
                             egui::Slider::new(
@@ -782,12 +890,13 @@ impl ViviviGuiApp {
                         );
                         Self::nowrap_label(
                             ui,
-                            egui::RichText::new("（0.0px = 直角）").color(pal.fg_dimmed),
+                            egui::RichText::new(tr("（0.0px = 直角）", "(0.0px = sharp)"))
+                                .color(pal.fg_dimmed),
                         );
                     });
                     ui.end_row();
 
-                    Self::nowrap_label(ui, "フォントサイズ (Font Size):");
+                    Self::nowrap_label(ui, tr("フォントサイズ:", "Font Size:"));
                     ui.add(
                         egui::Slider::new(
                             &mut self.settings_dialog.draft_config.appearance.gui.font_size,
@@ -797,7 +906,7 @@ impl ViviviGuiApp {
                     );
                     ui.end_row();
 
-                    Self::nowrap_label(ui, "行間倍率 (Line Height):");
+                    Self::nowrap_label(ui, tr("行間倍率:", "Line Height:"));
                     ui.add(
                         egui::Slider::new(
                             &mut self
@@ -812,7 +921,7 @@ impl ViviviGuiApp {
                     );
                     ui.end_row();
 
-                    Self::nowrap_label(ui, "ミニマップ幅 (Minimap Width):");
+                    Self::nowrap_label(ui, tr("ミニマップ幅:", "Minimap Width:"));
                     ui.add(
                         egui::Slider::new(
                             &mut self
@@ -829,16 +938,18 @@ impl ViviviGuiApp {
                 });
             ui.add_space(3.0);
             ui.label(
-                egui::RichText::new(
-                    "  ※ Auto は Normal/Visual=ブロック、Insert=縦棒、Replace=下線へ自動切替します。:set cursor_shape=<値> でも変更できます。",
-                )
+                egui::RichText::new(tr(
+                    "  ※ 自動は Normal/Visual=ブロック、Insert=縦線、Replace=下線へ自動切替します。:set cursor_shape=<値> でも変更できます。",
+                    "  * Auto switches between Block (Normal/Visual), Beam (Insert), and Underline (Replace). Override via :set cursor_shape=<val>.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "  ※ フォントは PlemolJP 等の等幅フォントを自動検出し、全角・半角を 2:1 で厳密整列します。",
-                )
+                    "  * Auto-detects monospace fonts like PlemolJP with strict 2:1 wide/narrow grid alignment.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
@@ -847,21 +958,27 @@ impl ViviviGuiApp {
         ui.add_space(8.0);
         ui.group(|ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(egui::RichText::new("【ファイルアイコン・補助パネル】").strong());
+            ui.label(
+                egui::RichText::new(tr("【ファイルアイコン・補助パネル】", "File Icons & Panels")).strong(),
+            );
             egui::Grid::new("gui_icon_theme_grid")
                 .num_columns(2)
                 .spacing([24.0, 8.0])
                 .show(ui, |ui| {
-                    Self::nowrap_label(ui, "ファイルアイコンテーマ:");
+                    Self::nowrap_label(ui, tr("ファイルアイコンテーマ:", "Icon Theme:"));
                     {
                         let current_icon_theme =
                             &mut self.settings_dialog.draft_config.appearance.gui.icon_theme;
                         egui::ComboBox::from_id_salt("settings_icon_theme_combo")
-                            .selected_text(current_icon_theme.label())
+                            .selected_text(current_icon_theme.label_for(is_ja))
                             .width(240.0)
                             .show_ui(ui, |ui| {
                                 for theme in vivivi_app::config::IconTheme::ALL {
-                                    ui.selectable_value(current_icon_theme, theme, theme.label());
+                                    ui.selectable_value(
+                                        current_icon_theme,
+                                        theme,
+                                        theme.label_for(is_ja),
+                                    );
                                 }
                             });
                     }
@@ -872,7 +989,7 @@ impl ViviviGuiApp {
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new("プレビュー:")
+                    egui::RichText::new(tr("プレビュー:", "Preview:"))
                         .small()
                         .color(pal.fg_dimmed),
                 );
@@ -932,12 +1049,15 @@ impl ViviviGuiApp {
                     .appearance
                     .gui
                     .show_minimap,
-                "ミニマップを表示する (Show Minimap)",
+                tr("ミニマップを表示する", "Show minimap"),
             );
             ui.label(
-                egui::RichText::new("  ※ 右端にコード全体の縮小図を表示し、クリック・ドラッグで高速ジャンプできます（:set minimap / nominimap）。")
-                    .small()
-                    .color(pal.fg_dimmed),
+                egui::RichText::new(tr(
+                    "  ※ 右端にコード全体の縮小図を表示し、クリック・ドラッグで高速ジャンプできます（:set minimap / nominimap）。",
+                    "  * Displays a code overview on the right edge for fast jumping (:set minimap / nominimap).",
+                ))
+                .small()
+                .color(pal.fg_dimmed),
             );
             ui.checkbox(
                 &mut self
@@ -946,43 +1066,56 @@ impl ViviviGuiApp {
                     .appearance
                     .gui
                     .show_tree_file_count,
-                "ファイルツリーのフォルダ配下ファイル数を表示する (Show Folder File Count)",
+                tr(
+                    "ファイルツリーのフォルダ配下ファイル数を表示する",
+                    "Show file count badges in folder tree",
+                ),
             );
             ui.label(
-                egui::RichText::new("  ※ サイドバーのフォルダ右端に配下の総ファイル数をバッジ表示します（target / .git 等は除外）。")
-                    .small()
-                    .color(pal.fg_dimmed),
+                egui::RichText::new(tr(
+                    "  ※ サイドバーのフォルダ右端に配下の総ファイル数をバッジ表示します（target / .git 等は除外）。",
+                    "  * Displays total files per folder in the sidebar (excluding target, .git, etc.).",
+                ))
+                .small()
+                .color(pal.fg_dimmed),
             );
         });
     }
 
-    /// 3. 不可視文字・空白 (Invisibles)
+    /// 3. 不可視文字・空白
     pub(super) fn render_category_invisibles(&mut self, ui: &mut egui::Ui) {
         let pal = self.palette();
+        let is_ja = self.settings_is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         super::super::panels::ui_icons::ui_icon_heading(
             ui,
             super::super::panels::ui_icons::UiIcon::Eye,
-            "3. 不可視文字・空白設定 (Invisibles)",
+            tr("3. 不可視文字・空白設定", "3. Invisibles & Whitespace"),
         );
         ui.label(
-            egui::RichText::new(
+            egui::RichText::new(tr(
                 "全角スペース、半角スペース、タブ文字、改行記号の可視化と表示記号を設定します。",
-            )
+                "Configure visibility and glyphs for full-width spaces, spaces, tabs, and line endings.",
+            ))
             .color(pal.fg_dimmed),
         );
         ui.separator();
 
         ui.group(|ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(egui::RichText::new("【可視化と表示記号】").strong());
+            ui.label(egui::RichText::new(tr("【可視化と表示記号】", "Visibility & Symbols")).strong());
             ui.checkbox(
                 &mut self.settings_dialog.draft_config.invisibles.enabled,
-                "不可視文字の可視化を有効にする (:set list)",
+                tr(
+                    "不可視文字の可視化を有効にする（:set list）",
+                    "Show invisible characters (:set list)",
+                ),
             );
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "  ※ セッション中に一時切替したい場合は :set list（表示）/ :set nolist（非表示）を使えます。",
-                )
+                    "  * Toggle temporarily anytime with :set list or :set nolist.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
@@ -992,7 +1125,7 @@ impl ViviviGuiApp {
                 .num_columns(2)
                 .spacing([24.0, 10.0])
                 .show(ui, |ui| {
-                    Self::nowrap_label(ui, "全角スペース記号:");
+                    Self::nowrap_label(ui, tr("全角スペース記号:", "Full-width Space:"));
                     ui.horizontal(|ui| {
                         ui.add(
                             egui::TextEdit::singleline(
@@ -1002,12 +1135,13 @@ impl ViviviGuiApp {
                         );
                         Self::nowrap_label(
                             ui,
-                            egui::RichText::new("（例: □ や ␣）").color(pal.fg_dimmed),
+                            egui::RichText::new(tr("（例: □ や ␣）", "(e.g. □ or ␣)"))
+                                .color(pal.fg_dimmed),
                         );
                     });
                     ui.end_row();
 
-                    Self::nowrap_label(ui, "半角スペース記号:");
+                    Self::nowrap_label(ui, tr("半角スペース記号:", "Space Glyph:"));
                     ui.horizontal(|ui| {
                         if ui
                             .add(
@@ -1021,12 +1155,13 @@ impl ViviviGuiApp {
                         }
                         Self::nowrap_label(
                             ui,
-                            egui::RichText::new("（例: · や 空白）").color(pal.fg_dimmed),
+                            egui::RichText::new(tr("（例: · や 空白）", "(e.g. · or space)"))
+                                .color(pal.fg_dimmed),
                         );
                     });
                     ui.end_row();
 
-                    Self::nowrap_label(ui, "タブ文字記号 (Tab):");
+                    Self::nowrap_label(ui, tr("タブ文字記号:", "Tab Glyph:"));
                     ui.horizontal(|ui| {
                         ui.add(
                             egui::TextEdit::singleline(
@@ -1036,12 +1171,13 @@ impl ViviviGuiApp {
                         );
                         Self::nowrap_label(
                             ui,
-                            egui::RichText::new("（例: ▸--- や >---）").color(pal.fg_dimmed),
+                            egui::RichText::new(tr("（例: ▸--- や >---）", "(e.g. ▸--- or >---)"))
+                                .color(pal.fg_dimmed),
                         );
                     });
                     ui.end_row();
 
-                    Self::nowrap_label(ui, "改行記号 (EOL):");
+                    Self::nowrap_label(ui, tr("改行記号:", "EOL Glyph:"));
                     ui.horizontal(|ui| {
                         if ui
                             .add(
@@ -1055,7 +1191,8 @@ impl ViviviGuiApp {
                         }
                         Self::nowrap_label(
                             ui,
-                            egui::RichText::new("（例: $ や ↵）").color(pal.fg_dimmed),
+                            egui::RichText::new(tr("（例: $ や ↵）", "(e.g. $ or ↵)"))
+                                .color(pal.fg_dimmed),
                         );
                     });
                     ui.end_row();
@@ -1065,32 +1202,36 @@ impl ViviviGuiApp {
         ui.add_space(8.0);
         ui.group(|ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(egui::RichText::new("【表示の見分け方と活用ヒント】").strong());
+            ui.label(egui::RichText::new(tr("【表示の見分け方と活用ヒント】", "Tips & Highlights")).strong());
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "• 全角スペース（U+3000）は誤混入防止のため、2マス幅・ワインレッド背景で強調表示されます。",
-                )
+                    "• Full-width spaces (U+3000) are highlighted across 2 cells to prevent accidental insertion.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "• タブ文字は先頭記号＋継続線として描画されるため、タブと半角スペースの混在インデントを容易に判別できます。",
-                )
+                    "• Tabs render with a leader glyph and dashes so mixed indentation stands out immediately.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "• 半角スペース・改行記号を 1 文字に抑えることで、等幅グリッドの桁位置を崩さず可視化できます。",
-                )
+                    "• Keep space and EOL markers to a single character to preserve strict monospace alignment.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "• 行末の不要な空白を自動整理したい場合は「4. 入力・編集」の保存時行末空白削除（:set trim）も併用できます。",
-                )
+                    "• Pair with \"Trim trailing whitespace on save\" (:set trim) under 4. Editing.",
+                ))
                 .small()
                 .color(pal.fg_dimmed),
             );

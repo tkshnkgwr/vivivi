@@ -423,7 +423,8 @@ impl ViviviGuiApp {
             tr("アップデートの確認...", "Check for Updates..."),
             ":checkupdate",
         ) {
-            self.core.status_message = Some("🔄 アップデートを確認中...".to_string());
+            self.core.status_message =
+                Some(tr("🔄 アップデートを確認中...", "Checking for updates...").to_string());
             self.core.check_for_updates(true);
             actions.should_close = true;
         }

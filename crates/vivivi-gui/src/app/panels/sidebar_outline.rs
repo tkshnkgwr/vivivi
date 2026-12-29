@@ -17,7 +17,10 @@ impl ViviviGuiApp {
         ui.add_space(4.0);
 
         if self.core.outline_items.is_empty() {
-            ui.label(egui::RichText::new("(No symbols detected)").color(pal.fg_dimmed));
+            ui.label(
+                egui::RichText::new(self.tr("(シンボルなし)", "(No symbols detected)"))
+                    .color(pal.fg_dimmed),
+            );
         } else {
             let cursor_line = self.core.cursor.pos.line;
             let active_outline_idx = if self.core.outline_focus {

@@ -52,9 +52,14 @@ pub fn render_recent_modal(frame: &mut Frame, app: &App, area: Rect) {
         0
     };
 
+    let is_ja = app.is_ja();
     let items: Vec<ListItem> = if all_entries.is_empty() {
         vec![ListItem::new(Line::from(Span::styled(
-            "  履歴・お気に入りファイルはありません",
+            crate::i18n::tr(
+                is_ja,
+                "  履歴・お気に入りファイルはありません",
+                "  No recent or favorite files",
+            ),
             Style::default().fg(Color::DarkGray),
         )))]
     } else {
@@ -94,10 +99,17 @@ pub fn render_recent_modal(frame: &mut Frame, app: &App, area: Rect) {
             .collect()
     };
 
-    let title = format!(
-        " 最近使ったファイル & お気に入り - 全 {} 件 [Enter:開く f:お気に入り d:削除 Esc:閉じる] ",
-        total_count
-    );
+    let title = if is_ja {
+        format!(
+            " 最近使ったファイル & お気に入り - 全 {} 件 [Enter:開く f:お気に入り d:削除 Esc:閉じる] ",
+            total_count
+        )
+    } else {
+        format!(
+            " Recent & Favorites - {} items [Enter:open f:fav d:remove Esc:close] ",
+            total_count
+        )
+    };
 
     let list = List::new(items).block(
         Block::default()

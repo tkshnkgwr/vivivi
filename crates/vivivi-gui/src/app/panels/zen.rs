@@ -18,11 +18,21 @@ pub enum PomodoroPhase {
 }
 
 impl PomodoroPhase {
-    /// フェーズの短い日本語表示名を返します。
+    /// フェーズの短い日本語表示名を返します（後方互換）。
     pub fn label_ja(self) -> &'static str {
         match self {
             Self::Work => "作業",
             Self::Break => "休憩",
+        }
+    }
+
+    /// 言語フラグに応じたフェーズ表示名を返します。
+    pub fn label(self, is_ja: bool) -> &'static str {
+        match (is_ja, self) {
+            (true, Self::Work) => "作業",
+            (true, Self::Break) => "休憩",
+            (false, Self::Work) => "Work",
+            (false, Self::Break) => "Break",
         }
     }
 }
@@ -139,11 +149,19 @@ impl ViviviGuiApp {
         self.zen_mode = !self.zen_mode;
         self.menu_bar.close();
         if self.zen_mode {
-            self.core.status_message =
-                Some("🧘 Zen モードを開始しました (F11 で通常表示へ戻る)".to_string());
+            self.core.status_message = Some(
+                self.tr(
+                    "🧘 Zen モードを開始しました (F11 で通常表示へ戻る)",
+                    "Zen mode enabled (press F11 to exit)",
+                )
+                .to_string(),
+            );
         } else {
             self.ambient_audio.stop();
-            self.core.status_message = Some("Zen モードを終了しました".to_string());
+            self.core.status_message = Some(
+                self.tr("Zen モードを終了しました", "Zen mode disabled")
+                    .to_string(),
+            );
         }
     }
 
@@ -174,8 +192,14 @@ impl ViviviGuiApp {
         if !self.zen_mode {
             return;
         }
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         if let Some(err) = self.ambient_audio.poll_error() {
-            self.core.status_message = Some(format!("集中音響エラー: {err}"));
+            self.core.status_message = Some(if is_ja {
+                format!("集中音響エラー: {err}")
+            } else {
+                format!("Ambient audio error: {err}")
+            });
         }
 
         let phase_color = match self.pomodoro.phase {
@@ -210,7 +234,7 @@ impl ViviviGuiApp {
                                     egui::RichText::new(format!(
                                         "{} [{}]",
                                         self.pomodoro.formatted_time(),
-                                        self.pomodoro.phase.label_ja()
+                                        self.pomodoro.phase.label(is_ja)
                                     ))
                                     .color(phase_color)
                                     .strong()
@@ -224,7 +248,10 @@ impl ViviviGuiApp {
                                     super::ui_icons::UiIcon::Play
                                 };
                                 if super::ui_icons::ui_icon_button(ui, toggle_icon, "")
-                                    .on_hover_text("ポモドーロ開始 / 一時停止")
+                                    .on_hover_text(tr(
+                                        "ポモドーロ開始 / 一時停止",
+                                        "Start / Pause Pomodoro",
+                                    ))
                                     .clicked()
                                 {
                                     self.pomodoro.toggle();
@@ -235,7 +262,7 @@ impl ViviviGuiApp {
                                     super::ui_icons::UiIcon::Refresh,
                                     "",
                                 )
-                                .on_hover_text("タイマーをリセット")
+                                .on_hover_text(tr("タイマーをリセット", "Reset timer"))
                                 .clicked()
                                 {
                                     self.pomodoro.reset();
@@ -255,8 +282,11 @@ impl ViviviGuiApp {
                                 ui.separator();
 
                                 if ui
-                                    .small_button("Zen 終了 (F11)")
-                                    .on_hover_text("通常レイアウトに戻る")
+                                    .small_button(tr("Zen 終了 (F11)", "Exit Zen (F11)"))
+                                    .on_hover_text(tr(
+                                        "通常レイアウトに戻る",
+                                        "Return to normal layout",
+                                    ))
                                     .clicked()
                                 {
                                     self.toggle_zen_mode();
@@ -274,23 +304,36 @@ impl ViviviGuiApp {
                                     super::ui_icons::UiIcon::VolumeMuted
                                 };
                                 if super::ui_icons::ui_icon_button(ui, audio_icon, "")
-                                    .on_hover_text("集中音響の再生 / 停止")
+                                    .on_hover_text(tr(
+                                        "集中音響の再生 / 停止",
+                                        "Play / Stop ambient sound",
+                                    ))
                                     .clicked()
                                 {
                                     match self.ambient_audio.toggle() {
                                         Ok(true) => {
-                                            self.core.status_message = Some(format!(
-                                                "🎧 集中音響を再生中: {}",
-                                                self.ambient_audio.kind().label_ja()
-                                            ));
+                                            let kind_label = self.ambient_audio.kind().label(is_ja);
+                                            self.core.status_message = Some(if is_ja {
+                                                format!("🎧 集中音響を再生中: {kind_label}")
+                                            } else {
+                                                format!("Playing ambient audio: {kind_label}")
+                                            });
                                         }
                                         Ok(false) => {
-                                            self.core.status_message =
-                                                Some("集中音響を停止しました".to_string());
+                                            self.core.status_message = Some(
+                                                tr(
+                                                    "集中音響を停止しました",
+                                                    "Ambient audio stopped",
+                                                )
+                                                .to_string(),
+                                            );
                                         }
                                         Err(err) => {
-                                            self.core.status_message =
-                                                Some(format!("集中音響エラー: {err}"));
+                                            self.core.status_message = Some(if is_ja {
+                                                format!("集中音響エラー: {err}")
+                                            } else {
+                                                format!("Ambient audio error: {err}")
+                                            });
                                         }
                                     }
                                 }
@@ -298,20 +341,20 @@ impl ViviviGuiApp {
                                 let current_kind = self.ambient_audio.kind();
                                 let mut selected_kind = current_kind;
                                 egui::ComboBox::from_id_salt("zen_ambient_sound_kind")
-                                    .selected_text(current_kind.label_ja())
+                                    .selected_text(current_kind.label(is_ja))
                                     .width(116.0)
                                     .show_ui(ui, |ui| {
                                         for kind in crate::ambient_audio::AmbientSoundKind::ALL {
                                             ui.selectable_value(
                                                 &mut selected_kind,
                                                 kind,
-                                                kind.label_ja(),
+                                                kind.label(is_ja),
                                             )
-                                            .on_hover_text(kind.description_ja());
+                                            .on_hover_text(kind.description(is_ja));
                                         }
                                     })
                                     .response
-                                    .on_hover_text(current_kind.description_ja());
+                                    .on_hover_text(current_kind.description(is_ja));
                                 if selected_kind != current_kind {
                                     self.ambient_audio.set_kind(selected_kind);
                                 }

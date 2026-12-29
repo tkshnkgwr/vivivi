@@ -19,7 +19,7 @@ const TOP_MENUS: [(&str, &str, Key); TOP_MENU_COUNT] = [
 impl ViviviGuiApp {
     /// メニュー表示言語が日本語かどうかを返します。
     pub(crate) fn is_menu_japanese(&self) -> bool {
-        self.core.config.general.menu_language != "en"
+        self.is_ja()
     }
 
     /// メニューバーが現在キーボード操作（フォーカス）状態かどうかを返します。
@@ -291,7 +291,9 @@ impl ViviviGuiApp {
                                         },
                                         "",
                                     )
-                                    .on_hover_text("ミニマップ表示切替")
+                                    .on_hover_text(
+                                        self.tr("ミニマップ表示切替", "Toggle Minimap"),
+                                    )
                                     .clicked()
                                     {
                                         self.minimap_open = !self.minimap_open;
@@ -307,7 +309,9 @@ impl ViviviGuiApp {
                                         },
                                         "",
                                     )
-                                    .on_hover_text("サイドバー表示切替")
+                                    .on_hover_text(
+                                        self.tr("サイドバー表示切替", "Toggle Sidebar"),
+                                    )
                                     .clicked()
                                     {
                                         self.sidebar_open = !self.sidebar_open;
@@ -470,10 +474,17 @@ impl ViviviGuiApp {
                             let _ = self.core.close_tab();
                         } else if tab_count > 1 && idx < self.core.tabs.len() {
                             if self.core.tabs[idx].buffer.is_modified() {
-                                self.core.status_message = Some(format!(
-                                    "E37: 未保存の変更があります (タブ {})。先に保存してください",
-                                    idx + 1
-                                ));
+                                self.core.status_message = Some(if self.is_ja() {
+                                    format!(
+                                        "E37: 未保存の変更があります (タブ {})。先に保存してください",
+                                        idx + 1
+                                    )
+                                } else {
+                                    format!(
+                                        "E37: Unsaved changes in tab {}. Save first",
+                                        idx + 1
+                                    )
+                                });
                             } else {
                                 self.core.tabs.remove(idx);
                                 if self.core.active_tab > idx {
@@ -515,9 +526,10 @@ impl ViviviGuiApp {
                             banner_fg,
                         );
                         ui.label(
-                            egui::RichText::new(
+                            egui::RichText::new(self.tr(
                                 "読み込み専用モード (READ-ONLY) — 編集は保護されています（解除: :set noro / 強制保存: :w!）",
-                            )
+                                "READ-ONLY mode — edits are locked (:set noro to unlock / :w! to force save)",
+                            ))
                             .color(banner_fg)
                             .strong()
                             .size(12.0),
@@ -526,7 +538,7 @@ impl ViviviGuiApp {
                             if super::ui_icons::ui_icon_button_colored(
                                 ui,
                                 super::ui_icons::UiIcon::Unlock,
-                                "編集を許可",
+                                self.tr("編集を許可", "Allow Editing"),
                                 None,
                                 Some(banner_fg),
                             )
@@ -534,7 +546,11 @@ impl ViviviGuiApp {
                             {
                                 self.core.set_read_only(false);
                                 self.core.status_message = Some(
-                                    "読み込み専用モードを解除しました（編集可能）".to_string(),
+                                    self.tr(
+                                        "読み込み専用モードを解除しました（編集可能）",
+                                        "Read-only mode disabled (editable)",
+                                    )
+                                    .to_string(),
                                 );
                             }
                         });
@@ -569,9 +585,10 @@ impl ViviviGuiApp {
                         banner_fg,
                     );
                     ui.label(
-                        egui::RichText::new(
+                        egui::RichText::new(self.tr(
                             "このファイルは外部で変更されています（未保存の編集があります）",
-                        )
+                            "This file changed on disk (you have unsaved edits)",
+                        ))
                         .color(banner_fg)
                         .strong()
                         .size(12.0),
@@ -579,9 +596,11 @@ impl ViviviGuiApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .button(
-                                egui::RichText::new("無視して編集を続ける")
-                                    .color(banner_fg)
-                                    .size(11.5),
+                                egui::RichText::new(
+                                    self.tr("無視して編集を続ける", "Keep Editing"),
+                                )
+                                .color(banner_fg)
+                                .size(11.5),
                             )
                             .clicked()
                         {
@@ -590,7 +609,7 @@ impl ViviviGuiApp {
                         if super::ui_icons::ui_icon_button_colored(
                             ui,
                             super::ui_icons::UiIcon::Sync,
-                            "ディスクから再読込",
+                            self.tr("ディスクから再読込", "Reload from Disk"),
                             None,
                             Some(banner_fg),
                         )
@@ -600,11 +619,20 @@ impl ViviviGuiApp {
                                 Ok(()) => {
                                     self.syntax_cache.clear();
                                     self.git_panel.invalidate();
-                                    self.core.status_message =
-                                        Some("🔄 ディスクの内容で再読込しました".to_string());
+                                    self.core.status_message = Some(
+                                        self.tr(
+                                            "🔄 ディスクの内容で再読込しました",
+                                            "Reloaded file from disk",
+                                        )
+                                        .to_string(),
+                                    );
                                 }
                                 Err(e) => {
-                                    self.core.status_message = Some(format!("再読込エラー: {e}"));
+                                    self.core.status_message = Some(if self.is_ja() {
+                                        format!("再読込エラー: {e}")
+                                    } else {
+                                        format!("Reload error: {e}")
+                                    });
                                 }
                             }
                         }

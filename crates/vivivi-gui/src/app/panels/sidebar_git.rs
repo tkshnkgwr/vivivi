@@ -58,6 +58,7 @@ pub(crate) struct GitPanelState {
     pub selected_file: Option<PathBuf>,
     cached_file: Option<PathBuf>,
     cached_status: Option<GitFileStatus>,
+    cached_is_ja: Option<bool>,
     cached_generation: u64,
     generation: u64,
     cached_preview: GitQuickDiffPreview,
@@ -76,13 +77,26 @@ fn is_probably_binary(bytes: &[u8]) -> bool {
     bytes[..sample_len].contains(&0)
 }
 
-/// 選択中ファイルの簡易 Diff プレビューを構築します。
+/// 選択中ファイルの簡易 Diff プレビューを構築します（テスト用既定・日本語）。
+#[cfg(test)]
 pub(crate) fn build_quick_diff_preview(
     repo_root: &Path,
     file_path: &Path,
     status: GitFileStatus,
     context_lines: usize,
 ) -> GitQuickDiffPreview {
+    build_quick_diff_preview_for(repo_root, file_path, status, context_lines, true)
+}
+
+/// 言語フラグ付きで選択中ファイルの簡易 Diff プレビューを構築します。
+pub(crate) fn build_quick_diff_preview_for(
+    repo_root: &Path,
+    file_path: &Path,
+    status: GitFileStatus,
+    context_lines: usize,
+    is_ja: bool,
+) -> GitQuickDiffPreview {
+    let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
     if status == GitFileStatus::Deleted {
         return match fetch_head_file_lines(repo_root, file_path) {
             Some(head_lines) => {
@@ -93,35 +107,67 @@ pub(crate) fn build_quick_diff_preview(
                     .map(GitQuickDiffLine::Removed)
                     .collect();
                 if total > MAX_UNTRACKED_OR_DELETED_LINES {
-                    lines.push(GitQuickDiffLine::Context(format!(
-                        "... 他 {} 行省略",
-                        total - MAX_UNTRACKED_OR_DELETED_LINES
-                    )));
+                    let omitted = total - MAX_UNTRACKED_OR_DELETED_LINES;
+                    lines.push(GitQuickDiffLine::Context(if is_ja {
+                        format!("... 他 {omitted} 行省略")
+                    } else {
+                        format!("... {omitted} more lines omitted")
+                    }));
                 }
                 GitQuickDiffPreview::Hunks(vec![GitQuickDiffHunk {
                     start_line: 0,
-                    header: "@@ 削除されたファイル @@".to_string(),
+                    header: tr("@@ 削除されたファイル @@", "@@ deleted file @@").to_string(),
                     lines,
                 }])
             }
-            None => GitQuickDiffPreview::Notice("HEAD の内容を取得できませんでした".to_string()),
+            None => GitQuickDiffPreview::Notice(
+                tr(
+                    "HEAD の内容を取得できませんでした",
+                    "Could not read file from HEAD",
+                )
+                .to_string(),
+            ),
         };
     }
 
     let meta = match std::fs::metadata(file_path) {
         Ok(m) => m,
-        Err(e) => return GitQuickDiffPreview::Notice(format!("ファイル情報を取得できません: {e}")),
+        Err(e) => {
+            return GitQuickDiffPreview::Notice(if is_ja {
+                format!("ファイル情報を取得できません: {e}")
+            } else {
+                format!("Could not read metadata: {e}")
+            });
+        }
     };
     if meta.len() > MAX_PREVIEW_BYTES {
-        return GitQuickDiffPreview::Notice("大容量ファイルのためプレビュー省略".to_string());
+        return GitQuickDiffPreview::Notice(
+            tr(
+                "大容量ファイルのためプレビュー省略",
+                "Preview skipped (file too large)",
+            )
+            .to_string(),
+        );
     }
 
     let bytes = match std::fs::read(file_path) {
         Ok(b) => b,
-        Err(e) => return GitQuickDiffPreview::Notice(format!("読み込みエラー: {e}")),
+        Err(e) => {
+            return GitQuickDiffPreview::Notice(if is_ja {
+                format!("読み込みエラー: {e}")
+            } else {
+                format!("Read error: {e}")
+            });
+        }
     };
     if is_probably_binary(&bytes) {
-        return GitQuickDiffPreview::Notice("バイナリファイルのためプレビュー省略".to_string());
+        return GitQuickDiffPreview::Notice(
+            tr(
+                "バイナリファイルのためプレビュー省略",
+                "Preview skipped (binary file)",
+            )
+            .to_string(),
+        );
     }
 
     let text = String::from_utf8_lossy(&bytes);
@@ -129,7 +175,7 @@ pub(crate) fn build_quick_diff_preview(
 
     if matches!(status, GitFileStatus::Untracked | GitFileStatus::Added) {
         if current_lines.is_empty() {
-            return GitQuickDiffPreview::Notice("空のファイルです".to_string());
+            return GitQuickDiffPreview::Notice(tr("空のファイルです", "Empty file").to_string());
         }
         let total = current_lines.len();
         let mut lines: Vec<GitQuickDiffLine> = current_lines
@@ -138,14 +184,16 @@ pub(crate) fn build_quick_diff_preview(
             .map(GitQuickDiffLine::Added)
             .collect();
         if total > MAX_UNTRACKED_OR_DELETED_LINES {
-            lines.push(GitQuickDiffLine::Context(format!(
-                "... 他 {} 行省略",
-                total - MAX_UNTRACKED_OR_DELETED_LINES
-            )));
+            let omitted = total - MAX_UNTRACKED_OR_DELETED_LINES;
+            lines.push(GitQuickDiffLine::Context(if is_ja {
+                format!("... 他 {omitted} 行省略")
+            } else {
+                format!("... {omitted} more lines omitted")
+            }));
         }
         return GitQuickDiffPreview::Hunks(vec![GitQuickDiffHunk {
             start_line: 0,
-            header: "@@ 新規ファイル @@".to_string(),
+            header: tr("@@ 新規ファイル @@", "@@ new file @@").to_string(),
             lines,
         }]);
     }
@@ -153,7 +201,9 @@ pub(crate) fn build_quick_diff_preview(
     let head_lines = fetch_head_file_lines(repo_root, file_path).unwrap_or_default();
     let (_changes, hunks, _summary) = compute_git_diff(&head_lines, &current_lines);
     if hunks.is_empty() {
-        return GitQuickDiffPreview::Notice("HEAD との行差分はありません".to_string());
+        return GitQuickDiffPreview::Notice(
+            tr("HEAD との行差分はありません", "No line diff from HEAD").to_string(),
+        );
     }
 
     let preview_hunks = hunks
@@ -190,6 +240,8 @@ pub(crate) fn build_quick_diff_preview(
 impl ViviviGuiApp {
     /// サイドバーの Git タブ（閲覧専用：変更ファイル一覧＋簡易 Diff プレビュー）を描画します。
     pub(super) fn render_git_tab(&mut self, ui: &mut egui::Ui, pal: &GuiPalette) {
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         let mut refresh_clicked = false;
         let snapshot_meta = self.core.git_snapshot.as_ref().map(|s| {
             let count = s
@@ -236,7 +288,7 @@ impl ViviviGuiApp {
                         ui.allocate_exact_size(egui::Vec2::splat(18.0), egui::Sense::click());
                     let btn = resp
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text("Git 状態を更新");
+                        .on_hover_text(tr("Git 状態を更新", "Refresh Git status"));
                     if ui.is_rect_visible(icon_rect) {
                         let color = if btn.hovered() {
                             pal.fg_text
@@ -274,9 +326,13 @@ impl ViviviGuiApp {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 ui.label(
-                    egui::RichText::new(format!("{count}件"))
-                        .color(pal.fg_dimmed)
-                        .size(11.0),
+                    egui::RichText::new(if is_ja {
+                        format!("{count}件")
+                    } else {
+                        format!("{count} files")
+                    })
+                    .color(pal.fg_dimmed)
+                    .size(11.0),
                 );
                 if *count > 0 || *total_added > 0 || *total_deleted > 0 {
                     ui.horizontal(|ui| {
@@ -286,13 +342,13 @@ impl ViviviGuiApp {
                                 .color(pal.accent_green)
                                 .size(11.0),
                         )
-                        .on_hover_text("変更全体の合計追加行数");
+                        .on_hover_text(tr("変更全体の合計追加行数", "Total added lines"));
                         ui.label(
                             egui::RichText::new(format!("-{total_deleted}"))
                                 .color(pal.accent_red)
                                 .size(11.0),
                         )
-                        .on_hover_text("変更全体の合計削除行数");
+                        .on_hover_text(tr("変更全体の合計削除行数", "Total deleted lines"));
                     });
                 }
             });
@@ -308,7 +364,7 @@ impl ViviviGuiApp {
 
         let Some((_branch, repo_root, _count, _total_added, _total_deleted)) = snapshot_meta else {
             ui.label(
-                egui::RichText::new("Git リポジトリではありません")
+                egui::RichText::new(tr("Git リポジトリではありません", "Not a Git repository"))
                     .color(pal.fg_dimmed)
                     .size(11.5),
             );
@@ -338,7 +394,7 @@ impl ViviviGuiApp {
 
         if changed_files.is_empty() {
             ui.label(
-                egui::RichText::new("変更ファイルはありません")
+                egui::RichText::new(tr("変更ファイルはありません", "No changed files"))
                     .color(pal.fg_dimmed)
                     .size(11.5),
             );
@@ -449,7 +505,11 @@ impl ViviviGuiApp {
 
                     let resp = resp
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text(format!("{rel}\n（ダブルクリックで開く）"));
+                        .on_hover_text(if is_ja {
+                            format!("{rel}\n（ダブルクリックで開く）")
+                        } else {
+                            format!("{rel}\n(Double-click to open)")
+                        });
 
                     if is_selected && prev_sel_idx != cur_sel_idx {
                         resp.scroll_to_me(None);
@@ -491,12 +551,19 @@ impl ViviviGuiApp {
 
         let needs_rebuild = self.git_panel.cached_file.as_ref() != Some(&sel_path)
             || self.git_panel.cached_status != Some(sel_status)
+            || self.git_panel.cached_is_ja != Some(is_ja)
             || self.git_panel.cached_generation != self.git_panel.generation;
         if needs_rebuild {
-            self.git_panel.cached_preview =
-                build_quick_diff_preview(&repo_root, &sel_path, sel_status, DEFAULT_CONTEXT_LINES);
+            self.git_panel.cached_preview = build_quick_diff_preview_for(
+                &repo_root,
+                &sel_path,
+                sel_status,
+                DEFAULT_CONTEXT_LINES,
+                is_ja,
+            );
             self.git_panel.cached_file = Some(sel_path.clone());
             self.git_panel.cached_status = Some(sel_status);
+            self.git_panel.cached_is_ja = Some(is_ja);
             self.git_panel.cached_generation = self.git_panel.generation;
         }
 
@@ -542,7 +609,10 @@ impl ViviviGuiApp {
                         if sel_status != GitFileStatus::Deleted {
                             let resp = header_resp
                                 .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                .on_hover_text("クリックして該当行を開く");
+                                .on_hover_text(tr(
+                                    "クリックして該当行を開く",
+                                    "Click to jump to this line",
+                                ));
                             if resp.clicked() {
                                 open_request = Some((sel_path.clone(), Some(hunk.start_line)));
                             }
@@ -592,7 +662,11 @@ impl ViviviGuiApp {
             if self.core.buffer.is_modified() {
                 self.core.new_tab(Some(path.to_path_buf()));
             } else if let Err(e) = self.core.open_file(path.to_path_buf()) {
-                self.core.status_message = Some(format!("ファイル読込エラー: {e}"));
+                self.core.status_message = Some(if self.is_ja() {
+                    format!("ファイル読込エラー: {e}")
+                } else {
+                    format!("Failed to open file: {e}")
+                });
                 return;
             }
         }

@@ -35,11 +35,13 @@ impl App {
         self.window_tree
             .split_window(self.active_window, new_idx, SplitAxis::Horizontal);
         self.active_window = new_idx;
-        self.status_message = Some(format!(
-            "水平分割: ウィンドウ {}/{}",
-            self.active_window + 1,
-            self.windows.len()
-        ));
+        let win_no = self.active_window + 1;
+        let total = self.windows.len();
+        self.status_message = Some(if self.is_ja() {
+            format!("水平分割: ウィンドウ {win_no}/{total}")
+        } else {
+            format!("Horizontal split: window {win_no}/{total}")
+        });
     }
 
     /// 画面を左右（垂直）に2分割し、新しいウィンドウを作成します (`:vsplit` または `Ctrl-W v` 相当)。
@@ -70,11 +72,13 @@ impl App {
         self.window_tree
             .split_window(self.active_window, new_idx, SplitAxis::Vertical);
         self.active_window = new_idx;
-        self.status_message = Some(format!(
-            "垂直分割: ウィンドウ {}/{}",
-            self.active_window + 1,
-            self.windows.len()
-        ));
+        let win_no = self.active_window + 1;
+        let total = self.windows.len();
+        self.status_message = Some(if self.is_ja() {
+            format!("垂直分割: ウィンドウ {win_no}/{total}")
+        } else {
+            format!("Vertical split: window {win_no}/{total}")
+        });
     }
 
     /// 指定されたインデックスのウィンドウへフォーカスを切り替えます。
@@ -87,11 +91,13 @@ impl App {
             self.active_window = target_idx;
             self.cursor = self.windows[self.active_window].cursor.clone();
             self.scroll = self.windows[self.active_window].scroll;
-            self.status_message = Some(format!(
-                "ウィンドウ: {}/{}",
-                self.active_window + 1,
-                self.windows.len()
-            ));
+            let win_no = self.active_window + 1;
+            let total = self.windows.len();
+            self.status_message = Some(if self.is_ja() {
+                format!("ウィンドウ: {win_no}/{total}")
+            } else {
+                format!("Window: {win_no}/{total}")
+            });
         }
     }
 
@@ -230,14 +236,25 @@ impl App {
             }
             self.cursor = self.windows[self.active_window].cursor.clone();
             self.scroll = self.windows[self.active_window].scroll;
-            self.status_message = Some(format!("ウィンドウ閉鎖 (残り: {})", self.windows.len()));
+            let left = self.windows.len();
+            self.status_message = Some(if self.is_ja() {
+                format!("ウィンドウ閉鎖 (残り: {left})")
+            } else {
+                format!("Closed window ({left} left)")
+            });
         } else if self.tabs.len() > 1 {
             // タブが複数存在する場合はエディタ全体を終了せずカレントタブを閉じる
             if let Err(e) = self.close_tab() {
                 self.status_message = Some(e.to_string());
             }
         } else if self.buffer.is_modified() {
-            self.status_message = Some("未保存の変更があります (:q! で強制終了)".to_string());
+            self.status_message = Some(
+                self.tr(
+                    "未保存の変更があります (:q! で強制終了)",
+                    "Unsaved changes (:q! to force quit)",
+                )
+                .to_string(),
+            );
         } else {
             self.should_quit = true;
         }
@@ -264,6 +281,9 @@ impl App {
         }];
         self.active_window = 0;
         self.window_tree = WindowTreeNode::new(0);
-        self.status_message = Some("単一ウィンドウに統合しました".to_string());
+        self.status_message = Some(
+            self.tr("単一ウィンドウに統合しました", "Closed other windows")
+                .to_string(),
+        );
     }
 }

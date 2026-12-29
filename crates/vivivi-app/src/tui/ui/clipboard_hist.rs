@@ -39,6 +39,7 @@ pub fn render_clipboard_history(frame: &mut Frame, app: &App, area: Rect) {
         0
     };
 
+    let is_ja = app.is_ja();
     let items: Vec<ListItem> = history
         .items()
         .iter()
@@ -49,7 +50,11 @@ pub fn render_clipboard_history(frame: &mut Frame, app: &App, area: Rect) {
             let is_selected = i == selected_idx;
             let prefix = if is_selected { "▶ " } else { "  " };
 
-            let content_span = format!("#{:<2} [{}行] {}", item.id, item.line_count, item.preview);
+            let content_span = if is_ja {
+                format!("#{:<2} [{}行] {}", item.id, item.line_count, item.preview)
+            } else {
+                format!("#{:<2} [{}L] {}", item.id, item.line_count, item.preview)
+            };
 
             let style = if is_selected {
                 Style::default()
@@ -67,7 +72,11 @@ pub fn render_clipboard_history(frame: &mut Frame, app: &App, area: Rect) {
         })
         .collect();
 
-    let title = format!(" クリップボード履歴 (cbHist) - 全 {} 件 ", history.len());
+    let title = if is_ja {
+        format!(" クリップボード履歴 - 全 {} 件 ", history.len())
+    } else {
+        format!(" Clipboard History - {} items ", history.len())
+    };
     let list = List::new(items).block(
         Block::default()
             .borders(Borders::ALL)

@@ -58,6 +58,7 @@ impl ViviviGuiApp {
     pub fn open_diff_viewer(&mut self) {
         self.core.sync_active_tab_state();
 
+        let is_ja = self.is_ja();
         let left_title = self
             .core
             .file_path
@@ -65,7 +66,9 @@ impl ViviviGuiApp {
             .and_then(|p| p.file_name())
             .and_then(|n| n.to_str())
             .map(ToString::to_string)
-            .unwrap_or_else(|| "[現在のバッファ]".to_string());
+            .unwrap_or_else(|| {
+                vivivi_app::tr(is_ja, "[現在のバッファ]", "[Current Buffer]").to_string()
+            });
         let left_text = self.core.buffer.to_string();
 
         // 開いている別タブがあれば自動で比較対象に設定
@@ -83,11 +86,16 @@ impl ViviviGuiApp {
                 .and_then(|p| p.file_name())
                 .and_then(|n| n.to_str())
                 .map(ToString::to_string)
-                .unwrap_or_else(|| "[別タブ]".to_string());
+                .unwrap_or_else(|| vivivi_app::tr(is_ja, "[別タブ]", "[Other Tab]").to_string());
             (title, tab.buffer.to_string())
         } else {
             (
-                "（比較ファイルを選択してください）".to_string(),
+                vivivi_app::tr(
+                    is_ja,
+                    "（比較ファイルを選択してください）",
+                    "(Select a file to compare)",
+                )
+                .to_string(),
                 String::new(),
             )
         };
@@ -122,7 +130,11 @@ impl ViviviGuiApp {
                 self.diff_viewer.recompute();
             }
             Err(e) => {
-                self.diff_viewer.error = Some(format!("ファイル読込エラー: {e}"));
+                self.diff_viewer.error = Some(if self.is_ja() {
+                    format!("ファイル読込エラー: {e}")
+                } else {
+                    format!("Failed to read file: {e}")
+                });
             }
         }
     }
@@ -164,7 +176,9 @@ impl ViviviGuiApp {
             })
             .collect();
 
-        egui::Window::new("文書比較 (Side-by-Side Diff)")
+        let is_ja = self.is_ja();
+        let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
+        egui::Window::new(tr("文書比較 (Side-by-Side Diff)", "Side-by-Side Diff"))
             .id(egui::Id::unique("vivivi_diff_viewer_modal"))
             .open(&mut open)
             .default_pos(pos)
@@ -172,30 +186,32 @@ impl ViviviGuiApp {
             .resizable(true)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new(format!("左: {}", self.diff_viewer.left_title))
-                            .strong()
-                            .color(pal.fg_text),
-                    );
+                    let left_label = if is_ja {
+                        format!("左: {}", self.diff_viewer.left_title)
+                    } else {
+                        format!("Left: {}", self.diff_viewer.left_title)
+                    };
+                    ui.label(egui::RichText::new(left_label).strong().color(pal.fg_text));
                     if super::super::panels::ui_icons::ui_icon_button(
                         ui,
                         super::super::panels::ui_icons::UiIcon::Folder,
-                        "左ファイル選択...",
+                        tr("左ファイル選択...", "Pick Left..."),
                     )
                     .clicked()
                     {
                         pick_left_file = true;
                     }
                     ui.separator();
-                    ui.label(
-                        egui::RichText::new(format!("右: {}", self.diff_viewer.right_title))
-                            .strong()
-                            .color(pal.fg_text),
-                    );
+                    let right_label = if is_ja {
+                        format!("右: {}", self.diff_viewer.right_title)
+                    } else {
+                        format!("Right: {}", self.diff_viewer.right_title)
+                    };
+                    ui.label(egui::RichText::new(right_label).strong().color(pal.fg_text));
                     if super::super::panels::ui_icons::ui_icon_button(
                         ui,
                         super::super::panels::ui_icons::UiIcon::Folder,
-                        "右ファイル選択...",
+                        tr("右ファイル選択...", "Pick Right..."),
                     )
                     .clicked()
                     {
@@ -203,7 +219,7 @@ impl ViviviGuiApp {
                     }
                     if tab_candidates.len() > 1 {
                         egui::ComboBox::from_id_salt("diff_right_tab_select")
-                            .selected_text("タブから選択")
+                            .selected_text(tr("タブから選択", "Select Tab"))
                             .show_ui(ui, |ui| {
                                 for (name, content) in &tab_candidates {
                                     if ui.selectable_label(false, name).clicked() {
@@ -215,23 +231,30 @@ impl ViviviGuiApp {
                     if super::super::panels::ui_icons::ui_icon_button(
                         ui,
                         super::super::panels::ui_icons::UiIcon::SwapHorizontal,
-                        "左右入替",
+                        tr("左右入替", "Swap"),
                     )
                     .clicked()
                     {
                         swap_sides = true;
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let del_label = if is_ja {
+                            format!("-{} 削除", self.diff_viewer.deleted_count)
+                        } else {
+                            format!("-{} deleted", self.diff_viewer.deleted_count)
+                        };
+                        let add_label = if is_ja {
+                            format!("+{} 追加", self.diff_viewer.added_count)
+                        } else {
+                            format!("+{} added", self.diff_viewer.added_count)
+                        };
                         ui.label(
-                            egui::RichText::new(format!(
-                                "-{} 削除",
-                                self.diff_viewer.deleted_count
-                            ))
-                            .color(pal.accent_red)
-                            .strong(),
+                            egui::RichText::new(del_label)
+                                .color(pal.accent_red)
+                                .strong(),
                         );
                         ui.label(
-                            egui::RichText::new(format!("+{} 追加", self.diff_viewer.added_count))
+                            egui::RichText::new(add_label)
                                 .color(pal.accent_green)
                                 .strong(),
                         );
