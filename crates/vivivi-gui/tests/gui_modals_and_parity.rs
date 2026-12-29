@@ -1153,3 +1153,71 @@ fn test_gui_save_as_modal_changes_encoding_and_newline() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+/// 回帰テスト: 2ペイン・ファイラーでカーソル移動を繰り返してもウィンドウサイズが肥大化しないこと。
+#[test]
+fn test_gui_filer_window_size_does_not_grow_on_cursor_move() {
+    let tmp_dir =
+        std::env::temp_dir().join(format!("vivivi_gui_filer_size_reg_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+    std::fs::create_dir_all(&tmp_dir).expect("一時ディレクトリ作成");
+    for i in 0..25 {
+        std::fs::write(tmp_dir.join(format!("item_{i:02}.txt")), "x").expect("ファイル作成");
+    }
+
+    let mut core = App::new("hello\n", None, CharEncoding::Utf8, NewlineType::Lf);
+    core.open_filer(Some(&tmp_dir));
+    assert!(core.show_filer);
+
+    let mut gui = ViviviGuiApp::from_core(core);
+    let ctx = egui::Context::default();
+    let run_frame = |gui: &mut ViviviGuiApp| {
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::vec2(1280.0, 800.0),
+                )),
+                ..Default::default()
+            },
+            |ui| {
+                gui.render_modals(ui.ctx());
+            },
+        );
+        out.textures_delta.clear();
+    };
+
+    // 初期レイアウトを安定させる
+    run_frame(&mut gui);
+    run_frame(&mut gui);
+
+    let filer_window_id = egui::Id::unique("vivivi_filer_modal");
+    let initial_rect = ctx
+        .memory(|m| m.area_rect(filer_window_id))
+        .expect("ファイラーウィンドウの矩形が取得できるべき");
+
+    // カーソル移動を 15 回繰り返して毎フレーム再描画
+    for _ in 0..15 {
+        gui.process_egui_events(&[Event::Text("j".to_string())], Modifiers::NONE);
+        run_frame(&mut gui);
+    }
+
+    let final_rect = ctx
+        .memory(|m| m.area_rect(filer_window_id))
+        .expect("カーソル移動後もファイラーウィンドウの矩形が取得できるべき");
+
+    assert!(
+        (final_rect.width() - initial_rect.width()).abs() < 1.0,
+        "カーソル移動でファイラー幅が拡大してはいけない: initial={}, final={}",
+        initial_rect.width(),
+        final_rect.width()
+    );
+    assert!(
+        (final_rect.height() - initial_rect.height()).abs() < 1.0,
+        "カーソル移動でファイラー高さが拡大してはいけない: initial={}, final={}",
+        initial_rect.height(),
+        final_rect.height()
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

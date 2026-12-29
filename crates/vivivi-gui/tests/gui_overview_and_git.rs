@@ -886,3 +886,110 @@ fn test_gui_image_viewer_renders_png_and_toggles_svg_source_mode() {
 
     let _ = std::fs::remove_dir_all(&temp_dir);
 }
+
+/// 回帰テスト: Git 変更ファイル一覧をマウスホイールでスクロールした際、
+/// 次フレーム以降で選択中ファイルの位置へ強制的に引き戻されないことを検証する。
+#[test]
+fn test_gui_git_changed_files_scroll_does_not_snap_back_to_selection() {
+    let repo_root =
+        std::env::temp_dir().join(format!("vivivi_gui_git_scroll_reg_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&repo_root);
+    std::fs::create_dir_all(&repo_root).expect("一時ディレクトリ作成");
+
+    let mut statuses = std::collections::HashMap::new();
+    for i in 0..30 {
+        let path = repo_root.join(format!("file_{i:02}.rs"));
+        std::fs::write(&path, format!("fn f{i}() {{}}\n")).expect("テストファイル書込");
+        statuses.insert(path, vivivi_modes::GitFileStatus::Modified);
+    }
+
+    let mut core = App::new("fn main() {}\n", None, CharEncoding::Utf8, NewlineType::Lf);
+    core.git_snapshot = Some(vivivi_modes::GitRepoSnapshot {
+        repo_root: repo_root.clone(),
+        branch: "main".to_string(),
+        file_statuses: statuses,
+        ignored_paths: std::collections::HashSet::new(),
+        dirty_dirs: std::collections::HashSet::new(),
+        total_added_lines: 30,
+        total_deleted_lines: 0,
+    });
+
+    let mut gui = ViviviGuiApp::from_core(core);
+    gui.sidebar_open = true;
+    gui.sidebar_tab = SidebarTab::Git;
+    gui.sidebar_width = 260.0;
+
+    let ctx = egui::Context::default();
+    let find_text_y = |shapes: &[egui::epaint::ClippedShape], needle: &str| -> Option<f32> {
+        for clipped in shapes {
+            if let egui::Shape::Text(text_shape) = &clipped.shape
+                && text_shape.galley.text() == needle
+            {
+                return Some(text_shape.pos.y);
+            }
+        }
+        None
+    };
+
+    let run_frame = |gui: &mut ViviviGuiApp, events: Vec<Event>| {
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::vec2(1280.0, 800.0),
+                )),
+                events,
+                ..Default::default()
+            },
+            |ui| {
+                gui.render_sidebar(ui);
+            },
+        );
+        out.textures_delta.clear();
+        out
+    };
+
+    // 初期描画（先頭 file_00.rs が自動選択される）
+    let out_init = run_frame(&mut gui, vec![]);
+    let init_y0 = find_text_y(&out_init.shapes, "file_00.rs")
+        .expect("初期状態で file_00.rs が描画されているべき");
+    let _ = run_frame(&mut gui, vec![]);
+
+    // 一覧領域上にポインタを置いて下方向へホイールスクロール
+    let list_pos = egui::pos2(120.0, init_y0 + 40.0);
+    let _ = run_frame(
+        &mut gui,
+        vec![
+            Event::PointerMoved(list_pos),
+            Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -240.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+                modifiers: Modifiers::NONE,
+            },
+        ],
+    );
+    let out_scrolled = run_frame(&mut gui, vec![Event::PointerMoved(list_pos)]);
+    let scrolled_y0 = find_text_y(&out_scrolled.shapes, "file_00.rs")
+        .expect("スクロール後も file_00.rs の描画座標を取得できるべき");
+    assert!(
+        scrolled_y0 < init_y0 - 40.0,
+        "マウスホイールで下方向へスクロールできているべき: init={init_y0}, scrolled={scrolled_y0}"
+    );
+
+    // その後さらに複数フレーム描画しても先頭（選択中アイテム）に引き戻されないこと
+    // （egui のスムーススクロール補間でさらに下方向へ進むことは許容し、初期位置側へ戻らないことを検証）
+    let mut final_y0 = scrolled_y0;
+    for _ in 0..4 {
+        let out_after = run_frame(&mut gui, vec![]);
+        final_y0 = find_text_y(&out_after.shapes, "file_00.rs")
+            .expect("後続フレームでも file_00.rs の描画座標を取得できるべき");
+    }
+    assert!(
+        final_y0 <= scrolled_y0 + 2.0 && final_y0 < init_y0 - 40.0,
+        "選択変更がないのにスクロール位置が選択行へ引き戻されてはいけない: init={init_y0}, scrolled={scrolled_y0}, final={final_y0}"
+    );
+
+    let _ = std::fs::remove_dir_all(&repo_root);
+}

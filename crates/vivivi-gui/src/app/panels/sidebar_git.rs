@@ -422,7 +422,9 @@ impl ViviviGuiApp {
         let mut clicked_file: Option<PathBuf> = None;
         let mut open_request: Option<(PathBuf, Option<usize>)> = None;
         let list_scroll_id = egui::Id::unique("vivivi_git_changed_last_sel");
-        let mut prev_sel_idx: Option<usize> = ui.ctx().data(|d| d.get_temp(list_scroll_id));
+        let prev_sel_idx: Option<usize> = ui
+            .ctx()
+            .data(|d| d.get_temp::<Option<usize>>(list_scroll_id).flatten());
         let cur_sel_idx = selected_entry
             .as_ref()
             .and_then(|(sel_p, _, _)| changed_files.iter().position(|(p, _, _)| p == sel_p));
@@ -526,9 +528,8 @@ impl ViviviGuiApp {
             });
 
         if prev_sel_idx != cur_sel_idx {
-            prev_sel_idx = cur_sel_idx;
             ui.ctx()
-                .data_mut(|d| d.insert_temp(list_scroll_id, prev_sel_idx));
+                .data_mut(|d| d.insert_temp(list_scroll_id, cur_sel_idx));
         }
 
         if let Some(sel) = clicked_file {

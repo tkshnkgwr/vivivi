@@ -204,6 +204,7 @@ impl ViviviGuiApp {
         let is_ja = self.is_ja();
         let tr = |ja: &'static str, en: &'static str| vivivi_app::tr(is_ja, ja, en);
         egui::Window::new(tr("2ペイン・ファイラー (:filer)", "2-Pane Filer (:filer)"))
+            .id(egui::Id::unique("vivivi_filer_modal"))
             .open(&mut open)
             .default_size([680.0, 440.0])
             .show(ctx, |ui| {
@@ -220,9 +221,17 @@ impl ViviviGuiApp {
                     let is_left_active =
                         filer.active == vivivi_modes::filer::ActiveFilerPane::Left;
                     let is_right_active = !is_left_active;
-                    let pane_gap = 12.0;
-                    let pane_w = ((ui.available_width() - pane_gap) * 0.5).max(160.0);
-                    let pane_h = ui.available_height().max(180.0);
+                    let frame_margin = 6.0_f32;
+                    let frame_stroke_pad = 4.0_f32; // アクティブ枠線 1.5px * 2 + 余裕 1px
+                    let frame_pad = frame_margin * 2.0 + frame_stroke_pad;
+                    let item_spacing_x = ui.spacing().item_spacing.x;
+                    // ui.horizontal 内の ui.separator() と左右の item_spacing.x、
+                    // および各 Frame の inner_margin + stroke を正確に差し引き、ウィンドウの自動膨張を防ぐ
+                    let sep_width = item_spacing_x.max(6.0);
+                    let total_gap = item_spacing_x * 2.0 + sep_width;
+                    let inner_w =
+                        ((ui.available_width() - total_gap) * 0.5 - frame_pad).max(120.0);
+                    let inner_h = (ui.available_height() - frame_pad).max(160.0);
 
                     ui.horizontal(|ui| {
                         let render_pane =
@@ -252,10 +261,10 @@ impl ViviviGuiApp {
                                     .fill(frame_fill)
                                     .stroke(frame_stroke)
                                     .corner_radius(egui::CornerRadius::same(4))
-                                    .inner_margin(egui::Margin::same(6))
+                                    .inner_margin(egui::Margin::same(frame_margin as i8))
                                     .show(ui, |ui| {
-                                        ui.set_min_size(egui::vec2(pane_w - 14.0, pane_h - 14.0));
-                                        ui.set_max_size(egui::vec2(pane_w - 14.0, pane_h - 14.0));
+                                        ui.set_min_size(egui::vec2(inner_w, inner_h));
+                                        ui.set_max_size(egui::vec2(inner_w, inner_h));
                                         ui.vertical(|ui| {
                                             let header_color = if is_active {
                                                 pal.accent_blue
@@ -288,8 +297,11 @@ impl ViviviGuiApp {
                                             let should_scroll =
                                                 cur_sel.is_some() && cur_sel != prev_sel;
 
+                                            let scroll_h = ui.available_height().max(80.0);
                                             egui::ScrollArea::vertical()
                                                 .id_salt(salt)
+                                                .max_width(inner_w)
+                                                .max_height(scroll_h)
                                                 .auto_shrink([false, false])
                                                 .show(ui, |ui| {
                                                     for (i, entry) in
