@@ -242,9 +242,11 @@ impl ViviviGuiApp {
         delta_y: f32,
         target_window_idx: usize,
         view_height: usize,
+        view_width: usize,
     ) {
         let max_line = self.core.buffer.line_count().saturating_sub(1);
         let vh = view_height.max(1);
+        let vw = view_width.max(1);
         let is_active = target_window_idx == self.core.active_window;
 
         if is_active {
@@ -258,7 +260,12 @@ impl ViviviGuiApp {
             } else if delta_y > 0.1 {
                 let lines = (delta_y.ceil() as usize).clamp(1, 5);
                 self.core.scroll.0 = self.core.scroll.0.saturating_sub(lines);
-                let max_vis_line = self.core.scroll.0 + vh.saturating_sub(1);
+                let max_vis_line = self.max_visible_line_from_scroll(
+                    self.core.scroll.0,
+                    vh,
+                    vw,
+                    Some((self.core.cursor.pos.line, self.core.cursor.pos.col)),
+                );
                 if self.core.cursor.pos.line > max_vis_line {
                     self.core.cursor.pos.line = max_vis_line;
                     self.core.clamp_cursor();
@@ -268,28 +275,34 @@ impl ViviviGuiApp {
                 win.cursor = self.core.cursor.clone();
                 win.scroll = self.core.scroll;
             }
-        } else if let Some(win) = self.core.windows.get_mut(target_window_idx) {
+        } else if let Some(win) = self.core.windows.get(target_window_idx) {
+            let mut next_scroll = win.scroll;
+            let mut next_cursor = win.cursor.clone();
             if delta_y < -0.1 {
                 let lines = ((-delta_y).ceil() as usize).clamp(1, 5);
-                win.scroll.0 = (win.scroll.0 + lines).min(max_line);
-                if win.cursor.pos.line < win.scroll.0 {
-                    win.cursor.pos.line = win.scroll.0;
+                next_scroll.0 = (next_scroll.0 + lines).min(max_line);
+                if next_cursor.pos.line < next_scroll.0 {
+                    next_cursor.pos.line = next_scroll.0;
                 }
             } else if delta_y > 0.1 {
                 let lines = (delta_y.ceil() as usize).clamp(1, 5);
-                win.scroll.0 = win.scroll.0.saturating_sub(lines);
-                let max_vis_line = win.scroll.0 + vh.saturating_sub(1);
-                if win.cursor.pos.line > max_vis_line {
-                    win.cursor.pos.line = max_vis_line;
+                next_scroll.0 = next_scroll.0.saturating_sub(lines);
+                let max_vis_line = self.max_visible_line_from_scroll(next_scroll.0, vh, vw, None);
+                if next_cursor.pos.line > max_vis_line {
+                    next_cursor.pos.line = max_vis_line;
                 }
             }
             let line_len = self
                 .core
                 .buffer
-                .get_line(win.cursor.pos.line)
+                .get_line(next_cursor.pos.line)
                 .map(|s| s.chars().count())
                 .unwrap_or(0);
-            win.cursor.pos.col = win.cursor.pos.col.min(line_len);
+            next_cursor.pos.col = next_cursor.pos.col.min(line_len);
+            if let Some(win) = self.core.windows.get_mut(target_window_idx) {
+                win.scroll = next_scroll;
+                win.cursor = next_cursor;
+            }
         }
     }
 

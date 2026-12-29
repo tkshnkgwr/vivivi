@@ -1,7 +1,7 @@
 ﻿//! カラーテーマ管理モジュール (`themes/<name>.toml`)。
 //!
 //! TUI (Ratatui) および GUI (egui) で共通の 24bit RGB カラーパレットを管理し、
-//! `%USERPROFILE%\.vivivi\themes\` からの動的読み込み、内蔵5大プリセットテーマ、
+//! `%USERPROFILE%\.vivivi\themes\` からの動的読み込み、内蔵プリセットテーマ、
 //! および初期ブートストラップ展開を提供します。
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -472,6 +472,294 @@ impl Theme {
         }
     }
 
+    /// 標準プリセット: Desert (Dark)
+    ///
+    /// gVim 伝統の砂色・暖色クラシックテーマを vivivi 向けに移植したパレットを返します。
+    pub fn builtin_desert() -> Self {
+        Self {
+            meta: ThemeMeta {
+                name: "Desert".to_string(),
+                author: "Hans Fugal / vivivi port".to_string(),
+                variant: "dark".to_string(),
+            },
+            ui: ThemeUi {
+                bg_editor: ThemeColor::new(0x33, 0x33, 0x33),
+                bg_panel: ThemeColor::new(0x26, 0x26, 0x26),
+                bg_statusline: ThemeColor::new(0x40, 0x40, 0x40),
+                bg_selection: ThemeColor::new(0x55, 0x55, 0x3b),
+                bg_hover: ThemeColor::new(0x3d, 0x3d, 0x3d),
+                bg_active: ThemeColor::new(0x4d, 0x4d, 0x4d),
+                fg_text: ThemeColor::new(0xff, 0xff, 0xff),
+                fg_dimmed: ThemeColor::new(0x99, 0x99, 0x99),
+                fg_linenumber: ThemeColor::new(0xc2, 0xbf, 0xa5),
+                fg_cursor: ThemeColor::new(0x1a, 0x1a, 0x1a),
+                bg_cursor: ThemeColor::new(0xf0, 0xe6, 0x8c),
+            },
+            modes: ThemeModes {
+                normal: ThemeColor::new(0x87, 0xce, 0xeb),
+                insert: ThemeColor::new(0x98, 0xfb, 0x98),
+                visual: ThemeColor::new(0xf0, 0xe6, 0x8c),
+                command: ThemeColor::new(0xff, 0xa0, 0xa0),
+                replace: ThemeColor::new(0xcd, 0x5c, 0x5c),
+                keisen: ThemeColor::new(0xbd, 0xb7, 0x6b),
+            },
+            gutter: ThemeGutter {
+                change_modified: ThemeColor::new(0xf0, 0xe6, 0x8c),
+                change_saved: ThemeColor::new(0x98, 0xfb, 0x98),
+            },
+            syntax: ThemeSyntax {
+                keyword: ThemeColor::new(0xf0, 0xe6, 0x8c),
+                type_name: ThemeColor::new(0xbd, 0xb7, 0x6b),
+                function: ThemeColor::new(0x98, 0xfb, 0x98),
+                string: ThemeColor::new(0xff, 0xa0, 0xa0),
+                number: ThemeColor::new(0xff, 0xa0, 0xa0),
+                comment: ThemeColor::new(0x87, 0xce, 0xeb),
+                macro_name: ThemeColor::new(0xcd, 0x5c, 0x5c),
+                operator: ThemeColor::new(0xd4, 0xc4, 0xa8),
+            },
+        }
+    }
+
+    /// 標準プリセット: Gruvbox Dark (Dark)
+    ///
+    /// 暖色レトロ・アースカラーの王道テーマを vivivi 向けに移植したパレットを返します。
+    pub fn builtin_gruvbox_dark() -> Self {
+        Self {
+            meta: ThemeMeta {
+                name: "Gruvbox Dark".to_string(),
+                author: "morhetz / vivivi port".to_string(),
+                variant: "dark".to_string(),
+            },
+            ui: ThemeUi {
+                bg_editor: ThemeColor::new(0x28, 0x28, 0x28),
+                bg_panel: ThemeColor::new(0x1d, 0x20, 0x21),
+                bg_statusline: ThemeColor::new(0x3c, 0x38, 0x36),
+                bg_selection: ThemeColor::new(0x50, 0x49, 0x45),
+                bg_hover: ThemeColor::new(0x32, 0x30, 0x2f),
+                bg_active: ThemeColor::new(0x66, 0x5c, 0x54),
+                fg_text: ThemeColor::new(0xeb, 0xdb, 0xb2),
+                fg_dimmed: ThemeColor::new(0x92, 0x83, 0x74),
+                fg_linenumber: ThemeColor::new(0x7c, 0x6f, 0x64),
+                fg_cursor: ThemeColor::new(0x28, 0x28, 0x28),
+                bg_cursor: ThemeColor::new(0xeb, 0xdb, 0xb2),
+            },
+            modes: ThemeModes {
+                normal: ThemeColor::new(0x83, 0xa5, 0x98),
+                insert: ThemeColor::new(0xb8, 0xbb, 0x26),
+                visual: ThemeColor::new(0xd3, 0x86, 0x9b),
+                command: ThemeColor::new(0xfa, 0xbd, 0x2f),
+                replace: ThemeColor::new(0xfb, 0x49, 0x34),
+                keisen: ThemeColor::new(0x8e, 0xc0, 0x7c),
+            },
+            gutter: ThemeGutter {
+                change_modified: ThemeColor::new(0xfa, 0xbd, 0x2f),
+                change_saved: ThemeColor::new(0xb8, 0xbb, 0x26),
+            },
+            syntax: ThemeSyntax {
+                keyword: ThemeColor::new(0xfb, 0x49, 0x34),
+                type_name: ThemeColor::new(0xfa, 0xbd, 0x2f),
+                function: ThemeColor::new(0xb8, 0xbb, 0x26),
+                string: ThemeColor::new(0xb8, 0xbb, 0x26),
+                number: ThemeColor::new(0xd3, 0x86, 0x9b),
+                comment: ThemeColor::new(0x92, 0x83, 0x74),
+                macro_name: ThemeColor::new(0x8e, 0xc0, 0x7c),
+                operator: ThemeColor::new(0xfe, 0x80, 0x19),
+            },
+        }
+    }
+
+    /// 標準プリセット: Molokai (Dark)
+    ///
+    /// 高コントラストでビビッドな定番ダークテーマを vivivi 向けに移植したパレットを返します。
+    pub fn builtin_molokai() -> Self {
+        Self {
+            meta: ThemeMeta {
+                name: "Molokai".to_string(),
+                author: "Tomas Restrepo / vivivi port".to_string(),
+                variant: "dark".to_string(),
+            },
+            ui: ThemeUi {
+                bg_editor: ThemeColor::new(0x1b, 0x1d, 0x1e),
+                bg_panel: ThemeColor::new(0x14, 0x15, 0x16),
+                bg_statusline: ThemeColor::new(0x29, 0x37, 0x39),
+                bg_selection: ThemeColor::new(0x40, 0x3d, 0x3d),
+                bg_hover: ThemeColor::new(0x23, 0x25, 0x26),
+                bg_active: ThemeColor::new(0x46, 0x54, 0x57),
+                fg_text: ThemeColor::new(0xf8, 0xf8, 0xf2),
+                fg_dimmed: ThemeColor::new(0x7e, 0x8e, 0x91),
+                fg_linenumber: ThemeColor::new(0x5e, 0x6d, 0x70),
+                fg_cursor: ThemeColor::new(0x1b, 0x1d, 0x1e),
+                bg_cursor: ThemeColor::new(0xf8, 0xf8, 0xf0),
+            },
+            modes: ThemeModes {
+                normal: ThemeColor::new(0x66, 0xd9, 0xef),
+                insert: ThemeColor::new(0xa6, 0xe2, 0x2e),
+                visual: ThemeColor::new(0xae, 0x81, 0xff),
+                command: ThemeColor::new(0xe6, 0xdb, 0x74),
+                replace: ThemeColor::new(0xf9, 0x26, 0x72),
+                keisen: ThemeColor::new(0xfd, 0x97, 0x1f),
+            },
+            gutter: ThemeGutter {
+                change_modified: ThemeColor::new(0xfd, 0x97, 0x1f),
+                change_saved: ThemeColor::new(0xa6, 0xe2, 0x2e),
+            },
+            syntax: ThemeSyntax {
+                keyword: ThemeColor::new(0xf9, 0x26, 0x72),
+                type_name: ThemeColor::new(0x66, 0xd9, 0xef),
+                function: ThemeColor::new(0xa6, 0xe2, 0x2e),
+                string: ThemeColor::new(0xe6, 0xdb, 0x74),
+                number: ThemeColor::new(0xae, 0x81, 0xff),
+                comment: ThemeColor::new(0x7e, 0x8e, 0x91),
+                macro_name: ThemeColor::new(0xfd, 0x97, 0x1f),
+                operator: ThemeColor::new(0xf9, 0x26, 0x72),
+            },
+        }
+    }
+
+    /// 標準プリセット: Solarized Light (Light)
+    ///
+    /// 目に優しいクリーム色背景の定番ライトテーマを vivivi 向けに移植したパレットを返します。
+    pub fn builtin_solarized_light() -> Self {
+        Self {
+            meta: ThemeMeta {
+                name: "Solarized Light".to_string(),
+                author: "Ethan Schoonover / vivivi port".to_string(),
+                variant: "light".to_string(),
+            },
+            ui: ThemeUi {
+                bg_editor: ThemeColor::new(0xfd, 0xf6, 0xe3),
+                bg_panel: ThemeColor::new(0xee, 0xe8, 0xd5),
+                bg_statusline: ThemeColor::new(0xe4, 0xdd, 0xc8),
+                bg_selection: ThemeColor::new(0xd3, 0xcb, 0xb7),
+                bg_hover: ThemeColor::new(0xe9, 0xe2, 0xce),
+                bg_active: ThemeColor::new(0xc9, 0xc1, 0xad),
+                fg_text: ThemeColor::new(0x65, 0x7b, 0x83),
+                fg_dimmed: ThemeColor::new(0x93, 0xa1, 0xa1),
+                fg_linenumber: ThemeColor::new(0x93, 0xa1, 0xa1),
+                fg_cursor: ThemeColor::new(0xfd, 0xf6, 0xe3),
+                bg_cursor: ThemeColor::new(0x58, 0x6e, 0x75),
+            },
+            modes: ThemeModes {
+                normal: ThemeColor::new(0x26, 0x8b, 0xd2),
+                insert: ThemeColor::new(0x85, 0x99, 0x00),
+                visual: ThemeColor::new(0x6c, 0x71, 0xc4),
+                command: ThemeColor::new(0xb5, 0x89, 0x00),
+                replace: ThemeColor::new(0xdc, 0x32, 0x2f),
+                keisen: ThemeColor::new(0x2a, 0xa1, 0x98),
+            },
+            gutter: ThemeGutter {
+                change_modified: ThemeColor::new(0xb5, 0x89, 0x00),
+                change_saved: ThemeColor::new(0x85, 0x99, 0x00),
+            },
+            syntax: ThemeSyntax {
+                keyword: ThemeColor::new(0x85, 0x99, 0x00),
+                type_name: ThemeColor::new(0xb5, 0x89, 0x00),
+                function: ThemeColor::new(0x26, 0x8b, 0xd2),
+                string: ThemeColor::new(0x2a, 0xa1, 0x98),
+                number: ThemeColor::new(0xd3, 0x36, 0x82),
+                comment: ThemeColor::new(0x93, 0xa1, 0xa1),
+                macro_name: ThemeColor::new(0xcb, 0x4b, 0x16),
+                operator: ThemeColor::new(0xcb, 0x4b, 0x16),
+            },
+        }
+    }
+
+    /// 標準プリセット: Nord (Dark)
+    ///
+    /// 寒色・北欧ブルーグレーの端正な配色を vivivi 向けに移植したパレットを返します。
+    pub fn builtin_nord() -> Self {
+        Self {
+            meta: ThemeMeta {
+                name: "Nord".to_string(),
+                author: "Arctic Ice Studio / vivivi port".to_string(),
+                variant: "dark".to_string(),
+            },
+            ui: ThemeUi {
+                bg_editor: ThemeColor::new(0x2e, 0x34, 0x40),
+                bg_panel: ThemeColor::new(0x27, 0x2c, 0x36),
+                bg_statusline: ThemeColor::new(0x3b, 0x42, 0x52),
+                bg_selection: ThemeColor::new(0x43, 0x4c, 0x5e),
+                bg_hover: ThemeColor::new(0x35, 0x3b, 0x49),
+                bg_active: ThemeColor::new(0x4c, 0x56, 0x6a),
+                fg_text: ThemeColor::new(0xd8, 0xde, 0xe9),
+                fg_dimmed: ThemeColor::new(0x61, 0x6e, 0x88),
+                fg_linenumber: ThemeColor::new(0x4c, 0x56, 0x6a),
+                fg_cursor: ThemeColor::new(0x2e, 0x34, 0x40),
+                bg_cursor: ThemeColor::new(0xd8, 0xde, 0xe9),
+            },
+            modes: ThemeModes {
+                normal: ThemeColor::new(0x88, 0xc0, 0xd0),
+                insert: ThemeColor::new(0xa3, 0xbe, 0x8c),
+                visual: ThemeColor::new(0xb4, 0x8e, 0xad),
+                command: ThemeColor::new(0xeb, 0xcb, 0x8b),
+                replace: ThemeColor::new(0xbf, 0x61, 0x6a),
+                keisen: ThemeColor::new(0x8f, 0xbc, 0xbb),
+            },
+            gutter: ThemeGutter {
+                change_modified: ThemeColor::new(0xeb, 0xcb, 0x8b),
+                change_saved: ThemeColor::new(0xa3, 0xbe, 0x8c),
+            },
+            syntax: ThemeSyntax {
+                keyword: ThemeColor::new(0x81, 0xa1, 0xc1),
+                type_name: ThemeColor::new(0x8f, 0xbc, 0xbb),
+                function: ThemeColor::new(0x88, 0xc0, 0xd0),
+                string: ThemeColor::new(0xa3, 0xbe, 0x8c),
+                number: ThemeColor::new(0xb4, 0x8e, 0xad),
+                comment: ThemeColor::new(0x61, 0x6e, 0x88),
+                macro_name: ThemeColor::new(0x5e, 0x81, 0xac),
+                operator: ThemeColor::new(0x81, 0xa1, 0xc1),
+            },
+        }
+    }
+
+    /// 標準プリセット: Catppuccin Mocha (Dark)
+    ///
+    /// モダンで穏やかなパステル系ダークテーマを vivivi 向けに移植したパレットを返します。
+    pub fn builtin_catppuccin_mocha() -> Self {
+        Self {
+            meta: ThemeMeta {
+                name: "Catppuccin Mocha".to_string(),
+                author: "Catppuccin / vivivi port".to_string(),
+                variant: "dark".to_string(),
+            },
+            ui: ThemeUi {
+                bg_editor: ThemeColor::new(0x1e, 0x1e, 0x2e),
+                bg_panel: ThemeColor::new(0x18, 0x18, 0x25),
+                bg_statusline: ThemeColor::new(0x31, 0x32, 0x44),
+                bg_selection: ThemeColor::new(0x45, 0x47, 0x5a),
+                bg_hover: ThemeColor::new(0x2a, 0x2b, 0x3c),
+                bg_active: ThemeColor::new(0x58, 0x5b, 0x70),
+                fg_text: ThemeColor::new(0xcd, 0xd6, 0xf4),
+                fg_dimmed: ThemeColor::new(0x6c, 0x70, 0x86),
+                fg_linenumber: ThemeColor::new(0x58, 0x5b, 0x70),
+                fg_cursor: ThemeColor::new(0x1e, 0x1e, 0x2e),
+                bg_cursor: ThemeColor::new(0xf5, 0xe0, 0xdc),
+            },
+            modes: ThemeModes {
+                normal: ThemeColor::new(0x89, 0xb4, 0xfa),
+                insert: ThemeColor::new(0xa6, 0xe3, 0xa1),
+                visual: ThemeColor::new(0xcb, 0xa6, 0xf7),
+                command: ThemeColor::new(0xf9, 0xe2, 0xaf),
+                replace: ThemeColor::new(0xf3, 0x8b, 0xa8),
+                keisen: ThemeColor::new(0x94, 0xe2, 0xd5),
+            },
+            gutter: ThemeGutter {
+                change_modified: ThemeColor::new(0xf9, 0xe2, 0xaf),
+                change_saved: ThemeColor::new(0xa6, 0xe3, 0xa1),
+            },
+            syntax: ThemeSyntax {
+                keyword: ThemeColor::new(0xcb, 0xa6, 0xf7),
+                type_name: ThemeColor::new(0xf9, 0xe2, 0xaf),
+                function: ThemeColor::new(0x89, 0xb4, 0xfa),
+                string: ThemeColor::new(0xa6, 0xe3, 0xa1),
+                number: ThemeColor::new(0xfa, 0xb3, 0x87),
+                comment: ThemeColor::new(0x6c, 0x70, 0x86),
+                macro_name: ThemeColor::new(0x94, 0xe2, 0xd5),
+                operator: ThemeColor::new(0x89, 0xdc, 0xeb),
+            },
+        }
+    }
+
     /// テーマの保存ディレクトリ（`%USERPROFILE%\.vivivi\themes\`）を取得します。
     pub fn themes_dir() -> PathBuf {
         if let Ok(userprofile) = std::env::var("USERPROFILE") {
@@ -486,8 +774,10 @@ impl Theme {
     /// テーマ名から該当するテーマを読み込みます。
     ///
     /// 1. `%USERPROFILE%\.vivivi\themes\<name>.toml` から読み込み
-    /// 2. 内蔵5大テーマ（tokyo-night, openvivi, vivi-classic, vivivi-dark, vivivi-light）から検索
-    /// 3. 見つからない場合は Tokyo Night をフォールバックとして返します。
+    /// 2. 内蔵プリセットテーマ（`tokyo-night`, `openvivi`, `vivi-classic`, `vivivi-dark`, `vivivi-light`,
+    ///    `zed-one-dark`, `zed-one-light`, `desert`, `gruvbox-dark`, `molokai`, `solarized-light`,
+    ///    `nord`, `catppuccin-mocha`）から検索
+    /// 3. 見つからない場合は `None` を返します。
     pub fn find_by_name(name: &str) -> Option<Self> {
         let clean_name = name.trim().to_lowercase().replace(' ', "-");
         let path = Self::themes_dir().join(format!("{}.toml", clean_name));
@@ -507,6 +797,14 @@ impl Theme {
             "vivivi-light" | "vivivilight" => Some(Self::builtin_vivivi_light()),
             "zed-one-dark" | "zedonedark" | "zed-dark" => Some(Self::builtin_zed_one_dark()),
             "zed-one-light" | "zedonelight" | "zed-light" => Some(Self::builtin_zed_one_light()),
+            "desert" => Some(Self::builtin_desert()),
+            "gruvbox-dark" | "gruvboxdark" | "gruvbox" => Some(Self::builtin_gruvbox_dark()),
+            "molokai" => Some(Self::builtin_molokai()),
+            "solarized-light" | "solarizedlight" => Some(Self::builtin_solarized_light()),
+            "nord" => Some(Self::builtin_nord()),
+            "catppuccin-mocha" | "catppuccinmocha" | "catppuccin" => {
+                Some(Self::builtin_catppuccin_mocha())
+            }
             _ => None,
         }
     }
@@ -527,6 +825,12 @@ impl Theme {
             "vivivi-light".to_string(),
             "zed-one-dark".to_string(),
             "zed-one-light".to_string(),
+            "desert".to_string(),
+            "gruvbox-dark".to_string(),
+            "molokai".to_string(),
+            "solarized-light".to_string(),
+            "nord".to_string(),
+            "catppuccin-mocha".to_string(),
         ];
 
         let dir = Self::themes_dir();
@@ -548,7 +852,7 @@ impl Theme {
         themes
     }
 
-    /// 内蔵5大テーマの TOML ファイルを `%USERPROFILE%\.vivivi\themes\` へ自動展開します。
+    /// 内蔵プリセットテーマの TOML ファイルを `%USERPROFILE%\.vivivi\themes\` へ自動展開します。
     pub fn bootstrap_builtin_themes() -> Result<(), anyhow::Error> {
         let dir = Self::themes_dir();
         std::fs::create_dir_all(&dir)?;
@@ -561,6 +865,12 @@ impl Theme {
             ("vivivi-light.toml", Self::builtin_vivivi_light()),
             ("zed-one-dark.toml", Self::builtin_zed_one_dark()),
             ("zed-one-light.toml", Self::builtin_zed_one_light()),
+            ("desert.toml", Self::builtin_desert()),
+            ("gruvbox-dark.toml", Self::builtin_gruvbox_dark()),
+            ("molokai.toml", Self::builtin_molokai()),
+            ("solarized-light.toml", Self::builtin_solarized_light()),
+            ("nord.toml", Self::builtin_nord()),
+            ("catppuccin-mocha.toml", Self::builtin_catppuccin_mocha()),
         ];
 
         for (filename, theme) in presets {
@@ -601,6 +911,12 @@ mod tests {
             Theme::builtin_vivivi_light(),
             Theme::builtin_zed_one_dark(),
             Theme::builtin_zed_one_light(),
+            Theme::builtin_desert(),
+            Theme::builtin_gruvbox_dark(),
+            Theme::builtin_molokai(),
+            Theme::builtin_solarized_light(),
+            Theme::builtin_nord(),
+            Theme::builtin_catppuccin_mocha(),
         ];
 
         for original in themes {

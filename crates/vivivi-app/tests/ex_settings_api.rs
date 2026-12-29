@@ -22,12 +22,31 @@ fn test_ex_colorscheme_commands() {
     assert!(msg.contains("カラーテーマを変更しました: ViVi Classic"));
     assert_eq!(app.config.appearance.theme, "ViVi Classic");
 
-    // 4. 存在しないテーマのエラーハンドリング (:colo dummy)
+    // 4. 追加された6種類の定番 Vim テーマへの動的切替
+    for (cmd_name, expected_meta) in [
+        ("desert", "Desert"),
+        ("gruvbox-dark", "Gruvbox Dark"),
+        ("molokai", "Molokai"),
+        ("solarized-light", "Solarized Light"),
+        ("nord", "Nord"),
+        ("catppuccin-mocha", "Catppuccin Mocha"),
+    ] {
+        app.execute_ex(&format!("colo {cmd_name}"));
+        let msg = app.status_message.take().unwrap_or_default();
+        assert!(
+            msg.contains(&format!("カラーテーマを変更しました: {expected_meta}")),
+            "テーマ '{cmd_name}' の切替に失敗: {msg}"
+        );
+        assert_eq!(app.config.appearance.theme, expected_meta);
+        assert_eq!(app.active_theme.meta.name, expected_meta);
+    }
+
+    // 5. 存在しないテーマのエラーハンドリング (:colo dummy)
     app.execute_ex("colo dummy-nonexistent-theme");
     let msg = app.status_message.take().unwrap_or_default();
     assert!(msg.starts_with("E185: テーマ 'dummy-nonexistent-theme' が見つかりません"));
     // テーマは変更されていないこと
-    assert_eq!(app.config.appearance.theme, "ViVi Classic");
+    assert_eq!(app.config.appearance.theme, "Catppuccin Mocha");
 }
 
 #[test]

@@ -510,22 +510,36 @@ impl ViviviGuiApp {
             return;
         }
 
-        let view_height = ((self
+        let active_rect = self
             .core
             .window_rects
             .iter()
             .find(|(idx, _)| *idx == self.core.active_window)
-            .map(|(_, r)| r.height)
-            .unwrap_or(24) as f32
-            - 12.0)
-            / if self.line_height.is_finite() {
-                self.line_height.max(1.0)
-            } else {
-                18.0
-            })
-        .floor()
-        .max(1.0) as usize;
+            .map(|(_, r)| *r);
+        let line_h = if self.line_height.is_finite() {
+            self.line_height.max(1.0)
+        } else {
+            18.0
+        };
+        let char_w = if self.last_char_width.is_finite() && self.last_char_width > 0.0 {
+            self.last_char_width
+        } else {
+            (self.font_size * 0.6).max(1.0)
+        };
+        let gutter_cols = if self.core.show_line_numbers {
+            6.5
+        } else {
+            2.0
+        };
+        let view_height = ((active_rect.map(|r| r.height).unwrap_or(24) as f32 - 12.0) / line_h)
+            .floor()
+            .max(1.0) as usize;
+        let view_width =
+            ((active_rect.map(|r| r.width).unwrap_or(800) as f32 - gutter_cols * char_w - 12.0)
+                / char_w)
+                .floor()
+                .max(1.0) as usize;
 
-        self.apply_editor_mouse_wheel(delta_y, self.core.active_window, view_height);
+        self.apply_editor_mouse_wheel(delta_y, self.core.active_window, view_height, view_width);
     }
 }

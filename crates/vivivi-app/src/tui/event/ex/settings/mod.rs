@@ -58,8 +58,9 @@ pub(crate) fn handle_settings_command(app: &mut App, trimmed: &str) -> bool {
                 loaded.meta.name, loaded.meta.author
             ));
         } else {
+            let available = crate::theme::Theme::list_available_themes().join(", ");
             app.status_message = Some(format!(
-                "E185: テーマ '{theme_name}' が見つかりません (使用可能: tokyo-night, openvivi, vivi-classic, vivivi-dark, vivivi-light, または ~/.vivivi/themes/ 配下)"
+                "E185: テーマ '{theme_name}' が見つかりません (使用可能: {available}, または ~/.vivivi/themes/ 配下)"
             ));
         }
         return true;

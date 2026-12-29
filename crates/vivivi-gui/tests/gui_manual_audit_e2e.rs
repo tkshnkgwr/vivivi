@@ -208,3 +208,84 @@ fn test_e2e_filer_confirm_delete_esc_keeps_filer_open() {
     assert!(!gui.core.filer_confirm_delete);
     assert!(gui.core.show_filer);
 }
+
+#[test]
+fn test_e2e_wrap_after_goto_bottom_mouse_wheel_up_does_not_snap_back() {
+    // 折り返される長い行を含む 80 行のテキストを生成
+    let long_line = "abcdefghijklmnopqrstuvwxyz0123456789 ".repeat(8);
+    let content = (0..80)
+        .map(|i| format!("{i:02}: {long_line}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let app = App::new(&content, None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(app);
+    let ctx = egui::Context::default();
+
+    // 1. :se nowrap → G で最下部へ移動 → :se wrap へ切替
+    gui.core.execute_ex("se nowrap");
+    assert!(!gui.core.wrap);
+    gui.process_egui_events(&[Event::Text("G".to_string())], Modifiers::NONE);
+    assert_eq!(gui.core.cursor.pos.line, 79);
+    run_gui_frame(&mut gui, &ctx, vec![]);
+
+    gui.core.execute_ex("se wrap");
+    assert!(gui.core.wrap);
+    run_gui_frame(&mut gui, &ctx, vec![]);
+
+    let editor_center = gui
+        .last_editor_rect
+        .expect("エディタ描画領域が算出されていること")
+        .center();
+    let initial_scroll = gui.core.scroll.0;
+    assert!(initial_scroll > 0);
+
+    // 2. マウスホイール上スクロール → 次フレーム描画で位置が引き戻されないこと（3 回連続で単調減少）
+    let mut prev_scroll = initial_scroll;
+    for _ in 0..3 {
+        run_gui_frame(
+            &mut gui,
+            &ctx,
+            vec![
+                Event::PointerMoved(editor_center),
+                Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Line,
+                    delta: egui::vec2(0.0, 3.0),
+                    phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Wheel,
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+        );
+        let after_wheel_scroll = gui.core.scroll.0;
+        assert!(
+            after_wheel_scroll < prev_scroll,
+            "上ホイールで scroll.0 が減ること: before={prev_scroll}, after={after_wheel_scroll}"
+        );
+
+        // イベントなしの次フレーム描画でソフトラップ補正に押し戻されないこと
+        run_gui_frame(&mut gui, &ctx, vec![Event::PointerMoved(editor_center)]);
+        assert_eq!(
+            gui.core.scroll.0, after_wheel_scroll,
+            "次フレームでスクロール位置が元に戻らないこと"
+        );
+        prev_scroll = after_wheel_scroll;
+    }
+
+    // 3. マウスホイール下スクロールも正常に下に移動できること
+    let before_down = gui.core.scroll.0;
+    run_gui_frame(
+        &mut gui,
+        &ctx,
+        vec![
+            Event::PointerMoved(editor_center),
+            Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: egui::vec2(0.0, -3.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+                modifiers: Modifiers::NONE,
+            },
+        ],
+    );
+    assert!(gui.core.scroll.0 > before_down);
+}

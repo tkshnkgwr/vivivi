@@ -268,28 +268,29 @@ impl ViviviGuiApp {
                         .floor()
                         .max(1.0) as usize
                 };
+                let gutter_cols = if self.core.show_line_numbers {
+                    6.5
+                } else {
+                    2.0
+                };
+                let gutter_px = gutter_cols * char_width;
+                let calc_visible_cols = |rect_w: f32| -> usize {
+                    ((rect_w - gutter_px - padding * 2.0) / char_width)
+                        .floor()
+                        .max(1.0) as usize
+                };
                 if let Some((_, active_lrect)) = window_rects
                     .iter()
                     .find(|(idx, _)| *idx == self.core.active_window)
                 {
-                    let gutter_cols = if self.core.show_line_numbers {
-                        6.5
-                    } else {
-                        2.0
-                    };
-                    let gutter_px = gutter_cols * char_width;
                     let view_height = calc_visible_rows(active_lrect.height as f32);
-                    let view_width = ((active_lrect.width as f32 - gutter_px - padding * 2.0)
-                        / char_width)
-                        .floor()
-                        .max(1.0) as usize;
+                    let view_width = calc_visible_cols(active_lrect.width as f32);
                     self.core.adjust_scroll(view_height, view_width);
 
                     // ソフトラップ有効時: 折り返しによる視覚行数増加を考慮し、カーソル行が画面下に見切れないよう補正
                     if self.core.wrap && !self.core.is_csv_active {
                         let cur_line = self.core.cursor.pos.line;
                         let cur_col = self.core.cursor.pos.col;
-                        let tab_w = self.core.tab_width.max(1);
                         let wrap_cols = Some(view_width.max(1));
                         let mut vis_rows = 0usize;
                         let mut line = self.core.scroll.0;
@@ -299,29 +300,8 @@ impl ViviviGuiApp {
                                 line += 1;
                                 continue;
                             }
-                            let raw_line = self.core.buffer.get_line(line).unwrap_or_default();
-                            let span = if let Some(ph) = self
-                                .core
-                                .vi
-                                .fold_manager
-                                .get_fold_placeholder(line + 1, &raw_line)
-                            {
-                                let ph_chars: Vec<char> = ph.chars().collect();
-                                helpers::count_line_visual_rows(&ph_chars, tab_w, wrap_cols)
-                            } else {
-                                let line_chars: Vec<char> = raw_line.chars().collect();
-                                if line == cur_line && !self.ime_preedit.is_empty() {
-                                    helpers::count_line_visual_rows_with_preedit(
-                                        &line_chars,
-                                        tab_w,
-                                        wrap_cols,
-                                        cur_col,
-                                        &self.ime_preedit,
-                                    )
-                                } else {
-                                    helpers::count_line_visual_rows(&line_chars, tab_w, wrap_cols)
-                                }
-                            };
+                            let span =
+                                self.line_visual_rows(line, wrap_cols, Some((cur_line, cur_col)));
                             vis_rows += span;
                             row_spans.push((line, span));
                             line += 1;
@@ -334,6 +314,9 @@ impl ViviviGuiApp {
                                 }
                                 self.core.scroll.0 = ln + 1;
                                 excess = excess.saturating_sub(span);
+                            }
+                            if let Some(win) = self.core.windows.get_mut(self.core.active_window) {
+                                win.scroll = self.core.scroll;
                             }
                         }
                     } else if !self.ime_preedit.is_empty() && !self.core.is_csv_active {
@@ -371,7 +354,7 @@ impl ViviviGuiApp {
                 {
                     let pointer_pos =
                         ui.input(|i| i.pointer.hover_pos().or(i.pointer.latest_pos()));
-                    let (target_win_idx, target_view_height) = pointer_pos
+                    let (target_win_idx, target_view_height, target_view_width) = pointer_pos
                         .and_then(|pos| {
                             window_rects.iter().find_map(|(idx, lrect)| {
                                 let wrect = Rect::from_min_size(
@@ -382,19 +365,27 @@ impl ViviviGuiApp {
                                     Vec2::new(lrect.width as f32, lrect.height as f32),
                                 );
                                 if wrect.contains(pos) {
-                                    Some((*idx, calc_visible_rows(lrect.height as f32)))
+                                    Some((
+                                        *idx,
+                                        calc_visible_rows(lrect.height as f32),
+                                        calc_visible_cols(lrect.width as f32),
+                                    ))
                                 } else {
                                     None
                                 }
                             })
                         })
                         .unwrap_or_else(|| {
-                            let active_h = window_rects
+                            let (active_w, active_h) = window_rects
                                 .iter()
                                 .find(|(idx, _)| *idx == self.core.active_window)
-                                .map(|(_, r)| r.height as f32)
-                                .unwrap_or(editor_rect.height());
-                            (self.core.active_window, calc_visible_rows(active_h))
+                                .map(|(_, r)| (r.width as f32, r.height as f32))
+                                .unwrap_or((editor_rect.width(), editor_rect.height()));
+                            (
+                                self.core.active_window,
+                                calc_visible_rows(active_h),
+                                calc_visible_cols(active_w),
+                            )
                         });
 
                     for event in &events {
@@ -403,6 +394,7 @@ impl ViviviGuiApp {
                                 delta.y,
                                 target_win_idx,
                                 target_view_height,
+                                target_view_width,
                             );
                         }
                     }
@@ -666,5 +658,87 @@ impl ViviviGuiApp {
                     );
                 }
             });
+    }
+
+    /// 指定論理行が現在の折り返し幅・折り畳み状態で占める視覚行数（最低 1 行）を算出します。
+    pub(crate) fn line_visual_rows(
+        &self,
+        line: usize,
+        wrap_cols: Option<usize>,
+        preedit_target: Option<(usize, usize)>,
+    ) -> usize {
+        let tab_w = self.core.tab_width.max(1);
+        let raw_line = self.core.buffer.get_line(line).unwrap_or_default();
+        if let Some(ph) = self
+            .core
+            .vi
+            .fold_manager
+            .get_fold_placeholder(line + 1, &raw_line)
+        {
+            let ph_chars: Vec<char> = ph.chars().collect();
+            helpers::count_line_visual_rows(&ph_chars, tab_w, wrap_cols)
+        } else {
+            let line_chars: Vec<char> = raw_line.chars().collect();
+            if let Some((cur_line, cur_col)) = preedit_target
+                && line == cur_line
+                && !self.ime_preedit.is_empty()
+            {
+                helpers::count_line_visual_rows_with_preedit(
+                    &line_chars,
+                    tab_w,
+                    wrap_cols,
+                    cur_col,
+                    &self.ime_preedit,
+                )
+            } else {
+                helpers::count_line_visual_rows(&line_chars, tab_w, wrap_cols)
+            }
+        }
+    }
+
+    /// `top_line` を画面最上行として描画したとき、可視領域 `view_height` 内に収まる最後の論理行インデックスを返します。
+    ///
+    /// ソフトラップ有効時は折り返し後の視覚行数と折り畳みを考慮し、次フレームの自動追従補正で
+    /// スクロール位置が押し戻されない最大カーソル行を算出します。
+    pub(crate) fn max_visible_line_from_scroll(
+        &self,
+        top_line: usize,
+        view_height: usize,
+        view_width: usize,
+        preedit_target: Option<(usize, usize)>,
+    ) -> usize {
+        let total_lines = self.core.buffer.line_count();
+        if total_lines == 0 {
+            return 0;
+        }
+        let max_idx = total_lines.saturating_sub(1);
+        let top = top_line.min(max_idx);
+        let vh = view_height.max(1);
+
+        if !self.core.wrap || self.core.is_csv_active {
+            return top.saturating_add(vh.saturating_sub(1)).min(max_idx);
+        }
+
+        let wrap_cols = Some(view_width.max(1));
+        let mut vis_rows = 0usize;
+        let mut line = top;
+        let mut last_fit_line = top;
+        while line < total_lines {
+            if self.core.vi.fold_manager.is_line_hidden(line + 1) {
+                line += 1;
+                continue;
+            }
+            let span = self.line_visual_rows(line, wrap_cols, preedit_target);
+            if vis_rows > 0 && vis_rows + span > vh {
+                break;
+            }
+            vis_rows += span;
+            last_fit_line = line;
+            if vis_rows >= vh {
+                break;
+            }
+            line += 1;
+        }
+        last_fit_line
     }
 }
