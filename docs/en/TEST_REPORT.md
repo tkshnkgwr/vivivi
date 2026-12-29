@@ -6,8 +6,8 @@ This document records the unit test, public API integration test, doctest, and s
 
 ## 1. Overall Summary
 
-- **Execution Date**: 2026-12-28
-- **Target Version**: `v1.16.0`
+- **Execution Date**: 2026-12-29
+- **Target Version**: `v1.17.0`
 - **Rust Version**: rustc 1.100.1 / Cargo 1.100.1 (2024 edition)
 - **Overall Result**: **All Tests Passed (926 passed, 0 failed / 47 ignored) / Clippy 0 Warnings / Rustdoc 0 Warnings (100.0% coverage) / rustfmt Passed**
 

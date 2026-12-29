@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file. The format 
 
 ---
 
+## [1.17.0] - 2026-12-29
+
+### Added
+- **Full Bilingual (Japanese / English) UI Localization Across GUI, TUI, Preferences & Core Messages (`vivivi-app`, `vivivi-gui`)**:
+  - Introduced a shared i18n helper (`i18n.rs`) in `vivivi-app` and added English localization for all 13 built-in theme descriptions, OnePointTips, cursor shape / icon theme labels, and ambient audio presets.
+  - Replaced mixed Japanese+English labels across GUI Preferences, sidebars, modals, buttons, TUI screens, and major backend status/Ex responses so Japanese mode shows Japanese only and English mode shows English only (zero Japanese text).
+  - Added live draft language preview in the GUI Preferences dialog so switching to English immediately updates the entire dialog before saving, and added a Display Language toggle to the TUI Preferences modal.
+
+### Fixed
+- **Sidebar Git Changed Files Scroll Snap-Back (`vivivi-gui`)**:
+  - Fixed a type mismatch in `egui` temporary state lookup (`get_temp` vs. `insert_temp`) that caused `scroll_to_me` to trigger every frame and snap the changed-files list back to the selected row on mouse wheel scrolling, with a regression test.
+- **GUI Two-Pane Filer (`:filer`) Window Growth on Cursor Movement (`vivivi-gui`)**:
+  - Fixed pane width/height calculation to accurately subtract `item_spacing.x`, center separator width, and each `Frame`'s `inner_margin` and `stroke` thickness, and assigned a stable window ID, with a regression test.
+
+---
+
 ## [1.16.0] - 2026-12-29
 
 ### Added
