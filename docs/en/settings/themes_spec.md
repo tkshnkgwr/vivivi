@@ -68,28 +68,34 @@ operator = "#89ddff"        # +, -, =, =>, ::, etc.
 
 ## 3. Common Mapping to TUI / GUI Frontends
 
-| Section    | Role                     | GUI (egui) Mapping                             | TUI (Ratatui) Mapping                    |
-| :--------- | :----------------------- | :--------------------------------------------- | :--------------------------------------- |
-| `[ui]`     | Editor BG & UI elements  | `Color32::from_rgb` / `Visuals`                | `ratatui::style::Color::Rgb` / BG color  |
-| `[modes]`  | Vi mode badge colors     | Tab bar & bottom-left status badge background  | Status line mode label background        |
-| `[gutter]` | Line change markers      | Vertical bar color in gutter                   | Gutter border character (`│`) foreground |
-| `[syntax]` | Syntax highlighting      | `egui::RichText` draw color                    | `ratatui::text::Span` `Style`            |
+| Section    | Role                    | GUI (egui) Mapping                            | TUI (Ratatui) Mapping                    |
+| :--------- | :---------------------- | :-------------------------------------------- | :--------------------------------------- |
+| `[ui]`     | Editor BG & UI elements | `Color32::from_rgb` / `Visuals`               | `ratatui::style::Color::Rgb` / BG color  |
+| `[modes]`  | Vi mode badge colors    | Tab bar & bottom-left status badge background | Status line mode label background        |
+| `[gutter]` | Line change markers     | Vertical bar color in gutter                  | Gutter border character (`│`) foreground |
+| `[syntax]` | Syntax highlighting     | `egui::RichText` draw color                   | `ratatui::text::Span` `Style`            |
 
 ---
 
-## 4. Seven Built-In Preset Themes
+## 4. Thirteen Built-In Preset Themes
 
-On initial startup, the following seven standard themes are automatically deployed to `%USERPROFILE%\.vivivi\themes\`.
+On initial startup, the following thirteen standard themes are automatically deployed to `%USERPROFILE%\.vivivi\themes\`.
 
-| Theme Filename       | Theme Name        | Style | Characteristics                                                       |
-| :------------------- | :---------------- | :---- | :-------------------------------------------------------------------- |
-| `tokyo-night.toml`   | **Tokyo Night**   | Dark  | Modern indigo-blue dark theme with high contrast and crisp legibility |
-| `openvivi.toml`      | **OpenViVi**      | Dark  | Revival of the Qt OpenViVi theme; deep accents on a dark base         |
-| `vivi-classic.toml`  | **ViVi Classic**  | Light | Traditional ViVi 3/4 classic white background for clear readability   |
-| `vivivi-dark.toml`   | **vivivi Dark**   | Dark  | Minimal, flat dark theme designed specifically for vivivi             |
-| `vivivi-light.toml`  | **vivivi Light**  | Light | Eye-friendly warm paper-white light theme                             |
-| `zed-one-dark.toml`  | **Zed One Dark**  | Dark  | Modern, balanced dark theme inspired by Zed editor                    |
-| `zed-one-light.toml` | **Zed One Light** | Light | Clean, crisp light theme inspired by Zed editor                       |
+| Theme Filename          | Theme Name           | Style | Characteristics                                                       |
+| :---------------------- | :------------------- | :---- | :-------------------------------------------------------------------- |
+| `tokyo-night.toml`      | **Tokyo Night**      | Dark  | Modern indigo-blue dark theme with high contrast and crisp legibility |
+| `openvivi.toml`         | **OpenViVi**         | Dark  | Revival of the Qt OpenViVi theme; deep accents on a dark base         |
+| `vivi-classic.toml`     | **ViVi Classic**     | Light | Traditional ViVi 3/4 classic white background for clear readability   |
+| `vivivi-dark.toml`      | **vivivi Dark**      | Dark  | Minimal, flat dark theme designed specifically for vivivi             |
+| `vivivi-light.toml`     | **vivivi Light**     | Light | Eye-friendly warm paper-white light theme                             |
+| `zed-one-dark.toml`     | **Zed One Dark**     | Dark  | Modern, balanced dark theme inspired by Zed editor                    |
+| `zed-one-light.toml`    | **Zed One Light**    | Light | Clean, crisp light theme inspired by Zed editor                       |
+| `desert.toml`           | **Desert**           | Dark  | Classic gVim sandy warm dark theme                                    |
+| `gruvbox-dark.toml`     | **Gruvbox Dark**     | Dark  | Retro warm earth-tone dark theme                                      |
+| `molokai.toml`          | **Molokai**          | Dark  | High-contrast vivid classic dark theme                                |
+| `solarized-light.toml`  | **Solarized Light**  | Light | Eye-friendly cream-background classic light theme                     |
+| `nord.toml`             | **Nord**             | Dark  | Crisp Nordic blue-gray cool dark theme                                |
+| `catppuccin-mocha.toml` | **Catppuccin Mocha** | Dark  | Modern, gentle pastel dark theme                                      |
 
 ---
 

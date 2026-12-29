@@ -89,6 +89,8 @@ pub struct FilerPane {
     pub entries: Vec<FileEntry>,
     /// 一覧内で現在フォーカスされているカーソル行（0-based）
     pub cursor: usize,
+    /// 一覧表示の先頭スクロール行インデックス（0-based）
+    pub scroll_offset: usize,
     /// 現在適用されているソート順
     pub sort_order: FileSortOrder,
 }
@@ -115,6 +117,7 @@ impl FilerPane {
             current_dir,
             entries: Vec::new(),
             cursor: 0,
+            scroll_offset: 0,
             sort_order: FileSortOrder::NameAsc,
         };
         pane.refresh();
@@ -236,6 +239,32 @@ impl FilerPane {
         self.entries.get(self.cursor)
     }
 
+    /// 可視行数 `view_height` に収まるよう `scroll_offset` を最小限調整します。
+    ///
+    /// カーソルが現在の表示範囲内にある間は `scroll_offset` を維持し、
+    /// 上下端からはみ出した場合のみ最小限スクロールします。
+    ///
+    /// # Examples
+    /// ```
+    /// use vivivi_modes::filer::FilerPane;
+    ///
+    /// let mut pane = FilerPane::new(".");
+    /// pane.adjust_scroll(10);
+    /// assert_eq!(pane.scroll_offset, 0);
+    /// ```
+    pub fn adjust_scroll(&mut self, view_height: usize) {
+        let vh = view_height.max(1);
+        let max_scroll = self.entries.len().saturating_sub(vh);
+        if self.scroll_offset > max_scroll {
+            self.scroll_offset = max_scroll;
+        }
+        if self.cursor < self.scroll_offset {
+            self.scroll_offset = self.cursor;
+        } else if self.cursor >= self.scroll_offset + vh {
+            self.scroll_offset = self.cursor - vh + 1;
+        }
+    }
+
     /// 現在カーソル行のエントリを開きます。
     ///
     /// 対象がディレクトリの場合はそのディレクトリへ階層を移動し、エントリ一覧を更新して `Ok(None)` を返します。
@@ -260,6 +289,7 @@ impl FilerPane {
         if entry.is_dir {
             self.current_dir = entry.path;
             self.cursor = 0;
+            self.scroll_offset = 0;
             self.refresh();
             Ok(None)
         } else {
@@ -282,6 +312,7 @@ impl FilerPane {
         if let Some(parent) = self.current_dir.parent() {
             self.current_dir = parent.to_path_buf();
             self.cursor = 0;
+            self.scroll_offset = 0;
             self.refresh();
         }
     }
@@ -621,5 +652,51 @@ mod tests {
         assert_eq!(filer.active, ActiveFilerPane::Right);
         filer.switch_pane();
         assert_eq!(filer.active, ActiveFilerPane::Left);
+    }
+
+    #[test]
+    fn test_filer_pane_adjust_scroll_keeps_viewport_stable() {
+        let mut pane = FilerPane {
+            current_dir: PathBuf::from("."),
+            entries: (0..20)
+                .map(|i| FileEntry {
+                    name: format!("file_{i:02}.txt"),
+                    path: PathBuf::from(format!("file_{i:02}.txt")),
+                    is_dir: false,
+                    size: 0,
+                    modified: None,
+                    is_selected: false,
+                })
+                .collect(),
+            cursor: 0,
+            scroll_offset: 0,
+            sort_order: FileSortOrder::NameAsc,
+        };
+
+        // 下端を超えるまで移動すると最小限スクロールする
+        pane.cursor = 6;
+        pane.adjust_scroll(5);
+        assert_eq!(pane.scroll_offset, 2);
+
+        // 表示範囲内 [2, 6] で上に戻ってもスクロール位置は動かない
+        pane.cursor = 4;
+        pane.adjust_scroll(5);
+        assert_eq!(pane.scroll_offset, 2);
+
+        // 表示範囲内の上端 [2] に戻ってもまだ動かない
+        pane.cursor = 2;
+        pane.adjust_scroll(5);
+        assert_eq!(pane.scroll_offset, 2);
+
+        // 上端を超えて初めて上へスクロールする
+        pane.cursor = 1;
+        pane.adjust_scroll(5);
+        assert_eq!(pane.scroll_offset, 1);
+
+        // エントリ数が減った場合は max_scroll 以下にクランプされる
+        pane.entries.truncate(6);
+        pane.cursor = 5;
+        pane.adjust_scroll(5);
+        assert_eq!(pane.scroll_offset, 1);
     }
 }

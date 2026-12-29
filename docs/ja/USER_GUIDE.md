@@ -323,7 +323,7 @@ Vi特有のモード体系に加えて、日常的なWindowsショートカッ�
 - **設定ダイアログの表示**:
   - `Ctrl+,` または `:preferences`（`:pref`, `:settings`, `:dialog`）を実行すると、GUIでは2ペイン設定ダイアログ、TUIでは中央フローティング設定パネルが立ち上がり、キーボードやマウスで直感的に変更可能。
 - **カラーテーマ切り替え (`:colorscheme`)**:
-  - `:colorscheme <名前>`（または `:colo <名前>`）でリアルタイムにテーマを切り替え（`TokyoNight`, `OpenViVi`, `ViViClassic`, `ViviviDark`, `ViviviLight` 等）。`:colo?` で現在テーマを確認可能。
+  - `:colorscheme <名前>`（または `:colo <名前>`）でリアルタイムにテーマを切り替え（内蔵 13 種: `tokyo-night`, `openvivi`, `vivi-classic`, `vivivi-dark`, `vivivi-light`, `zed-one-dark`, `zed-one-light`, `desert`, `gruvbox-dark`, `molokai`, `solarized-light`, `nord`, `catppuccin-mocha` 等）。`:colo?` で現在テーマを確認可能。
 - **一時反映原則と永続化コマンド**:
   - コマンドラインでの `:set` や `:colorscheme` はセッション中のみ有効（一時反映原則）。
   - 現在のインメモリ設定を保存したい場合は **`:mkvivivirc`**（または `:wconfig`）を実行。

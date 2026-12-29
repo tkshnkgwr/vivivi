@@ -77,6 +77,9 @@ pub struct ThemeMeta {
     pub name: String,
     pub author: String,
     pub variant: String, // "dark" または "light"
+    /// テーマの特徴や雰囲気を表す説明文（既存 TOML 互換のため省略可）
+    #[serde(default)]
+    pub description: String,
 }
 
 /// UI 背景・前景カラー定義。
@@ -157,6 +160,7 @@ impl Theme {
                 name: "Tokyo Night".to_string(),
                 author: "folke / vivivi port".to_string(),
                 variant: "dark".to_string(),
+                description: "モダンな青藍系ダークテーマ。高コントラストで視認性抜群".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x1a, 0x1b, 0x26),
@@ -203,6 +207,7 @@ impl Theme {
                 name: "OpenViVi".to_string(),
                 author: "vivisuke / vivivi port".to_string(),
                 variant: "dark".to_string(),
+                description: "Qt版 OpenViVi 復刻テーマ。黒基調に深みのあるアクセント".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x1e, 0x1e, 0x1e),
@@ -249,6 +254,7 @@ impl Theme {
                 name: "ViVi Classic".to_string(),
                 author: "Tsuda Nobuhide / vivivi port".to_string(),
                 variant: "light".to_string(),
+                description: "ViVi 3/4 伝統のクラシック白背景配色。明瞭なエディタ表示".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0xff, 0xff, 0xff),
@@ -295,6 +301,7 @@ impl Theme {
                 name: "vivivi Dark".to_string(),
                 author: "vivivi developers".to_string(),
                 variant: "dark".to_string(),
+                description: "vivivi 独自設計のミニマル・フラットダークテーマ".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x12, 0x12, 0x14),
@@ -341,6 +348,7 @@ impl Theme {
                 name: "vivivi Light".to_string(),
                 author: "vivivi developers".to_string(),
                 variant: "light".to_string(),
+                description: "目に優しいウォーム系ペーパーホワイト調のライトテーマ".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0xfa, 0xf8, 0xf5),
@@ -387,6 +395,7 @@ impl Theme {
                 name: "Zed One Dark".to_string(),
                 author: "vivivi developers".to_string(),
                 variant: "dark".to_string(),
+                description: "Zed エディタに着想を得たモダンで落ち着いたダークテーマ".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x28, 0x2c, 0x33),
@@ -433,6 +442,7 @@ impl Theme {
                 name: "Zed One Light".to_string(),
                 author: "vivivi developers".to_string(),
                 variant: "light".to_string(),
+                description: "Zed エディタに着想を得たクリーンで高視認なライトテーマ".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0xfa, 0xfa, 0xfa),
@@ -481,6 +491,7 @@ impl Theme {
                 name: "Desert".to_string(),
                 author: "Hans Fugal / vivivi port".to_string(),
                 variant: "dark".to_string(),
+                description: "gVim 伝統の砂色・暖色クラシックテーマ".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x33, 0x33, 0x33),
@@ -529,6 +540,7 @@ impl Theme {
                 name: "Gruvbox Dark".to_string(),
                 author: "morhetz / vivivi port".to_string(),
                 variant: "dark".to_string(),
+                description: "暖色レトロ・アースカラーの王道ダークテーマ".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x28, 0x28, 0x28),
@@ -577,6 +589,7 @@ impl Theme {
                 name: "Molokai".to_string(),
                 author: "Tomas Restrepo / vivivi port".to_string(),
                 variant: "dark".to_string(),
+                description: "高コントラストでビビッドな定番ダークテーマ".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x1b, 0x1d, 0x1e),
@@ -625,6 +638,7 @@ impl Theme {
                 name: "Solarized Light".to_string(),
                 author: "Ethan Schoonover / vivivi port".to_string(),
                 variant: "light".to_string(),
+                description: "目に優しいクリーム色背景の定番ライトテーマ".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0xfd, 0xf6, 0xe3),
@@ -673,6 +687,7 @@ impl Theme {
                 name: "Nord".to_string(),
                 author: "Arctic Ice Studio / vivivi port".to_string(),
                 variant: "dark".to_string(),
+                description: "寒色・北欧ブルーグレーの端正なダークテーマ".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x2e, 0x34, 0x40),
@@ -721,6 +736,7 @@ impl Theme {
                 name: "Catppuccin Mocha".to_string(),
                 author: "Catppuccin / vivivi port".to_string(),
                 variant: "dark".to_string(),
+                description: "モダンで穏やかなパステル系ダークテーマ".to_string(),
             },
             ui: ThemeUi {
                 bg_editor: ThemeColor::new(0x1e, 0x1e, 0x2e),
@@ -771,24 +787,38 @@ impl Theme {
         }
     }
 
-    /// テーマ名から該当するテーマを読み込みます。
-    ///
-    /// 1. `%USERPROFILE%\.vivivi\themes\<name>.toml` から読み込み
-    /// 2. 内蔵プリセットテーマ（`tokyo-night`, `openvivi`, `vivi-classic`, `vivivi-dark`, `vivivi-light`,
-    ///    `zed-one-dark`, `zed-one-light`, `desert`, `gruvbox-dark`, `molokai`, `solarized-light`,
-    ///    `nord`, `catppuccin-mocha`）から検索
-    /// 3. 見つからない場合は `None` を返します。
-    pub fn find_by_name(name: &str) -> Option<Self> {
-        let clean_name = name.trim().to_lowercase().replace(' ', "-");
-        let path = Self::themes_dir().join(format!("{}.toml", clean_name));
-
-        if path.exists()
-            && let Ok(content) = std::fs::read_to_string(&path)
-            && let Ok(theme) = Self::from_toml(&content)
-        {
-            return Some(theme);
+    /// 明暗バリエーションの表示用ラベル（`"Light"` または `"Dark"`）を返します。
+    pub fn variant_label(&self) -> &'static str {
+        if self.meta.variant.eq_ignore_ascii_case("light") {
+            "Light"
+        } else {
+            "Dark"
         }
+    }
 
+    /// UI 表示用のテーマ説明文を返します。
+    ///
+    /// `meta.description` が空の場合は、同名ビルトインテーマの既定説明または作者情報へフォールバックします。
+    pub fn display_description(&self) -> String {
+        let trimmed = self.meta.description.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+        if let Some(builtin) = Self::find_builtin_by_name(&self.meta.name)
+            && !builtin.meta.description.is_empty()
+        {
+            return builtin.meta.description;
+        }
+        if !self.meta.author.trim().is_empty() {
+            format!("カスタムテーマ ({})", self.meta.author.trim())
+        } else {
+            "カスタムテーマ".to_string()
+        }
+    }
+
+    /// 内蔵プリセットテーマのみを対象に名前で検索します（外部 TOML は参照しません）。
+    pub fn find_builtin_by_name(name: &str) -> Option<Self> {
+        let clean_name = name.trim().to_lowercase().replace(' ', "-");
         match clean_name.as_str() {
             "tokyo-night" | "tokyonight" => Some(Self::builtin_tokyo_night()),
             "openvivi" => Some(Self::builtin_openvivi()),
@@ -807,6 +837,32 @@ impl Theme {
             }
             _ => None,
         }
+    }
+
+    /// テーマ名から該当するテーマを読み込みます。
+    ///
+    /// 1. `%USERPROFILE%\.vivivi\themes\<name>.toml` から読み込み
+    /// 2. 内蔵プリセットテーマ（`tokyo-night`, `openvivi`, `vivi-classic`, `vivivi-dark`, `vivivi-light`,
+    ///    `zed-one-dark`, `zed-one-light`, `desert`, `gruvbox-dark`, `molokai`, `solarized-light`,
+    ///    `nord`, `catppuccin-mocha`）から検索
+    /// 3. 見つからない場合は `None` を返します。
+    pub fn find_by_name(name: &str) -> Option<Self> {
+        let clean_name = name.trim().to_lowercase().replace(' ', "-");
+        let path = Self::themes_dir().join(format!("{}.toml", clean_name));
+
+        if path.exists()
+            && let Ok(content) = std::fs::read_to_string(&path)
+            && let Ok(mut theme) = Self::from_toml(&content)
+        {
+            if theme.meta.description.trim().is_empty()
+                && let Some(builtin) = Self::find_builtin_by_name(&clean_name)
+            {
+                theme.meta.description = builtin.meta.description;
+            }
+            return Some(theme);
+        }
+
+        Self::find_builtin_by_name(&clean_name)
     }
 
     /// テーマ名からテーマを検索・ロードします。
@@ -920,9 +976,32 @@ mod tests {
         ];
 
         for original in themes {
+            assert!(
+                !original.meta.description.is_empty(),
+                "内蔵テーマ '{}' に説明が設定されていること",
+                original.meta.name
+            );
             let toml_str = original.to_toml().expect("シリアライズ成功");
             let parsed = Theme::from_toml(&toml_str).expect("デシリアライズ成功");
             assert_eq!(original, parsed);
         }
+    }
+
+    #[test]
+    fn test_theme_toml_without_description_deserializes_with_fallback() {
+        let legacy_toml = Theme::builtin_desert()
+            .to_toml()
+            .unwrap()
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("description"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let parsed = Theme::from_toml(&legacy_toml).expect("description省略TOMLのパース成功");
+        assert!(parsed.meta.description.is_empty());
+        assert_eq!(parsed.variant_label(), "Dark");
+        assert_eq!(
+            parsed.display_description(),
+            Theme::builtin_desert().meta.description
+        );
     }
 }

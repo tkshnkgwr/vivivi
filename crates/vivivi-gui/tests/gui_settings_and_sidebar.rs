@@ -469,9 +469,9 @@ fn test_settings_dialog_labels_stay_single_line() {
     gui.settings_dialog.open(&gui.core.config);
 
     let ctx = egui::Context::default();
-    let expected_single_line_by_category: &[(vivivi_gui::app::SettingsCategory, &[&str])] = &[
+    let expected_single_line_by_sub: &[(vivivi_gui::app::SettingsSubCategory, &[&str])] = &[
         (
-            vivivi_gui::app::SettingsCategory::General,
+            vivivi_gui::app::SettingsSubCategory::GeneralBasic,
             &[
                 "デフォルト文字コード (Encoding):",
                 "デフォルト改行形式 (Fileformat):",
@@ -479,16 +479,19 @@ fn test_settings_dialog_labels_stay_single_line() {
             ],
         ),
         (
-            vivivi_gui::app::SettingsCategory::Appearance,
+            vivivi_gui::app::SettingsSubCategory::AppearanceTheme,
+            &["カラーテーマ (Color Theme):"],
+        ),
+        (
+            vivivi_gui::app::SettingsSubCategory::AppearanceGui,
             &[
-                "カラーテーマ (Color Theme):",
                 "フォントサイズ (Font Size):",
                 "行間倍率 (Line Height):",
                 "ミニマップ幅 (Minimap Width):",
             ],
         ),
         (
-            vivivi_gui::app::SettingsCategory::Invisibles,
+            vivivi_gui::app::SettingsSubCategory::InvisiblesMain,
             &[
                 "全角スペース記号:",
                 "半角スペース記号:",
@@ -497,23 +500,21 @@ fn test_settings_dialog_labels_stay_single_line() {
             ],
         ),
         (
-            vivivi_gui::app::SettingsCategory::Editing,
+            vivivi_gui::app::SettingsSubCategory::EditingMain,
             &["タブ幅 (Tab Stop):"],
         ),
         (
-            vivivi_gui::app::SettingsCategory::Keymap,
-            &[
-                "モード / キー",
-                "機能・コマンド",
-                "Normal",
-                "v, V, Ctrl-v",
-                ":preferences",
-            ],
+            vivivi_gui::app::SettingsSubCategory::KeymapBasic,
+            &["モード / キー", "機能・コマンド", "Normal", "v, V, Ctrl-v"],
+        ),
+        (
+            vivivi_gui::app::SettingsSubCategory::KeymapTools,
+            &["モード / キー", "機能・コマンド", ":preferences"],
         ),
     ];
 
-    for (cat, targets) in expected_single_line_by_category {
-        gui.settings_dialog.active_category = *cat;
+    for (sub, targets) in expected_single_line_by_sub {
+        gui.settings_dialog.select_sub_category(*sub);
         let mut last_output = None;
         for _ in 0..2 {
             let raw_input = egui::RawInput {
@@ -553,13 +554,48 @@ fn test_settings_dialog_labels_stay_single_line() {
             let rows = row_counts
                 .get(*target)
                 .copied()
-                .unwrap_or_else(|| panic!("対象ラベル「{target}」が見つかりません ({cat:?})"));
+                .unwrap_or_else(|| panic!("対象ラベル「{target}」が見つかりません ({sub:?})"));
             assert_eq!(
                 rows, 1,
-                "設定項目「{target}」({cat:?}) が改行されている (rows={rows})"
+                "設定項目「{target}」({sub:?}) が改行されている (rows={rows})"
             );
         }
     }
+}
+
+#[test]
+fn test_settings_dialog_all_subcategories_fit_without_scroll() {
+    let core = App::new("hello", None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(core);
+    gui.settings_dialog.open(&gui.core.config);
+
+    let ctx = egui::Context::default();
+    let mut checked_count = 0usize;
+    for cat in vivivi_gui::app::SettingsCategory::all() {
+        for &sub in cat.sub_categories() {
+            gui.settings_dialog.select_sub_category(sub);
+            for _ in 0..3 {
+                let raw_input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1600.0, 900.0),
+                    )),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(raw_input, |ui| {
+                    let ctx = &ui.ctx().clone();
+                    gui.render_settings_dialog(ctx);
+                });
+                out.textures_delta.clear();
+            }
+            assert!(
+                !gui.settings_dialog.last_right_pane_overflow,
+                "サブカテゴリ {sub:?} ({cat:?}) が固定サイズ 920x640 の右ペインからはみ出しスクロールが発生している"
+            );
+            checked_count += 1;
+        }
+    }
+    assert_eq!(checked_count, 11);
 }
 
 /// シナリオ 13: GUI のアウトラインサイドバーが起動直後およびバッファ編集後に自動で同期されること。

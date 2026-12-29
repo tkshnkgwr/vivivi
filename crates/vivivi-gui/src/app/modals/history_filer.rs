@@ -188,121 +188,139 @@ impl ViviviGuiApp {
                 );
                 ui.separator();
                 if let Some(ref filer) = self.core.filer {
-                    ui.columns(2, |cols| {
-                        let is_left_active =
-                            filer.active == vivivi_modes::filer::ActiveFilerPane::Left;
-                        cols[0].label(
-                            egui::RichText::new(format!(
-                                "{}Left: {}",
-                                if is_left_active { "▶ " } else { "" },
-                                filer.left.current_dir.display()
-                            ))
-                            .strong(),
+                    let is_left_active =
+                        filer.active == vivivi_modes::filer::ActiveFilerPane::Left;
+                    let is_right_active = !is_left_active;
+                    let pane_gap = 12.0;
+                    let pane_w = ((ui.available_width() - pane_gap) * 0.5).max(160.0);
+                    let pane_h = ui.available_height().max(180.0);
+
+                    ui.horizontal(|ui| {
+                        let render_pane =
+                            |ui: &mut egui::Ui,
+                             pane: &vivivi_modes::filer::FilerPane,
+                             pane_kind: vivivi_modes::filer::ActiveFilerPane,
+                             is_active: bool,
+                             label: &str,
+                             salt: &str,
+                             sel_temp_id: &str,
+                             clicked_out: &mut Option<(
+                                vivivi_modes::filer::ActiveFilerPane,
+                                usize,
+                                bool,
+                            )>| {
+                                let frame_fill = if is_active {
+                                    pal.bg_editor
+                                } else {
+                                    pal.bg_panel
+                                };
+                                let frame_stroke = if is_active {
+                                    egui::Stroke::new(1.5, pal.accent_blue)
+                                } else {
+                                    egui::Stroke::new(1.0, pal.border)
+                                };
+                                egui::Frame::new()
+                                    .fill(frame_fill)
+                                    .stroke(frame_stroke)
+                                    .corner_radius(egui::CornerRadius::same(4))
+                                    .inner_margin(egui::Margin::same(6))
+                                    .show(ui, |ui| {
+                                        ui.set_min_size(egui::vec2(pane_w - 14.0, pane_h - 14.0));
+                                        ui.set_max_size(egui::vec2(pane_w - 14.0, pane_h - 14.0));
+                                        ui.vertical(|ui| {
+                                            let header_color = if is_active {
+                                                pal.accent_blue
+                                            } else {
+                                                pal.fg_dimmed
+                                            };
+                                            let header_text = format!(
+                                                "{}{label}: {}",
+                                                if is_active { "▶ " } else { "" },
+                                                pane.current_dir.display()
+                                            );
+                                            ui.add(
+                                                egui::Label::new(
+                                                    egui::RichText::new(header_text)
+                                                        .strong()
+                                                        .color(header_color),
+                                                )
+                                                .truncate(),
+                                            );
+                                            ui.separator();
+
+                                            let sel_id = egui::Id::unique(sel_temp_id);
+                                            let cur_sel = is_active.then_some(pane.cursor);
+                                            let prev_sel = ctx.data_mut(|d| {
+                                                let prev =
+                                                    d.get_temp::<Option<usize>>(sel_id).flatten();
+                                                d.insert_temp(sel_id, cur_sel);
+                                                prev
+                                            });
+                                            let should_scroll =
+                                                cur_sel.is_some() && cur_sel != prev_sel;
+
+                                            egui::ScrollArea::vertical()
+                                                .id_salt(salt)
+                                                .auto_shrink([false, false])
+                                                .show(ui, |ui| {
+                                                    for (i, entry) in
+                                                        pane.entries.iter().enumerate()
+                                                    {
+                                                        let sel_mark = if entry.is_selected {
+                                                            "[✓] "
+                                                        } else {
+                                                            ""
+                                                        };
+                                                        let icon = if entry.is_dir {
+                                                            super::super::panels::ui_icons::UiIcon::Folder
+                                                        } else {
+                                                            super::super::panels::ui_icons::UiIcon::FileText
+                                                        };
+                                                        let is_cur = is_active && i == pane.cursor;
+                                                        let resp =
+                                                            super::super::panels::ui_icons::ui_icon_selectable(
+                                                                ui,
+                                                                is_cur,
+                                                                icon,
+                                                                &format!("{sel_mark}{}", entry.name),
+                                                            );
+                                                        if is_cur && should_scroll {
+                                                            resp.scroll_to_me(None);
+                                                        }
+                                                        if resp.double_clicked() {
+                                                            *clicked_out =
+                                                                Some((pane_kind, i, true));
+                                                        } else if resp.clicked() {
+                                                            *clicked_out =
+                                                                Some((pane_kind, i, false));
+                                                        }
+                                                    }
+                                                });
+                                        });
+                                    });
+                            };
+
+                        render_pane(
+                            ui,
+                            &filer.left,
+                            vivivi_modes::filer::ActiveFilerPane::Left,
+                            is_left_active,
+                            "Left",
+                            "filer_left",
+                            "vivivi_filer_left_last_sel",
+                            &mut clicked_pane_idx,
                         );
-                        cols[0].separator();
-                        let left_sel_id = egui::Id::unique("vivivi_filer_left_last_sel");
-                        let left_cur_sel = is_left_active.then_some(filer.left.cursor);
-                        let left_prev_sel = ctx.data_mut(|d| {
-                            let prev = d.get_temp::<Option<usize>>(left_sel_id).flatten();
-                            d.insert_temp(left_sel_id, left_cur_sel);
-                            prev
-                        });
-                        let left_should_scroll = left_cur_sel.is_some() && left_cur_sel != left_prev_sel;
-
-                        egui::ScrollArea::vertical()
-                            .id_salt("filer_left")
-                            .auto_shrink([false, false])
-                            .show(&mut cols[0], |ui| {
-                                for (i, entry) in filer.left.entries.iter().enumerate() {
-                                    let sel_mark = if entry.is_selected { "[✓] " } else { "" };
-                                    let icon = if entry.is_dir {
-                                        super::super::panels::ui_icons::UiIcon::Folder
-                                    } else {
-                                        super::super::panels::ui_icons::UiIcon::FileText
-                                    };
-                                    let is_cur = is_left_active && i == filer.left.cursor;
-                                    let resp = super::super::panels::ui_icons::ui_icon_selectable(
-                                        ui,
-                                        is_cur,
-                                        icon,
-                                        &format!("{sel_mark}{}", entry.name),
-                                    );
-                                    if is_cur && left_should_scroll {
-                                        resp.scroll_to_me(None);
-                                    }
-                                    if resp.double_clicked() {
-                                        clicked_pane_idx = Some((
-                                            vivivi_modes::filer::ActiveFilerPane::Left,
-                                            i,
-                                            true,
-                                        ));
-                                    } else if resp.clicked() {
-                                        clicked_pane_idx = Some((
-                                            vivivi_modes::filer::ActiveFilerPane::Left,
-                                            i,
-                                            false,
-                                        ));
-                                    }
-                                }
-                            });
-
-                        let is_right_active =
-                            filer.active == vivivi_modes::filer::ActiveFilerPane::Right;
-                        cols[1].label(
-                            egui::RichText::new(format!(
-                                "{}Right: {}",
-                                if is_right_active { "▶ " } else { "" },
-                                filer.right.current_dir.display()
-                            ))
-                            .strong(),
+                        ui.separator();
+                        render_pane(
+                            ui,
+                            &filer.right,
+                            vivivi_modes::filer::ActiveFilerPane::Right,
+                            is_right_active,
+                            "Right",
+                            "filer_right",
+                            "vivivi_filer_right_last_sel",
+                            &mut clicked_pane_idx,
                         );
-                        cols[1].separator();
-                        let right_sel_id = egui::Id::unique("vivivi_filer_right_last_sel");
-                        let right_cur_sel = is_right_active.then_some(filer.right.cursor);
-                        let right_prev_sel = ctx.data_mut(|d| {
-                            let prev = d.get_temp::<Option<usize>>(right_sel_id).flatten();
-                            d.insert_temp(right_sel_id, right_cur_sel);
-                            prev
-                        });
-                        let right_should_scroll =
-                            right_cur_sel.is_some() && right_cur_sel != right_prev_sel;
-
-                        egui::ScrollArea::vertical()
-                            .id_salt("filer_right")
-                            .auto_shrink([false, false])
-                            .show(&mut cols[1], |ui| {
-                                for (i, entry) in filer.right.entries.iter().enumerate() {
-                                    let sel_mark = if entry.is_selected { "[✓] " } else { "" };
-                                    let icon = if entry.is_dir {
-                                        super::super::panels::ui_icons::UiIcon::Folder
-                                    } else {
-                                        super::super::panels::ui_icons::UiIcon::FileText
-                                    };
-                                    let is_cur = is_right_active && i == filer.right.cursor;
-                                    let resp = super::super::panels::ui_icons::ui_icon_selectable(
-                                        ui,
-                                        is_cur,
-                                        icon,
-                                        &format!("{sel_mark}{}", entry.name),
-                                    );
-                                    if is_cur && right_should_scroll {
-                                        resp.scroll_to_me(None);
-                                    }
-                                    if resp.double_clicked() {
-                                        clicked_pane_idx = Some((
-                                            vivivi_modes::filer::ActiveFilerPane::Right,
-                                            i,
-                                            true,
-                                        ));
-                                    } else if resp.clicked() {
-                                        clicked_pane_idx = Some((
-                                            vivivi_modes::filer::ActiveFilerPane::Right,
-                                            i,
-                                            false,
-                                        ));
-                                    }
-                                }
-                            });
                     });
                 }
             });

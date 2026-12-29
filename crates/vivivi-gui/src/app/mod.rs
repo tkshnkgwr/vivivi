@@ -15,7 +15,7 @@ mod settings_dialog;
 pub use async_tree::{
     AsyncFileTree, FileEntryNode, RecursiveFileCount, ScanStatus, VisibleTreeRow,
 };
-pub use settings_dialog::{SettingsCategory, SettingsDialogState};
+pub use settings_dialog::{SettingsCategory, SettingsDialogState, SettingsSubCategory};
 
 pub use input::egui_key_to_app_key;
 
@@ -113,6 +113,10 @@ pub struct ViviviGuiApp {
     pub last_minimap_rect: Option<Rect>,
     /// 直近フレームの右端縦スクロールバー（Overview Ruler）描画領域
     pub last_scrollbar_rect: Option<Rect>,
+    /// 直近フレームの下端横スクロールバー描画領域（nowrap / CSV 時のみ）
+    pub last_h_scrollbar_rect: Option<Rect>,
+    /// 横スクロールバー／横ホイールによる手動横スクロール中のアンカー `(cursor_pos, buffer_revision, active_window)`
+    pub(crate) manual_hscroll_anchor: Option<(vivivi_core::CursorPosition, u64, usize)>,
     /// Overview Ruler / Minimap 用の検索ヒット行キャッシュ
     pub(crate) overview_search_lines: Vec<usize>,
     /// 検索ヒット行キャッシュの整合キー `(buffer_revision, regex_pattern, highlight_visible)`
@@ -304,6 +308,8 @@ impl ViviviGuiApp {
             last_editor_rect: None,
             last_minimap_rect: None,
             last_scrollbar_rect: None,
+            last_h_scrollbar_rect: None,
+            manual_hscroll_anchor: None,
             overview_search_lines: Vec::new(),
             overview_search_key: (u64::MAX, String::new(), false),
             syntax_cache: HashMap::new(),

@@ -160,6 +160,7 @@ impl ViviviGuiApp {
 
                 // バイナリモード (Hex Editor) の描画
                 if self.core.is_hex_mode {
+                    self.last_h_scrollbar_rect = None;
                     ctx.output_mut(|o| {
                         o.ime = None;
                     });
@@ -176,6 +177,7 @@ impl ViviviGuiApp {
                 let mut available_rect = available_rect;
                 if let Some((img_path, img_kind)) = active_image {
                     if !img_kind.is_svg() || !self.image_viewer.is_svg_source_mode(&img_path) {
+                        self.last_h_scrollbar_rect = None;
                         ctx.output_mut(|o| {
                             o.ime = None;
                         });
@@ -186,6 +188,12 @@ impl ViviviGuiApp {
                     available_rect = ui.available_rect_before_wrap();
                 }
                 let scrollbar_width = super::canvas::scrollbar::VERTICAL_SCROLLBAR_WIDTH;
+                let show_h_scrollbar = !self.core.wrap || self.core.is_csv_active;
+                let h_scrollbar_height = if show_h_scrollbar {
+                    super::canvas::scrollbar::HORIZONTAL_SCROLLBAR_HEIGHT
+                } else {
+                    0.0
+                };
                 let minimap_width =
                     if self.minimap_open && !self.core.is_large_file_mode && !self.zen_mode {
                         self.minimap_width
@@ -194,19 +202,18 @@ impl ViviviGuiApp {
                     };
                 let editor_width =
                     (available_rect.width() - minimap_width - scrollbar_width).max(100.0);
+                let editor_height = (available_rect.height() - h_scrollbar_height).max(40.0);
 
                 // エディタ描画前に最新のバッファ状態に基づきガター変更マーカー（Diffキャッシュ）を更新
                 self.core.update_change_markers();
 
-                let editor_rect = Rect::from_min_size(
-                    available_rect.min,
-                    Vec2::new(editor_width, available_rect.height()),
-                );
+                let editor_rect =
+                    Rect::from_min_size(available_rect.min, Vec2::new(editor_width, editor_height));
                 let minimap_rect_opt =
                     if self.minimap_open && !self.core.is_large_file_mode && !self.zen_mode {
                         Some(Rect::from_min_size(
                             Pos2::new(editor_rect.max.x, available_rect.min.y),
-                            Vec2::new(minimap_width, available_rect.height()),
+                            Vec2::new(minimap_width, editor_height),
                         ))
                     } else {
                         None
@@ -216,11 +223,28 @@ impl ViviviGuiApp {
                     .unwrap_or(editor_rect.max.x);
                 let scrollbar_rect = Rect::from_min_size(
                     Pos2::new(scrollbar_x, available_rect.min.y),
-                    Vec2::new(scrollbar_width, available_rect.height()),
+                    Vec2::new(scrollbar_width, editor_height),
                 );
+                let h_scrollbar_rect_opt = if show_h_scrollbar {
+                    Some(Rect::from_min_size(
+                        Pos2::new(editor_rect.min.x, editor_rect.max.y),
+                        Vec2::new(editor_width, h_scrollbar_height),
+                    ))
+                } else {
+                    None
+                };
+                let h_corner_rect_opt = if show_h_scrollbar {
+                    Some(Rect::from_min_size(
+                        Pos2::new(editor_rect.max.x, editor_rect.max.y),
+                        Vec2::new(minimap_width + scrollbar_width, h_scrollbar_height),
+                    ))
+                } else {
+                    None
+                };
                 self.last_editor_rect = Some(editor_rect);
                 self.last_minimap_rect = minimap_rect_opt;
                 self.last_scrollbar_rect = Some(scrollbar_rect);
+                self.last_h_scrollbar_rect = h_scrollbar_rect_opt;
 
                 // 等幅フォントメトリクスの算出（glyph_width と実レイアウト幅の大きい方を採用）
                 let font_id = FontId::monospace(self.font_size);
@@ -279,13 +303,35 @@ impl ViviviGuiApp {
                         .floor()
                         .max(1.0) as usize
                 };
+                let mut active_visible_rows_for_hscroll = 1usize;
+                let mut active_visible_cols_for_hscroll = 1usize;
                 if let Some((_, active_lrect)) = window_rects
                     .iter()
                     .find(|(idx, _)| *idx == self.core.active_window)
                 {
                     let view_height = calc_visible_rows(active_lrect.height as f32);
                     let view_width = calc_visible_cols(active_lrect.width as f32);
+                    active_visible_rows_for_hscroll = view_height;
+                    active_visible_cols_for_hscroll = view_width;
+
+                    let current_hscroll_anchor = (
+                        self.core.cursor.pos,
+                        self.core.buffer.revision(),
+                        self.core.active_window,
+                    );
+                    let keep_manual_hscroll = show_h_scrollbar
+                        && self.manual_hscroll_anchor == Some(current_hscroll_anchor);
+                    let saved_hscroll = self.core.scroll.1;
+
                     self.core.adjust_scroll(view_height, view_width);
+                    if keep_manual_hscroll {
+                        self.core.scroll.1 = saved_hscroll;
+                        if let Some(win) = self.core.windows.get_mut(self.core.active_window) {
+                            win.scroll.1 = saved_hscroll;
+                        }
+                    } else {
+                        self.manual_hscroll_anchor = None;
+                    }
 
                     // ソフトラップ有効時: 折り返しによる視覚行数増加を考慮し、カーソル行が画面下に見切れないよう補正
                     if self.core.wrap && !self.core.is_csv_active {
@@ -344,16 +390,19 @@ impl ViviviGuiApp {
                         .update_csv_widths_for_visible_range(self.core.scroll.0, view_height);
                 }
 
-                // マウスホイール処理（ポインタがエディタ領域またはミニマップ領域上にある場合のみ有効化）
+                // マウスホイール処理（ポインタがエディタ領域またはミニマップ・スクロールバー領域上にある場合のみ有効化）
                 if !self.is_any_modal_open()
                     && self.core.lsp_hover_text.is_none()
                     && !self.core.lsp_show_diagnostics_panel
                     && (ui.rect_contains_pointer(editor_rect)
                         || minimap_rect_opt.is_some_and(|mr| ui.rect_contains_pointer(mr))
-                        || ui.rect_contains_pointer(scrollbar_rect))
+                        || ui.rect_contains_pointer(scrollbar_rect)
+                        || h_scrollbar_rect_opt.is_some_and(|hr| ui.rect_contains_pointer(hr)))
                 {
                     let pointer_pos =
                         ui.input(|i| i.pointer.hover_pos().or(i.pointer.latest_pos()));
+                    let pointer_on_h_scrollbar =
+                        h_scrollbar_rect_opt.is_some_and(|hr| ui.rect_contains_pointer(hr));
                     let (target_win_idx, target_view_height, target_view_width) = pointer_pos
                         .and_then(|pos| {
                             window_rects.iter().find_map(|(idx, lrect)| {
@@ -389,13 +438,49 @@ impl ViviviGuiApp {
                         });
 
                     for event in &events {
-                        if let egui::Event::MouseWheel { delta, .. } = event {
-                            self.apply_editor_mouse_wheel(
-                                delta.y,
-                                target_win_idx,
-                                target_view_height,
-                                target_view_width,
-                            );
+                        if let egui::Event::MouseWheel {
+                            delta, modifiers, ..
+                        } = event
+                        {
+                            let h_delta = if delta.x.abs() > 0.1 {
+                                Some(delta.x)
+                            } else if (modifiers.shift || pointer_on_h_scrollbar)
+                                && delta.y.abs() > 0.1
+                            {
+                                Some(delta.y)
+                            } else {
+                                None
+                            };
+                            if show_h_scrollbar && let Some(dx) = h_delta {
+                                let max_cols =
+                                    self.estimate_max_visual_cols(active_visible_rows_for_hscroll);
+                                let max_hscroll =
+                                    max_cols.saturating_sub(active_visible_cols_for_hscroll);
+                                let cols = (dx.abs().ceil() as usize * 3).clamp(1, 16);
+                                if dx < 0.0 {
+                                    self.core.scroll.1 =
+                                        self.core.scroll.1.saturating_add(cols).min(max_hscroll);
+                                } else {
+                                    self.core.scroll.1 = self.core.scroll.1.saturating_sub(cols);
+                                }
+                                if let Some(win) =
+                                    self.core.windows.get_mut(self.core.active_window)
+                                {
+                                    win.scroll.1 = self.core.scroll.1;
+                                }
+                                self.manual_hscroll_anchor = Some((
+                                    self.core.cursor.pos,
+                                    self.core.buffer.revision(),
+                                    self.core.active_window,
+                                ));
+                            } else {
+                                self.apply_editor_mouse_wheel(
+                                    delta.y,
+                                    target_win_idx,
+                                    target_view_height,
+                                    target_view_width,
+                                );
+                            }
                         }
                     }
                 }
@@ -630,6 +715,24 @@ impl ViviviGuiApp {
                         },
                     );
                     if self.core.scroll != prev_scroll || self.core.cursor.pos != prev_cursor_pos {
+                        ctx.request_repaint();
+                    }
+                }
+
+                // --- 下端横スクロールバー（`:se nowrap` / CSV モード時のみ） ---
+                if let Some(h_scrollbar_rect) = h_scrollbar_rect_opt {
+                    let prev_scroll = self.core.scroll;
+                    self.render_horizontal_scrollbar(
+                        ui,
+                        &super::canvas::scrollbar::HorizontalScrollbarRenderArgs {
+                            scrollbar_rect: h_scrollbar_rect,
+                            corner_rect: h_corner_rect_opt,
+                            active_visible_rows: active_visible_rows_for_hscroll,
+                            active_visible_cols: active_visible_cols_for_hscroll,
+                            pal: &pal,
+                        },
+                    );
+                    if self.core.scroll != prev_scroll {
                         ctx.request_repaint();
                     }
                 }

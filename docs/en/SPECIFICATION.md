@@ -589,17 +589,23 @@ High-speed bijective and unidirectional conversions across full-width, half-widt
 
 ## 16. Configuration Infrastructure, Themes & Modal Settings Specifications (vivivi Original)
 
-### 16.1 External TOML Themes & 7 Built-in Presets (`theme.rs` / vivivi Original)
+### 16.1 External TOML Themes & 13 Built-in Presets (`theme.rs` / vivivi Original)
 - **Theme Data Model (`Theme`, `ThemeColor`)**:
   - Defines a 24-bit RGB TrueColor color model managing color properties across editor canvas, sidebars, statusline, line numbers, cursor, and lexical syntax tokens (keywords, types, strings, numbers, comments, symbols).
-- **7 Standard Presets**:
-  - `TokyoNight`: High-contrast dark theme based on modern navy blue with cyan and magenta accents.
-  - `OpenViVi`: Classic dark theme paying homage to OpenViVi (Qt).
-  - `ViViClassic`: Vintage retro styling inspired by Windows 9x/2000 era ViVi3/4.
-  - `ViviviDark`: Clean, eye-friendly neutral dark theme.
-  - `ViviviLight`: High-visibility daylight light theme.
-  - `ZedOneDark`: Modern balanced dark theme inspired by the Zed editor.
-  - `ZedOneLight`: Clean, legible light theme inspired by the Zed editor.
+- **13 Standard Presets**:
+  - `TokyoNight` (`tokyo-night`): High-contrast dark theme based on modern navy blue with cyan and magenta accents.
+  - `OpenViVi` (`openvivi`): Classic dark theme paying homage to OpenViVi (Qt).
+  - `ViViClassic` (`vivi-classic`): Vintage retro styling inspired by Windows 9x/2000 era ViVi3/4.
+  - `ViviviDark` (`vivivi-dark`): Clean, eye-friendly neutral dark theme.
+  - `ViviviLight` (`vivivi-light`): High-visibility daylight light theme.
+  - `ZedOneDark` (`zed-one-dark`): Modern balanced dark theme inspired by the Zed editor.
+  - `ZedOneLight` (`zed-one-light`): Clean, legible light theme inspired by the Zed editor.
+  - `Desert` (`desert`): Classic gVim sandy warm dark theme.
+  - `GruvboxDark` (`gruvbox-dark` / `gruvbox`): Retro warm earth-tone dark theme.
+  - `Molokai` (`molokai`): High-contrast vivid classic dark theme.
+  - `SolarizedLight` (`solarized-light`): Eye-friendly cream-background classic light theme.
+  - `Nord` (`nord`): Crisp Nordic blue-gray cool dark theme.
+  - `CatppuccinMocha` (`catppuccin-mocha` / `catppuccin`): Modern, gentle pastel dark theme.
 - **TOML Decoupling & Bootstrap**:
   - Dynamically loads themes from `%USERPROFILE%\.vivivi\themes\<name>.toml`.
   - Automatically deploys bundled standard themes into `%USERPROFILE%\.vivivi\themes\` upon first run.

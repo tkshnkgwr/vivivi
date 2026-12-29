@@ -13,6 +13,23 @@ use super::super::ViviviGuiApp;
 /// 右端の縦スクロールバー（3レーン Overview Ruler 兼務）の幅 (px)。
 pub(super) const VERTICAL_SCROLLBAR_WIDTH: f32 = 14.0;
 
+/// 下端の横スクロールバー（`:se nowrap` / CSV モード時のみ表示）の高さ (px)。
+pub(super) const HORIZONTAL_SCROLLBAR_HEIGHT: f32 = 14.0;
+
+/// 横スクロールバー描画用パラメータ。
+pub(super) struct HorizontalScrollbarRenderArgs<'a> {
+    /// 横スクロールバーの描画矩形
+    pub scrollbar_rect: Rect,
+    /// 右下の縦横スクロールバー交差角の矩形
+    pub corner_rect: Option<Rect>,
+    /// アクティブウィンドウの可視行数
+    pub active_visible_rows: usize,
+    /// アクティブウィンドウの可視桁数
+    pub active_visible_cols: usize,
+    /// GUI カラーパレット
+    pub pal: &'a crate::theme::GuiPalette,
+}
+
 /// 縦スクロールバー（Overview Ruler）描画用パラメータ。
 pub(super) struct ScrollbarRenderArgs<'a> {
     /// スクロールバーの描画矩形
@@ -410,5 +427,150 @@ impl ViviviGuiApp {
         let clamped_h = raw_h.max(min_marker_h).min(area_height);
         let max_top = (area_top + area_height - clamped_h).max(area_top);
         (y_start.clamp(area_top, max_top), clamped_h)
+    }
+
+    /// 現在の表示近傍（およびカーソル行）から横スクロールバー算出用の最大視覚桁数を推定します。
+    pub(super) fn estimate_max_visual_cols(&self, active_visible_rows: usize) -> usize {
+        if self.core.is_csv_active {
+            let layouts = self.core.csv_mode.column_layouts();
+            if !layouts.is_empty() {
+                let total = layouts
+                    .last()
+                    .map(|l| l.start_col.saturating_add(l.total_width))
+                    .unwrap_or(1);
+                return total.max(1);
+            }
+        }
+
+        let total_lines = self.core.buffer.line_count();
+        if total_lines == 0 {
+            return 1;
+        }
+        let tab_w = self.core.tab_width.max(1);
+        let start = self.core.scroll.0.saturating_sub(50);
+        let end = self
+            .core
+            .scroll
+            .0
+            .saturating_add(active_visible_rows)
+            .saturating_add(50)
+            .min(total_lines);
+
+        let calc_line_cols = |line_idx: usize| -> usize {
+            let Some(line) = self.core.buffer.get_line(line_idx) else {
+                return 0;
+            };
+            let mut vcol = 0usize;
+            for ch in line.chars() {
+                vcol += super::helpers::char_display_width(ch, vcol, tab_w);
+            }
+            vcol
+        };
+
+        let mut max_cols = 0usize;
+        for line_idx in start..end {
+            max_cols = max_cols.max(calc_line_cols(line_idx));
+        }
+        let cur_line = self.core.cursor.pos.line;
+        if cur_line < start || cur_line >= end {
+            max_cols = max_cols.max(calc_line_cols(cur_line));
+        }
+        max_cols.max(1)
+    }
+
+    /// 下端の横スクロールバー（`:se nowrap` / CSV モード時）を描画し、クリック／ドラッグ操作を処理します。
+    pub(super) fn render_horizontal_scrollbar(
+        &mut self,
+        ui: &mut egui::Ui,
+        args: &HorizontalScrollbarRenderArgs<'_>,
+    ) {
+        let sb_rect = args.scrollbar_rect;
+        let pal = args.pal;
+        let active_visible_cols = args.active_visible_cols.max(1);
+        let max_line_cols = self.estimate_max_visual_cols(args.active_visible_rows);
+        let total_cols = max_line_cols
+            .max(self.core.scroll.1.saturating_add(active_visible_cols))
+            .max(1);
+        let max_scroll = total_cols.saturating_sub(active_visible_cols);
+
+        let track_left = sb_rect.left() + 2.0;
+        let track_w = (sb_rect.width() - 4.0).max(4.0);
+        let thumb_w = if total_cols <= active_visible_cols {
+            track_w
+        } else {
+            ((active_visible_cols as f32 / total_cols as f32) * track_w)
+                .clamp(24.0_f32.min(track_w), track_w)
+        };
+        let scrollable_w = (track_w - thumb_w).max(0.0);
+
+        let sb_response = ui
+            .allocate_rect(sb_rect, egui::Sense::click_and_drag())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+
+        if !self.is_any_modal_open()
+            && (sb_response.clicked() || sb_response.dragged())
+            && max_scroll > 0
+            && scrollable_w > 0.0
+            && let Some(pos) = sb_response.interact_pointer_pos()
+        {
+            let target_thumb_left =
+                (pos.x - thumb_w / 2.0).clamp(track_left, track_left + scrollable_w);
+            let ratio = (target_thumb_left - track_left) / scrollable_w;
+            let new_scroll = (ratio * max_scroll as f32).round() as usize;
+            self.core.scroll.1 = new_scroll.min(max_scroll);
+            if let Some(win) = self.core.windows.get_mut(self.core.active_window) {
+                win.scroll.1 = self.core.scroll.1;
+            }
+            self.manual_hscroll_anchor = Some((
+                self.core.cursor.pos,
+                self.core.buffer.revision(),
+                self.core.active_window,
+            ));
+        }
+
+        let painter = ui.painter().with_clip_rect(sb_rect);
+        painter.rect_filled(sb_rect, 0.0, pal.bg_panel);
+        painter.line_segment(
+            [sb_rect.left_top(), sb_rect.right_top()],
+            Stroke::new(1.0_f32, pal.bg_statusline),
+        );
+
+        let current_scroll = self.core.scroll.1.min(max_scroll);
+        let thumb_left = if max_scroll == 0 || scrollable_w <= 0.0 {
+            track_left
+        } else {
+            track_left + (current_scroll as f32 / max_scroll as f32) * scrollable_w
+        };
+        let thumb_rect = Rect::from_min_size(
+            Pos2::new(thumb_left, sb_rect.top() + 2.0),
+            Vec2::new(thumb_w, (sb_rect.height() - 4.0).max(2.0)),
+        );
+        let thumb_alpha = if sb_response.dragged() {
+            150
+        } else if sb_response.hovered() {
+            115
+        } else {
+            70
+        };
+        let tc = pal.fg_dimmed;
+        painter.rect_filled(
+            thumb_rect,
+            CornerRadius::same(2),
+            Color32::from_rgba_unmultiplied(tc.r(), tc.g(), tc.b(), thumb_alpha),
+        );
+
+        // 縦横スクロールバー交差部のコーナー領域
+        if let Some(c_rect) = args.corner_rect {
+            let corner_painter = ui.painter().with_clip_rect(c_rect);
+            corner_painter.rect_filled(c_rect, 0.0, pal.bg_panel);
+            corner_painter.line_segment(
+                [c_rect.left_top(), c_rect.right_top()],
+                Stroke::new(1.0_f32, pal.bg_statusline),
+            );
+            corner_painter.line_segment(
+                [c_rect.left_top(), c_rect.left_bottom()],
+                Stroke::new(1.0_f32, pal.bg_statusline),
+            );
+        }
     }
 }

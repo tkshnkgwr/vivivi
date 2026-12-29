@@ -289,3 +289,64 @@ fn test_e2e_wrap_after_goto_bottom_mouse_wheel_up_does_not_snap_back() {
     );
     assert!(gui.core.scroll.0 > before_down);
 }
+
+#[test]
+fn test_e2e_nowrap_horizontal_scrollbar_visibility_drag_and_wrap_toggle() {
+    let long_line = "0123456789abcdefghijklmnopqrstuvwxyz".repeat(7);
+    let content = format!("short\n{long_line}");
+    let app = App::new(&content, None, CharEncoding::Utf8, NewlineType::Lf);
+    let mut gui = ViviviGuiApp::from_core(app);
+    let ctx = egui::Context::default();
+
+    // 1. :se wrap 時は横スクロールバーを表示しない
+    gui.core.execute_ex("se wrap");
+    run_gui_frame(&mut gui, &ctx, vec![]);
+    assert!(gui.last_h_scrollbar_rect.is_none());
+
+    // 2. :se nowrap 時は横スクロールバーを表示する
+    gui.core.execute_ex("se nowrap");
+    run_gui_frame(&mut gui, &ctx, vec![]);
+    let h_sb_rect = gui
+        .last_h_scrollbar_rect
+        .expect(":se nowrap 時は last_h_scrollbar_rect が記録されること");
+    assert!(h_sb_rect.height() >= 10.0);
+    assert_eq!(gui.core.cursor.pos.line, 0);
+    assert_eq!(gui.core.cursor.pos.col, 0);
+
+    // 3. 短い行にカーソルがあるまま横スクロールバー右端付近をクリックして右スクロール
+    let click_pos = egui::pos2(h_sb_rect.right() - 20.0, h_sb_rect.center().y);
+    run_gui_frame(
+        &mut gui,
+        &ctx,
+        vec![
+            Event::PointerMoved(click_pos),
+            Event::PointerButton {
+                pos: click_pos,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            },
+            Event::PointerButton {
+                pos: click_pos,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: Modifiers::NONE,
+            },
+        ],
+    );
+    let scrolled_col = gui.core.scroll.1;
+    assert!(
+        scrolled_col > 0,
+        "横スクロールバー右端クリックで scroll.1 > 0 になること: {scrolled_col}"
+    );
+
+    // 4. 次フレーム描画でも adjust_scroll に引き戻されず手動横スクロール位置が維持される
+    run_gui_frame(&mut gui, &ctx, vec![]);
+    assert_eq!(gui.core.scroll.1, scrolled_col);
+
+    // 5. :se wrap に戻すと横スクロールバーが消え、scroll.1 も 0 に戻る
+    gui.core.execute_ex("se wrap");
+    run_gui_frame(&mut gui, &ctx, vec![]);
+    assert!(gui.last_h_scrollbar_rect.is_none());
+    assert_eq!(gui.core.scroll.1, 0);
+}

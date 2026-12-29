@@ -638,17 +638,23 @@ stateDiagram-v2
 
 ## 16. 設定基盤・テーマおよびGUI/TUI設定拡張仕様（viviviオリジナル）
 
-### 16.1 外部テーマTOML分離と7大ビルトインテーマ仕様 (`theme.rs` / viviviオリジナル)
+### 16.1 外部テーマTOML分離と13種ビルトインテーマ仕様 (`theme.rs` / viviviオリジナル)
 - **テーマ構造モデル (`Theme`, `ThemeColor`)**:
   - 24bit RGB (TrueColor) に基づく配色モデルを定義。エディタ背景、パネル背景、ステータスライン、行番号、カーソル、構文強調各トークン（キーワード、型、文字列、数値、コメント、記号等）の色プロパティを保持。
-- **内蔵7大プリセット**:
-  - `TokyoNight`: モダンな濃紺・シアン/マゼンタ基調の高コントラストテーマ
-  - `OpenViVi`: OpenViVi (Qt) 伝統のクラシックダークテーマ
-  - `ViViClassic`: Windows 9x/2000 時代の ViVi3/4 風配色
-  - `ViviviDark`: 標準的で目に優しいニュートラルダークテーマ
-  - `ViviviLight`: 高視認性ライトテーマ
-  - `ZedOneDark`: Zed エディタに着想を得たモダンなダークテーマ
-  - `ZedOneLight`: Zed エディタに着想を得たクリーンなライトテーマ
+- **内蔵13種プリセット**:
+  - `TokyoNight` (`tokyo-night`): モダンな濃紺・シアン/マゼンタ基調の高コントラストテーマ
+  - `OpenViVi` (`openvivi`): OpenViVi (Qt) 伝統のクラシックダークテーマ
+  - `ViViClassic` (`vivi-classic`): Windows 9x/2000 時代の ViVi3/4 風配色
+  - `ViviviDark` (`vivivi-dark`): 標準的で目に優しいニュートラルダークテーマ
+  - `ViviviLight` (`vivivi-light`): 高視認性ライトテーマ
+  - `ZedOneDark` (`zed-one-dark`): Zed エディタに着想を得たモダンなダークテーマ
+  - `ZedOneLight` (`zed-one-light`): Zed エディタに着想を得たクリーンなライトテーマ
+  - `Desert` (`desert`): gVim 伝統の砂色・暖色クラシックテーマ
+  - `GruvboxDark` (`gruvbox-dark` / `gruvbox`): 暖色レトロ・アースカラーの王道ダークテーマ
+  - `Molokai` (`molokai`): 高コントラストでビビッドな定番ダークテーマ
+  - `SolarizedLight` (`solarized-light`): 目に優しいクリーム色背景の定番ライトテーマ
+  - `Nord` (`nord`): 寒色・北欧ブルーグレーの端正なダークテーマ
+  - `CatppuccinMocha` (`catppuccin-mocha` / `catppuccin`): モダンで穏やかなパステル系ダークテーマ
 - **TOML外部化とブートストラップ**:
   - `%USERPROFILE%\.vivivi\themes\<name>.toml` からの動的ロードに対応。
   - 初回起動時にビルトインテーマを `%USERPROFILE%\.vivivi\themes\` へ自動展開。

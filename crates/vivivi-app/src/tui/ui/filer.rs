@@ -16,8 +16,8 @@ use super::clear_modal_area;
 use crate::tui::app::App;
 
 /// 2ペインファイラーの全画面モーダルを描画します。
-pub fn render_filer(frame: &mut Frame, app: &App, area: Rect) {
-    let Some(ref filer) = app.filer else {
+pub fn render_filer(frame: &mut Frame, app: &mut App, area: Rect) {
+    let Some(ref mut filer) = app.filer else {
         return;
     };
 
@@ -55,8 +55,20 @@ pub fn render_filer(frame: &mut Frame, app: &App, area: Rect) {
     let is_left_active = filer.active == ActiveFilerPane::Left;
 
     // 左ペイン・右ペインの描画
-    render_single_pane(frame, &filer.left, left_area, is_left_active, "左ペイン");
-    render_single_pane(frame, &filer.right, right_area, !is_left_active, "右ペイン");
+    render_single_pane(
+        frame,
+        &mut filer.left,
+        left_area,
+        is_left_active,
+        "左ペイン",
+    );
+    render_single_pane(
+        frame,
+        &mut filer.right,
+        right_area,
+        !is_left_active,
+        "右ペイン",
+    );
 
     // 最下部ヘルプバーの描画
     let help_spans = vec![
@@ -132,7 +144,7 @@ pub fn render_filer(frame: &mut Frame, app: &App, area: Rect) {
 /// 単一のファイラーペインを描画します。
 fn render_single_pane(
     frame: &mut Frame,
-    pane: &FilerPane,
+    pane: &mut FilerPane,
     area: Rect,
     is_active: bool,
     label: &str,
@@ -167,12 +179,9 @@ fn render_single_pane(
     let view_height = inner.height as usize;
     let total_entries = pane.entries.len();
 
-    // カーソル位置に合わせてスクロールオフセットを計算
-    let scroll_offset = if pane.cursor >= view_height {
-        pane.cursor - view_height + 1
-    } else {
-        0
-    };
+    // 可視範囲内ではスクロール位置を固定し、上下端を超えたときのみ最小限スクロールする（GUI版と同等挙動）
+    pane.adjust_scroll(view_height);
+    let scroll_offset = pane.scroll_offset;
 
     let mut lines = Vec::new();
 

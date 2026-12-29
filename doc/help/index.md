@@ -22,7 +22,7 @@
 | [式置換](expr_subst.md)                  | `:s/.../.../e`                 | 置換文字列を動的数式・連番・行番号として評価置換                 |
 | [ViVi独自vi拡張](vivi_cmd.md)            | `f`, `*`, `#+`, `Ctrl-]`       | 全角自動マッチ、単語前後検索、数値増減、直前編集復帰、マーク     |
 | [設定 & カスタマイズ](config.md)         | `:config`, `:set` 等           | config.toml によるキーマップ、表示設定・テーマの永続管理         |
-| [カラーテーマ](theme.md)                 | `:colorscheme`, `:colo` 等     | 内蔵5大テーマ、TOMLによる外部テーマ定義、動的配色切替            |
+| [カラーテーマ](theme.md)                 | `:colorscheme`, `:colo` 等     | 内蔵13種テーマ、TOMLによる外部テーマ定義、動的配色切替           |
 | [クラッシュリカバリ](recovery.md)        | `:recover`, `:swap`            | .swp バックグラウンド自動保存とクラッシュ未保存データ復旧        |
 | [クリップボード連携](clipboard.md)       | `"+y`, `"*p`, `:set cb`        | OSクリップボードとViレジスタの透過的双方向同期                   |
 | [ツール機能 & 管理](tools.md)            | `:grep`, `:lsp`, `:hex` 等     | Grep、タグ、差分、バイナリ編集、LSP、Tree-sitter、自己更新       |

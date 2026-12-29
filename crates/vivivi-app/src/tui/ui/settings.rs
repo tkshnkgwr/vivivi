@@ -263,7 +263,11 @@ pub fn get_category_items(app: &App, category_idx: usize) -> Vec<(String, String
             (
                 "カラーテーマ".to_string(),
                 format!("[ {} ]", cfg.appearance.theme),
-                "Spaceキーで切替 (即時反映)".to_string(),
+                format!(
+                    "{}: {} (Space切替)",
+                    app.active_theme.variant_label(),
+                    app.active_theme.display_description()
+                ),
             ),
             (
                 "行番号表示 (number)".to_string(),

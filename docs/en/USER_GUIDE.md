@@ -320,7 +320,7 @@ Persist user preferences and key mappings in `%USERPROFILE%\.vivivi\config.toml`
 - **Preferences Dialog**:
   - Run `:preferences` (or `:pref`, `:settings`, `:dialog`, `Ctrl+,`) to open the interactive 2-pane GUI modal dialog or centered floating TUI preferences modal.
 - **Color Theme Switching (`:colorscheme`)**:
-  - Switch active themes dynamically via `:colorscheme <name>` (or `:colo <name>`) with built-in presets (`TokyoNight`, `OpenViVi`, `ViViClassic`, `ViviviDark`, `ViviviLight`). Query active theme with `:colo?`.
+  - Switch active themes dynamically via `:colorscheme <name>` (or `:colo <name>`) with 13 built-in presets (`tokyo-night`, `openvivi`, `vivi-classic`, `vivivi-dark`, `vivivi-light`, `zed-one-dark`, `zed-one-light`, `desert`, `gruvbox-dark`, `molokai`, `solarized-light`, `nord`, `catppuccin-mocha`). Query active theme with `:colo?`.
 - **In-Memory Ephemeral Mutation & Persistence**:
   - Command-line `:set` and `:colorscheme` updates mutate only in-memory state during the session.
   - To save active settings permanently, run **`:mkvivivirc`** (or `:wconfig`).

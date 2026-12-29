@@ -28,7 +28,8 @@ pub mod window_state;
 
 pub use app::{
     AsyncFileTree, FileEntryNode, RecursiveFileCount, ScanStatus, SettingsCategory,
-    SettingsDialogState, SidebarTab, VisibleTreeRow, ViviviGuiApp, egui_key_to_app_key,
+    SettingsDialogState, SettingsSubCategory, SidebarTab, VisibleTreeRow, ViviviGuiApp,
+    egui_key_to_app_key,
 };
 pub use fonts::setup_fonts;
 pub use image_viewer::{ImageBackdrop, ImageFileKind, ImageViewerState, ImageZoomMode};

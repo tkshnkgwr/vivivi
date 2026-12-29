@@ -78,6 +78,94 @@ impl SettingsCategory {
             SettingsCategory::Keymap => UiIcon::Keyboard,
         }
     }
+
+    /// このカテゴリ配下のサブカテゴリ一覧を返します（分割不要なカテゴリは 1 件のみ）。
+    pub fn sub_categories(&self) -> &'static [SettingsSubCategory] {
+        match self {
+            SettingsCategory::General => &[
+                SettingsSubCategory::GeneralBasic,
+                SettingsSubCategory::GeneralUpdateAndOs,
+            ],
+            SettingsCategory::Appearance => &[
+                SettingsSubCategory::AppearanceTheme,
+                SettingsSubCategory::AppearanceGui,
+            ],
+            SettingsCategory::Invisibles => &[SettingsSubCategory::InvisiblesMain],
+            SettingsCategory::Editing => &[SettingsSubCategory::EditingMain],
+            SettingsCategory::Tools => &[
+                SettingsSubCategory::ToolsGeneral,
+                SettingsSubCategory::ToolsMigemo,
+                SettingsSubCategory::ToolsAssist,
+            ],
+            SettingsCategory::Keymap => &[
+                SettingsSubCategory::KeymapBasic,
+                SettingsSubCategory::KeymapTools,
+            ],
+        }
+    }
+
+    /// このカテゴリの既定（先頭）サブカテゴリを返します。
+    pub fn default_sub_category(&self) -> SettingsSubCategory {
+        self.sub_categories()[0]
+    }
+}
+
+/// 設定ダイアログ右ペインのサブカテゴリ（固定サイズ内でスクロールせずに一望できるよう分割）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsSubCategory {
+    /// 1-1. 一般: 基本・エンコーディング
+    GeneralBasic,
+    /// 1-2. 一般: 更新・OS連携
+    GeneralUpdateAndOs,
+    /// 2-1. 表示・外観: テーマ・表示オプション
+    AppearanceTheme,
+    /// 2-2. 表示・外観: GUI・フォント・アイコン
+    AppearanceGui,
+    /// 3. 不可視文字（単一ページ）
+    InvisiblesMain,
+    /// 4. 入力・編集（単一ページ）
+    EditingMain,
+    /// 5-1. 独自ツール: 演出・省電力・Grep
+    ToolsGeneral,
+    /// 5-2. 独自ツール: ローマ字検索 (Migemo)
+    ToolsMigemo,
+    /// 5-3. 独自ツール: 入力支援・マクロ
+    ToolsAssist,
+    /// 6-1. キーマップ: プリセット・基本操作
+    KeymapBasic,
+    /// 6-2. キーマップ: 検索・ツール・入力支援
+    KeymapTools,
+}
+
+impl SettingsSubCategory {
+    /// 所属する親カテゴリを返します。
+    pub fn parent(&self) -> SettingsCategory {
+        match self {
+            Self::GeneralBasic | Self::GeneralUpdateAndOs => SettingsCategory::General,
+            Self::AppearanceTheme | Self::AppearanceGui => SettingsCategory::Appearance,
+            Self::InvisiblesMain => SettingsCategory::Invisibles,
+            Self::EditingMain => SettingsCategory::Editing,
+            Self::ToolsGeneral | Self::ToolsMigemo | Self::ToolsAssist => SettingsCategory::Tools,
+            Self::KeymapBasic | Self::KeymapTools => SettingsCategory::Keymap,
+        }
+    }
+
+    /// 左ペインのインデント項目に表示する日本語ラベルを返します。
+    pub fn display_name(&self) -> &'static str {
+        match self {
+            Self::GeneralBasic => "基本・エンコーディング",
+            Self::GeneralUpdateAndOs => "更新・OS連携",
+            Self::AppearanceTheme => "テーマ・表示オプション",
+            Self::AppearanceGui => "GUI・フォント・アイコン",
+            Self::InvisiblesMain => "不可視文字・空白",
+            Self::EditingMain => "入力・編集・検索",
+            Self::ToolsGeneral => "演出・省電力・Grep",
+            Self::ToolsMigemo => "ローマ字検索 (Migemo)",
+            Self::ToolsAssist => "入力支援・マクロ",
+            Self::KeymapBasic => "プリセット・基本操作",
+            Self::KeymapTools => "検索・ツール・入力支援",
+        }
+    }
 }
 
 /// 設定ダイアログの状態管理
@@ -87,6 +175,10 @@ pub struct SettingsDialogState {
     pub is_open: bool,
     /// 現在選択中のカテゴリ
     pub active_category: SettingsCategory,
+    /// 現在選択中のサブカテゴリ
+    pub active_sub_category: SettingsSubCategory,
+    /// 直近フレームで右ペインの中身高さがビューポート高さを超過したかどうか（検証・診断用）
+    pub last_right_pane_overflow: bool,
     /// 検索フィルタ文字列
     pub search_query: String,
     /// ダイアログ内で編集中の一時ドラフト設定
@@ -102,6 +194,10 @@ pub struct SettingsDialogState {
     pub shell_integration_draft: crate::shell_integration::ShellIntegrationState,
     /// ダイアログを開いた時点の OS 側エクスプローラー連携状態
     pub shell_integration_initial: crate::shell_integration::ShellIntegrationState,
+    /// 選択中カラーテーマのプレビュー表示キャッシュ `(テーマ名, Theme)`
+    pub(crate) theme_preview_cache: Option<(String, vivivi_app::theme::Theme)>,
+    /// プルダウン用の利用可能カラーテーマ一覧キャッシュ `(識別名, Theme)`
+    pub(crate) available_themes_cache: Vec<(String, vivivi_app::theme::Theme)>,
 }
 
 impl SettingsDialogState {
@@ -111,6 +207,8 @@ impl SettingsDialogState {
         Self {
             is_open: false,
             active_category: SettingsCategory::General,
+            active_sub_category: SettingsSubCategory::GeneralBasic,
+            last_right_pane_overflow: false,
             search_query: String::new(),
             draft_config: current_config.clone(),
             backup_config: current_config.clone(),
@@ -119,6 +217,8 @@ impl SettingsDialogState {
             grep_exclude_buf: current_config.tools.grep_exclude_patterns.join(", "),
             shell_integration_draft: shell_state,
             shell_integration_initial: shell_state,
+            theme_preview_cache: None,
+            available_themes_cache: Vec::new(),
         }
     }
 
@@ -132,7 +232,16 @@ impl SettingsDialogState {
         let shell_state = crate::shell_integration::detect_current_state();
         self.shell_integration_draft = shell_state;
         self.shell_integration_initial = shell_state;
+        self.theme_preview_cache = None;
+        self.available_themes_cache.clear();
+        self.last_right_pane_overflow = false;
         self.is_open = true;
+    }
+
+    /// 指定したサブカテゴリ（およびその親カテゴリ）をアクティブにします。
+    pub fn select_sub_category(&mut self, sub: SettingsSubCategory) {
+        self.active_category = sub.parent();
+        self.active_sub_category = sub;
     }
 
     /// 設定ダイアログを閉じます。
@@ -146,6 +255,12 @@ impl ViviviGuiApp {
     pub fn render_settings_dialog(&mut self, ctx: &egui::Context) {
         if !self.settings_dialog.is_open {
             return;
+        }
+        // 外部から active_category が直接変更された場合も整合する先頭サブカテゴリへ自動同期
+        if self.settings_dialog.active_sub_category.parent() != self.settings_dialog.active_category
+        {
+            self.settings_dialog.active_sub_category =
+                self.settings_dialog.active_category.default_sub_category();
         }
 
         let screen_rect = ctx.content_rect();
@@ -224,7 +339,7 @@ impl ViviviGuiApp {
                                     ui.set_width(right_pane_width);
                                     ui.set_max_width(right_pane_width);
                                     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-                                    egui::ScrollArea::vertical()
+                                    let scroll_out = egui::ScrollArea::vertical()
                                         .id_salt("settings_right_pane_scroll")
                                         .auto_shrink([false, false])
                                         .show(ui, |ui| {
@@ -235,6 +350,9 @@ impl ViviviGuiApp {
                                                 self.render_settings_right_pane(ui, ctx);
                                             });
                                         });
+                                    self.settings_dialog.last_right_pane_overflow =
+                                        scroll_out.content_size.y
+                                            > scroll_out.inner_rect.height() + 1.0;
                                 },
                             );
                         },
@@ -263,8 +381,9 @@ impl ViviviGuiApp {
         ui.add(egui::Label::new(text).wrap_mode(egui::TextWrapMode::Extend))
     }
 
-    /// 左ペイン: カテゴリ選択ボタン一覧
+    /// 左ペイン: カテゴリ＆サブカテゴリ選択ツリー
     fn render_settings_left_pane(&mut self, ui: &mut egui::Ui) {
+        let pal = self.palette();
         ui.add_space(4.0);
         egui::ScrollArea::vertical()
             .id_salt("settings_category_list")
@@ -284,21 +403,56 @@ impl ViviviGuiApp {
                         .on_hover_cursor(egui::CursorIcon::PointingHand);
                         if resp.clicked() {
                             self.settings_dialog.active_category = *cat;
+                            self.settings_dialog.active_sub_category = cat.default_sub_category();
+                        }
+
+                        // 複数サブカテゴリを持つ親カテゴリが選択中の場合、配下のサブ項目をインデント展開
+                        let subs = cat.sub_categories();
+                        if is_active && subs.len() > 1 {
+                            for &sub in subs {
+                                let sub_active = self.settings_dialog.active_sub_category == sub;
+                                let prefix = if sub_active { "  ▸ " } else { "  · " };
+                                let label_text = format!("{prefix}{}", sub.display_name());
+                                let rich = if sub_active {
+                                    egui::RichText::new(label_text)
+                                        .small()
+                                        .strong()
+                                        .color(pal.accent_blue)
+                                } else {
+                                    egui::RichText::new(label_text).small().color(pal.fg_dimmed)
+                                };
+                                let sub_btn = egui::Button::new(rich)
+                                    .selected(sub_active)
+                                    .frame(sub_active);
+                                if ui
+                                    .add(sub_btn)
+                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                    .clicked()
+                                {
+                                    self.settings_dialog.select_sub_category(sub);
+                                }
+                            }
+                            ui.add_space(2.0);
                         }
                     }
                 });
             });
     }
 
-    /// 右ペイン: 選択中カテゴリの設定コントロール群
+    /// 右ペイン: 選択中サブカテゴリの設定コントロール群
     fn render_settings_right_pane(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.vertical(|ui| match self.settings_dialog.active_category {
-            SettingsCategory::General => self.render_category_general(ui),
-            SettingsCategory::Appearance => self.render_category_appearance(ui, ctx),
-            SettingsCategory::Invisibles => self.render_category_invisibles(ui),
-            SettingsCategory::Editing => self.render_category_editing(ui),
-            SettingsCategory::Tools => self.render_category_tools(ui),
-            SettingsCategory::Keymap => self.render_category_keymap(ui),
+        ui.vertical(|ui| match self.settings_dialog.active_sub_category {
+            SettingsSubCategory::GeneralBasic => self.render_category_general_basic(ui),
+            SettingsSubCategory::GeneralUpdateAndOs => self.render_category_general_update_os(ui),
+            SettingsSubCategory::AppearanceTheme => self.render_category_appearance_theme(ui, ctx),
+            SettingsSubCategory::AppearanceGui => self.render_category_appearance_gui(ui),
+            SettingsSubCategory::InvisiblesMain => self.render_category_invisibles(ui),
+            SettingsSubCategory::EditingMain => self.render_category_editing(ui),
+            SettingsSubCategory::ToolsGeneral => self.render_category_tools_general(ui),
+            SettingsSubCategory::ToolsMigemo => self.render_category_tools_migemo(ui),
+            SettingsSubCategory::ToolsAssist => self.render_category_tools_assist(ui),
+            SettingsSubCategory::KeymapBasic => self.render_category_keymap_basic(ui),
+            SettingsSubCategory::KeymapTools => self.render_category_keymap_tools(ui),
         });
     }
 
